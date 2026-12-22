@@ -27,6 +27,6 @@
 | P3-AC1 | Leads có `source_url` và `collected_at` bắt buộc | `crm_models.py` (422 nếu thiếu), 3/3 pilot leads | **Verified** |
 | P3-AC2 | Duplicate detection hoạt động | `sha256(domain)`, `pytest::test_a02_01` | **Verified** |
 | P3-AC3 | Audit findings có đầy đủ bằng chứng (8 trường, không bịa PSI) | 10/10 Node unit tests + 13 trang `thietkevip.com` + 3 DN 3 ngành | **Verified** |
-| P3-AC4 | Proposal sinh từ dữ liệu đã duyệt (WF04) | Spec `A04` & `WF04` xong; code chưa build | Not started |
+| P3-AC4 | Proposal sinh từ dữ liệu đã duyệt (WF04) | `pytest::test_wf04_01..03` + live pilot `cokhitantai.com` (`PROP-34bc41225e04`, Google Docs + Gmail draft + `APR-34bc41225e04`) | **Verified** |
 | P3-AC5 | External outreach bị kiểm soát bởi Approval Gate | `Approval Gate` cứng (`403`), 0 outreach gửi ra ngoài | **Verified** |
 | P3-AC6 | CRM tích hợp Firestore ↔ Google Sheets | `sync_crm.py` + `pytest::test_crm_07` + live `Leads_CRM` | **Verified** |

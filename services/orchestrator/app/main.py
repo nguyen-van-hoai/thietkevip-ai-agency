@@ -19,6 +19,7 @@ from .crm_models import (
 )
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
+from .proposal_service import AuditApproveRequest, ProposalGenerateRequest, ProposalService
 from .models import (
     AgentId,
     ApprovalDecisionRequest,
@@ -37,6 +38,7 @@ from .store import FirestoreStore, StateStore
 def create_app(
     store: StateStore | None = None,
     audit_runner: Callable[..., dict[str, Any]] | None = None,
+    workspace_publisher: Callable[..., dict[str, Any]] | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -49,17 +51,19 @@ def create_app(
     engine = OrchestratorEngine(store)
     runner = audit_runner or run_node_audit
     sales = SalesEngineService(store=store, audit_runner=runner)
+    proposals = ProposalService(store=store, orchestrator=engine, workspace_publisher=workspace_publisher)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.2.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.3.0")
     app.state.engine = engine
     app.state.sales = sales
+    app.state.proposals = proposals
 
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.2.0",
+            "version": "0.3.0",
             "storage_backend": store.backend_name,
             "timestamp": utc_now_iso(),
         }
@@ -218,12 +222,46 @@ def create_app(
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
 
+    # --- Phase 3: WF04 Sales Proposal Generator & Audit QA Approval ---
+    @app.post("/audits/{audit_id}/approve")
+    def approve_audit(audit_id: str, req: AuditApproveRequest) -> dict[str, Any]:
+        try:
+            return proposals.approve_audit(audit_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+
+    @app.post("/workflows/wf04/proposal")
+    def wf04_generate_proposal(req: ProposalGenerateRequest) -> dict[str, Any]:
+        try:
+            return proposals.generate_proposal(req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.get("/proposals")
+    def list_proposals() -> dict[str, Any]:
+        items = sorted(store.all_proposals(), key=lambda p: p.created_at, reverse=True)
+        return {"count": len(items), "proposals": [p.model_dump() for p in items]}
+
+    @app.get("/proposals/{proposal_id}")
+    def get_proposal(proposal_id: str) -> dict[str, Any]:
+        prop = store.get_proposal(proposal_id)
+        if prop is None:
+            raise HTTPException(status_code=404, detail=f"Proposal {proposal_id} not found")
+        return prop.model_dump()
+
     @app.get("/dashboard/summary")
     def dashboard_summary() -> dict[str, Any]:
         base = engine.dashboard_summary()
         leads = store.all_leads()
         base["leads_total"] = len(leads)
         base["leads_qualified"] = sum(1 for x in leads if x.lead_class in (LeadClass.A, LeadClass.B))
+        base["proposals_total"] = len(store.all_proposals())
         return base
 
     return app

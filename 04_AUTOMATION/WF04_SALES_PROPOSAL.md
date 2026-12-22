@@ -1,6 +1,7 @@
 ﻿# WF04 – Sales Proposal Generator Specification (v0.1)
 
-- Trạng thái: **Implemented (spec)** · Planned build: Phase 3 (B-304)
+- Trạng thái: **Verified (3/3 unit tests + live pilot trên `cokhitantai.com`: Google Docs `15UOVYC0HMOooAKQhmhLIAm4ItJa8gGD65PXUTrRg5_I` + Gmail draft `r-4842552334680251895` + Firestore Approval Gate `APR-34bc41225e04`)** · Cập nhật: 2026-12-22
+- Mã nguồn: `services/orchestrator/app/proposal_service.py`, `app/workspace_bridge.py` · Endpoint: `POST /audits/{id}/approve`, `POST /workflows/wf04/proposal`, `GET /proposals`
 - Owner Agents: **A04 Business Strategy** + **A10 Operations**
 - Trigger: Sự kiện `audit.approved` (hoặc yêu cầu từ Founder sau khi rà soát lead hạng A/B)
 

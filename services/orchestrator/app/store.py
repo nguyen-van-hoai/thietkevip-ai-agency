@@ -28,6 +28,7 @@ class StateStore:
         self.companies: dict[str, CompanyRecord] = {}
         self.contacts: dict[str, ContactRecord] = {}
         self.leads: dict[str, LeadRecord] = {}
+        self.proposals: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -42,6 +43,7 @@ class StateStore:
         self.companies = {k: CompanyRecord(**v) for k, v in raw.get("companies", {}).items()}
         self.contacts = {k: ContactRecord(**v) for k, v in raw.get("contacts", {}).items()}
         self.leads = {k: LeadRecord(**v) for k, v in raw.get("leads", {}).items()}
+        self.proposals = dict(raw.get("proposals", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -56,6 +58,7 @@ class StateStore:
             "companies": {k: v.model_dump() for k, v in self.companies.items()},
             "contacts": {k: v.model_dump() for k, v in self.contacts.items()},
             "leads": {k: v.model_dump() for k, v in self.leads.items()},
+            "proposals": self.proposals,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -124,6 +127,22 @@ class StateStore:
 
     def all_leads(self) -> list[LeadRecord]:
         return list(self.leads.values())
+
+    # Proposals
+    def get_proposal(self, proposal_id: str) -> Any | None:
+        from .proposal_service import ProposalRecord
+
+        raw = self.proposals.get(proposal_id)
+        return ProposalRecord(**raw) if raw else None
+
+    def put_proposal(self, proposal: Any) -> None:
+        self.proposals[proposal.id] = proposal.model_dump()
+        self.save()
+
+    def all_proposals(self) -> list[Any]:
+        from .proposal_service import ProposalRecord
+
+        return [ProposalRecord(**v) for v in self.proposals.values()]
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -233,6 +252,20 @@ class FirestoreStore(StateStore):
 
     def all_leads(self) -> list[LeadRecord]:
         return [LeadRecord(**s.to_dict()) for s in self.client.collection("leads").limit(500).stream()]
+
+    def get_proposal(self, proposal_id: str) -> Any | None:
+        from .proposal_service import ProposalRecord
+
+        snap = self.client.collection("proposals").document(proposal_id).get()
+        return ProposalRecord(**snap.to_dict()) if snap.exists else None
+
+    def put_proposal(self, proposal: Any) -> None:
+        self.client.collection("proposals").document(proposal.id).set(proposal.model_dump())
+
+    def all_proposals(self) -> list[Any]:
+        from .proposal_service import ProposalRecord
+
+        return [ProposalRecord(**s.to_dict()) for s in self.client.collection("proposals").limit(200).stream()]
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

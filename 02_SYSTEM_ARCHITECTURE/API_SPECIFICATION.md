@@ -92,3 +92,12 @@ Chạy trọn chu trình cho 1 website doanh nghiệp công khai: `A02 ingest (d
 
 ### `POST /crm/pull-sheets?spreadsheet_id=<ID>`
 Đồng bộ ngược có kiểm soát từ Google Sheets về Firestore: chỉ chấp nhận 4 cột Founder được phép sửa (`status`, `next_action`, `niche`, `province`), tự động bỏ qua và cảnh báo nếu các cột chỉ đọc (`domain`, `score`, `source_url`) bị thay đổi.
+
+### `POST /audits/{audit_id}/approve`
+Chỉ cho phép `actor` là `"A09"` (QA độc lập) hoặc `"founder"` phê duyệt báo cáo audit (`A03`/`A04` bị chặn `403`).
+
+### `POST /workflows/wf04/proposal`
+Sinh chiến lược + bảng giá chuẩn (`RDS-1/2`, `AUD-1/2`, công thức `SERVICE_PACKAGES.md` §4) + đủ 10 ranh giới dịch vụ (MP §3.2) từ báo cáo audit đã `approved` (từ chối `409` nếu chưa duyệt). Khi `publish_workspace: true`, tạo Google Docs vào `03_PROPOSALS/` + tạo nháp Gmail (không gửi) + khóa cứng **Approval Gate (`final_quote`)**. Idempotent theo `wf04:{audit_id}:v{version}`.
+
+### `GET /proposals` & `GET /proposals/{proposal_id}`
+Đọc danh sách và chi tiết các báo giá đề xuất đã lưu trong Firestore `proposals/`.

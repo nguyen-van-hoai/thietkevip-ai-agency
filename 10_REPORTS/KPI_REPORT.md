@@ -7,8 +7,8 @@
 | New leads (sourced) | 100 | **3** (pilot 3 ngành B2B) | Firestore `leads/` |
 | Websites audited (external + self) | 50 | **4** (`thietkevip.com` 13 trang + 3 DN B2B) | Firestore `audit_reports/` |
 | Qualified leads (A/B/C) | 20 | **3** (3 hạng C; 0 hạng A/B) | Firestore `leads/` |
-| Sales proposals sent | 8–10 | **0** (WF04 chưa triển khai) | — |
+| Sales proposals drafted (pending approval) | 8–10 | **1** (`PROP-34bc41225e04` – `cokhitantai.com`, đang chờ duyệt `APR-34bc41225e04`) | Firestore `proposals/` |
 | Paying customers | 2–4 | **0** (chưa outreach) | — |
 | Completed website projects | 2–3 | **0** | — |
-| Automated test pass rate | ≥95% | **100%** (28/28 tests: 10 Node + 18 Python) | `AGENT_TEST_CASES.md` |
+| Automated test pass rate | ≥95% | **100%** (31/31 tests: 10 Node + 21 Python) | `AGENT_TEST_CASES.md` |
 | GCP + AI monthly spend | Always Free ưu tiên | **0₫** | `COST_REPORT.md` |

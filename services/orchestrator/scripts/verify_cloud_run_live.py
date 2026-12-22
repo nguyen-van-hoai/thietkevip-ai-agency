@@ -46,6 +46,16 @@ def main() -> None:
     assert dash_r.status_code == 200, f"/dashboard/summary failed: {dash_r.status_code} {dash_r.text}"
     dash = dash_r.json()
 
+    props_r = httpx.get(f"{SERVICE_URL}/proposals", headers=headers, timeout=60)
+    assert props_r.status_code == 200, f"/proposals failed: {props_r.status_code} {props_r.text}"
+    props = props_r.json()
+    assert props["count"] >= 1, props
+
+    aprs_r = httpx.get(f"{SERVICE_URL}/approvals?status=pending", headers=headers, timeout=60)
+    assert aprs_r.status_code == 200, f"/approvals failed: {aprs_r.status_code} {aprs_r.text}"
+    aprs = aprs_r.json()
+    assert aprs["count"] >= 1, aprs
+
     print(
         json.dumps(
             {
@@ -54,6 +64,8 @@ def main() -> None:
                 "health": health,
                 "leads_count": leads_body["count"],
                 "lead_domains": [x["domain"] for x in leads_body["leads"]],
+                "proposals_count": props["count"],
+                "pending_approvals_count": aprs["count"],
                 "dashboard": dash,
             },
             ensure_ascii=False,
