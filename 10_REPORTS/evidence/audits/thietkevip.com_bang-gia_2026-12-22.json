@@ -1,0 +1,97 @@
+{
+  "schema": "audit_report/v1",
+  "audit_id": "580c60ff17d0737c",
+  "url": "https://thietkevip.com/bang-gia/",
+  "final_url": "https://thietkevip.com/bang-gia/",
+  "http_status": 200,
+  "server": "LiteSpeed",
+  "audited_at": "2026-12-22T06:52:12.296Z",
+  "scope": "single_page",
+  "robots": "allowed",
+  "psi": {
+    "skipped": true,
+    "reason": "PSI_API_KEY not set"
+  },
+  "extracted": {
+    "title": "Bảng giá dịch vụ website, Hosting & Bảo trì | ThietKeVIP",
+    "description": "Bảng giá tập trung các gói thiết kế website (Starter 6,9 triệu, Business 12,9 triệu, Growth từ 24,9 triệu), tên miền &amp; hosting, email doanh nghiệp và chăm sóc website.",
+    "viewport": "width=device-width, initial-scale=1",
+    "robotsMeta": "max-image-preview:large",
+    "ogTitle": "Bảng giá dịch vụ website, Hosting &amp; Bảo trì | ThietKeVIP",
+    "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+    "canonical": "https://thietkevip.com/bang-gia/",
+    "lang": "vi",
+    "h1": [
+      "Bảng giá",
+      "Chi phí minh bạch cho website, hạ tầng và chăm sóc vận hành"
+    ],
+    "h2Count": 5,
+    "imgCount": 2,
+    "imgNoAlt": 0,
+    "scriptCount": 9,
+    "stylesheetCount": 4,
+    "formCount": 0,
+    "jsonLdCount": 0,
+    "telLinks": [
+      "0908253547"
+    ],
+    "mailtoLinks": [
+      "info@thietkevip.com"
+    ],
+    "zalo": true,
+    "wordCount": 1317,
+    "internalLinks": 11,
+    "externalLinks": 1,
+    "htmlBytes": 162640,
+    "wordpress": true,
+    "themes": [
+      "astra"
+    ],
+    "plugins": [],
+    "copyrightYears": [
+      2026,
+      2026
+    ]
+  },
+  "findings": [
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-H1-MULTI",
+      "dimension": "seo",
+      "issue": "Nhiều H1",
+      "evidence": "2 H1: Bảng giá | Chi phí minh bạch cho website, hạ tầng và chăm sóc vận hành",
+      "severity": "low",
+      "impact": "Phân cấp nội dung kém rõ",
+      "recommendation": "Giữ một H1",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-SCHEMA",
+      "dimension": "seo",
+      "issue": "Không có dữ liệu có cấu trúc",
+      "evidence": "0 block JSON-LD",
+      "severity": "low",
+      "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+      "recommendation": "Thêm Organization/LocalBusiness schema",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "CRO-NO-FORM",
+      "dimension": "conversion",
+      "issue": "Không có form trên trang",
+      "evidence": "0 thẻ <form>",
+      "severity": "medium",
+      "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+      "recommendation": "Thêm form yêu cầu báo giá",
+      "complexity": "low"
+    }
+  ],
+  "opportunity_score": 0,
+  "created_by": "A03",
+  "status": "needs_review"
+}

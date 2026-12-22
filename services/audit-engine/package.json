@@ -1,0 +1,12 @@
+{
+  "name": "tkv-audit-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A03 Website Audit Agent – local prototype (no dependencies)",
+  "scripts": {
+    "test": "node --test test/",
+    "audit": "node src/cli.js"
+  },
+  "engines": { "node": ">=20" }
+}
