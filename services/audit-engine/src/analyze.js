@@ -1,4 +1,4 @@
-// Pure HTML analysis for A03 Website Audit Agent. No network. Deterministic.
+// Pure HTML & CWV analysis for A03 Website Audit Agent. No network. Deterministic.
 // Every finding: {id, dimension, issue, evidence, severity, impact, recommendation, complexity, confidence, evidence_type}
 
 const strip = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -71,14 +71,32 @@ export function findings(x, ctx = {}) {
   if (x.jsonLdCount === 0) add({ id: 'SEO-SCHEMA', dimension: 'seo', issue: 'Không có dữ liệu có cấu trúc', evidence: '0 block JSON-LD', severity: 'low', impact: 'Mất cơ hội rich result / thông tin doanh nghiệp', recommendation: 'Thêm Organization/LocalBusiness schema', complexity: 'low' });
   if (x.formCount === 0 && x.telLinks.length === 0 && !x.zalo && x.mailtoLinks.length === 0) add({ id: 'CRO-NO-CONTACT', dimension: 'conversion', issue: 'Không có kênh liên hệ trực tiếp trên trang', evidence: '0 form, 0 tel:, 0 mailto:, không Zalo', severity: 'high', impact: 'Khách khó liên hệ → mất lead', recommendation: 'Thêm form ngắn, nút gọi, Zalo', complexity: 'low' });
   else if (x.formCount === 0) add({ id: 'CRO-NO-FORM', dimension: 'conversion', issue: 'Không có form trên trang', evidence: '0 thẻ <form>', severity: 'medium', impact: 'Khách không muốn gọi điện sẽ không có cách để lại yêu cầu', recommendation: 'Thêm form yêu cầu báo giá', complexity: 'low' });
-  if (x.scriptCount > 20) add({ id: 'PERF-SCRIPTS', dimension: 'performance', issue: 'Nhiều thẻ script', evidence: `${x.scriptCount} thẻ <script>`, severity: 'medium', impact: 'Có thể làm chậm tải trên mobile (cần xác nhận bằng PSI)', recommendation: 'Gộp/hoãn script không thiết yếu', complexity: 'medium', confidence: 'low', evidence_type: 'observed' });
+  if (x.scriptCount > 20) add({ id: 'PERF-SCRIPTS', dimension: 'performance', issue: 'Nhiều thẻ script', evidence: `${x.scriptCount} thẻ <script>`, severity: 'medium', impact: 'Có thể làm chậm tải trên mobile', recommendation: 'Gộp/hoãn script không thiết yếu', complexity: 'medium', confidence: ctx.psi ? 'medium' : 'low', evidence_type: 'observed' });
   if (x.htmlBytes > 300_000) add({ id: 'PERF-HTML-SIZE', dimension: 'performance', issue: 'HTML lớn', evidence: `${Math.round(x.htmlBytes / 1024)} KB HTML`, severity: 'low', impact: 'Tăng thời gian tải', recommendation: 'Giảm DOM/inline CSS', complexity: 'medium' });
   const year = ctx.currentYear ?? new Date().getFullYear();
   const cy = x.copyrightYears.length ? Math.max(...x.copyrightYears) : null;
   if (cy && year - cy >= 2) add({ id: 'TECH-STALE-COPYRIGHT', dimension: 'technical', issue: 'Năm bản quyền cũ', evidence: `Copyright ${cy}`, severity: 'low', impact: 'Gợi ý site ít được cập nhật, giảm tin cậy', recommendation: 'Cập nhật footer tự động theo năm', complexity: 'low', confidence: 'medium' });
   if (ctx.finalUrl && !ctx.finalUrl.startsWith('https://')) add({ id: 'SEC-NO-HTTPS', dimension: 'technical', issue: 'Không dùng HTTPS', evidence: `URL cuối: ${ctx.finalUrl}`, severity: 'critical', impact: 'Trình duyệt cảnh báo "Không an toàn"', recommendation: 'Cài SSL và redirect 301 sang https', complexity: 'low' });
-  if (ctx.psi) for (const [k, v] of Object.entries(ctx.psi.scores)) {
-    if (v < 50) add({ id: `PSI-${k.toUpperCase()}`, dimension: k === 'performance' ? 'performance' : k, issue: `Điểm Lighthouse ${k} thấp (${ctx.psi.strategy})`, evidence: `PSI ${k}=${v}; ${ctx.psi.metricsText}`, severity: v < 30 ? 'high' : 'medium', impact: 'Trải nghiệm và SEO kém trên thiết bị đo', recommendation: 'Xem chi tiết đề xuất Lighthouse', complexity: 'medium' });
+
+  if (ctx.psi && !ctx.psi.skipped) {
+    const tag = ctx.psi.strategy;
+    for (const [k, v] of Object.entries(ctx.psi.scores || {})) {
+      if (v < 50) add({ id: `PSI-${k.toUpperCase()}`, dimension: k === 'performance' ? 'performance' : k, issue: `Điểm Lighthouse ${k} thấp (${tag})`, evidence: `PSI ${k}=${v}; ${ctx.psi.metricsText}`, severity: v < 30 ? 'high' : 'medium', impact: 'Trải nghiệm và SEO kém trên thiết bị đo', recommendation: 'Xem chi tiết đề xuất Lighthouse', complexity: 'medium' });
+    }
+    const m = ctx.psi.metrics || {};
+    if (typeof m.lcpMs === 'number') {
+      const s = (m.lcpMs / 1000).toFixed(1);
+      if (m.lcpMs > 4000) add({ id: 'CWV-LCP-POOR', dimension: 'performance', issue: `LCP chậm (${tag}, ngưỡng Poor > 4.0s)`, evidence: `LCP = ${s}s (${tag}); ${ctx.psi.metricsText}`, severity: 'high', impact: 'Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals', recommendation: 'Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache', complexity: 'medium' });
+      else if (m.lcpMs > 2500) add({ id: 'CWV-LCP-NEEDS-IMPROVEMENT', dimension: 'performance', issue: `LCP cần cải thiện (${tag}, 2.5–4.0s)`, evidence: `LCP = ${s}s (${tag}); ${ctx.psi.metricsText}`, severity: 'medium', impact: 'Chưa đạt chuẩn Good (≤2.5s) của Core Web Vitals', recommendation: 'Preload ảnh/font chính trên fold và giảm kích thước CSS ban đầu', complexity: 'medium' });
+    }
+    if (typeof m.cls === 'number') {
+      if (m.cls > 0.25) add({ id: 'CWV-CLS-POOR', dimension: 'performance', issue: `CLS cao (${tag}, Poor > 0.25)`, evidence: `CLS = ${m.cls.toFixed(3)} (${tag})`, severity: 'high', impact: 'Giao diện bị nhảy bố cục khi tải gây khó bấm trên di động', recommendation: 'Khai báo width/height cho ảnh/iframe và dự trữ chiều cao vùng động', complexity: 'low' });
+      else if (m.cls > 0.1) add({ id: 'CWV-CLS-NEEDS-IMPROVEMENT', dimension: 'performance', issue: `CLS cần cải thiện (${tag}, 0.1–0.25)`, evidence: `CLS = ${m.cls.toFixed(3)} (${tag})`, severity: 'medium', impact: 'Còn dịch chuyển bố cục nhẹ khi tải', recommendation: 'Cố định kích thước phần tử ảnh và font fallback', complexity: 'low' });
+    }
+    if (typeof m.tbtMs === 'number') {
+      if (m.tbtMs > 600) add({ id: 'CWV-TBT-POOR', dimension: 'performance', issue: `TBT cao (${tag}, Poor > 600ms)`, evidence: `TBT = ${Math.round(m.tbtMs)}ms (${tag})`, severity: 'high', impact: 'Trang bị đơ/chậm phản hồi tương tác đầu tiên', recommendation: 'Hoãn/tách JavaScript nặng và giảm plugin Elementor thừa', complexity: 'medium' });
+      else if (m.tbtMs > 200) add({ id: 'CWV-TBT-NEEDS-IMPROVEMENT', dimension: 'performance', issue: `TBT cần cải thiện (${tag}, 200–600ms)`, evidence: `TBT = ${Math.round(m.tbtMs)}ms (${tag})`, severity: 'medium', impact: 'Độ trễ tương tác chưa tối ưu', recommendation: 'Defer script không thiết yếu', complexity: 'medium' });
+    }
   }
   return f;
 }

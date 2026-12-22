@@ -1,50 +1,45 @@
 # Project Status
 
 - Project: THIETKEVIP AI AGENCY
-- Current Phase: Phase 1 – Business Foundation & Master System Design
-- Current Milestone: M1.1 – Phase 1 draft deliverables (chờ Founder review)
+- Current Phase: **Phase 1 (Pending Founder sign-off)** + **Phase 2 (Local foundation verified; GCP provisioning awaiting authorization)**
+- Current Milestone: M2.1 – Local Orchestrator + Verified 13-page PSI Audit + Validated GCP Plan
 - Last Updated: 2026-12-22
 - Overall Status: **In progress**
 
-## Completed (Implemented – tài liệu nháp, chưa được Founder duyệt)
-- [x] Kiểm tra môi trường (workspace trống; Node v26.15.0; gcloud có cài nhưng chưa đăng nhập; không có Git; không có Python) – xem Evidence E1
-- [x] Kiểm tra công khai thietkevip.com (homepage, robots.txt, wp-sitemap) – Evidence E2
-- [x] Tạo cấu trúc repo theo Master Plan §16
-- [x] Nháp: Market Research, Competitors, ICP/Persona, Service Packages, Pricing, Sales Strategy
-- [x] Nháp: thietkevip.com Audit & Improvement Backlog
-- [x] Nháp: System Overview, Agent Architecture (11 agents), Workflow Master
-- [x] Nháp: 90-day Backlog, Acceptance Tests, Risk Register, Decision Log
-- [x] Phase 1 Review Report
-- [x] Phase 2 (không tốn phí): spec A00–A03, schema Firestore v0.1
-- [x] A03 audit engine prototype local (`services/audit-engine`) – **Verified**: 8/8 unit test pass; chạy thật trên thietkevip.com/ và /bang-gia/ (Evidence E3)
+## Completed & Verified
+- [x] **Môi trường local (Verified):** Git `2.56.1` (commit `ca37a54`), Node `v26.15.0`, Python `3.13.17`, `gcloud.cmd` đăng nhập `vanhoai@gmail.com` + ADC, `PSI_API_KEY` hoạt động, 6 Workspace plugins đã kết nối (`gcalendar`, `gdocs`, `gdrive`, `gmail`, `gsheets`, `gslides`)
+- [x] **Kiểm tra GCP project `thietkevip` (Verified):** 8 APIs đang bật (có `pagespeedonline.googleapis.com`, `gmail.googleapis.com`); 0 custom SA; 0 GCS bucket; Firestore / Cloud Run / Secret Manager / Pub/Sub đang tắt
+- [x] **A03 Audit Engine v0.2 (Verified):** 10/10 unit test pass (`node --test`), hỗ trợ Core Web Vitals + quét đa trang theo sitemap
+- [x] **Audit đầy đủ 13/13 trang `thietkevip.com` (Verified):** đo thật Mobile PageSpeed Insights trên cả 13/13 trang, 0 lỗi (Evidence E4)
+- [x] **A00 Python Orchestrator v0.1 (Verified local):** Python 3.13 + FastAPI `0.168.4` + Google ADK `2.17.1`, state machine, idempotency, Approval Gate MP §9, chặn SSRF; **11/11 pytest pass** (đủ 10 kịch bản MP §26) + **live E2E WF03 test pass** (Evidence E5)
+- [x] **Bộ tài liệu kỹ thuật Phase 2 (Implemented):** `GOOGLE_CLOUD_ARCHITECTURE.md`, `SECURITY_ARCHITECTURE.md`, `API_SPECIFICATION.md`, `CRM_FIELDS.md`, `DATA_GOVERNANCE.md`, `ENVIRONMENT_SETUP.md`; đã kiểm chứng cú pháp 6 lệnh lá qua `gcloud help`
 
 ## In Progress
-- [ ] Customer discovery: xác thực niche & giá (cần Founder phỏng vấn 5–10 doanh nghiệp)
+- [ ] Phase 1 Founder sign-off (DEC-002..DEC-005) & 5–10 cuộc phỏng vấn customer discovery
 
-## Blocked
-- [ ] Git repository – Git chưa cài trên máy (BLK-01)
-- [ ] Google Cloud inspection – `gcloud` chưa có active account (BLK-02)
-- [ ] PageSpeed/Lighthouse đo thực tế – PSI API trả 429 khi không có API key (BLK-03)
-- [ ] Phase 2 billing/project – cần Founder phê duyệt chi phí (BLK-04)
+## Blocked (Chờ phê duyệt tường minh của Founder – MP §9 & §31.7)
+- [ ] **BLK-GCP-01:** Xác nhận dùng project `thietkevip` hay tạo `thietkevip-dev`, và phê duyệt bật APIs + tạo Service Accounts/IAM + Firestore Native + Cloud Run (chi tiết trong `GOOGLE_CLOUD_ARCHITECTURE.md` §3)
+- [ ] **BLK-GCP-02:** Xác nhận cấu hình Billing & trần ngân sách tháng (Budget Alert)
+- [ ] **BLK-KEY-01:** Chưa có `GEMINI_API_KEY` (cần để chạy reasoning LLM thật của Google ADK)
 
 ## Next Actions
-1. Founder review & duyệt các quyết định DEC-002…DEC-007 (giá, niche, định vị).
-2. Founder cài Git và chạy `gcloud auth login` (tương tác) → agent tiếp tục kiểm tra GCP.
-3. Tạo PSI API key (miễn phí) lưu vào Secret Manager/biến môi trường để đo hiệu năng thật.
-4. Thực hiện 5–10 cuộc phỏng vấn khách hàng theo script trong SALES_STRATEGY.md.
+1. Founder xác nhận các quyết định mở (DEC-002..DEC-005, DEC-010), chọn GCP project và cho phép thực thi nhóm lệnh Phase 2 (`GOOGLE_CLOUD_ARCHITECTURE.md` §3).
+2. Khi được phép: bật APIs, tạo Firestore Native (`asia-southeast1`), tạo 3 SA + IAM tối thiểu, nạp Secret Manager, deploy `tkv-orchestrator` lên Cloud Run và kiểm thử R/W Firestore + Cloud Logging.
+3. Kết nối kiểm thử Workspace (tạo thư mục Drive + Sheet CRM thử nghiệm qua plugin đã kết nối).
+4. Thực hiện customer discovery 5–10 doanh nghiệp theo `SALES_STRATEGY.md`.
 
-## Acceptance Status (Phase 1 – xem 08_TESTING/ACCEPTANCE_TESTS.md)
-- Passed: 0 (chưa có review của Founder)
-- Failed: 0
-- Not tested / Pending review: P1-AC1 … P1-AC6
+## Acceptance Status (xem `08_TESTING/ACCEPTANCE_TESTS.md`)
+- Phase 1: Technical audit (`P1-AC5`) đã **Verified (13/13 trang)**; các tiêu chí kinh doanh (`P1-AC1..AC4`, `P1-AC6`) đang **Needs Founder review**.
+- Phase 2: Local Orchestrator & 10-scenario tests **Verified**; GCP infrastructure (`P2-AC1..AC6`) đang **Blocked** chờ phê duyệt.
 
 ## Known Issues
-- Audit engine mới chỉ audit 1 trang/lần, chưa có screenshot, chưa có PSI (chờ key).
-- Phát hiện mới từ engine: /bang-gia/ không có form, có 2 H1, không có JSON-LD (thêm vào backlog TKV-09).
-- Nghiên cứu thị trường dựa trên nguồn web thứ cấp (bài blog của agency), chưa có dữ liệu sơ cấp.
-- Audit website mới kiểm tra trang chủ + sitemap; chưa đo hiệu năng.
+- **Xác nhận rủi ro RISK-009:** 12/13 trang Elementor trên `thietkevip.com` có Mobile LCP **4,8–5,2s** (Poor > 4,0s) trong khi trang thuần `/chinh-sach-quyen-rieng-tu/` chỉ **1,7s** → ưu tiên P0 (`TKV-04`).
+- 11/13 trang thiếu `<form>`, 12/13 trang thiếu JSON-LD, 6/13 trang có 2 thẻ `<h1>`.
+- `google-cloud-developer_developer-knowledge` MCP trả về `Forbidden` (đã dùng nguồn web chính thức thay thế).
 
 ## Evidence
-- E1: Lệnh kiểm tra môi trường ngày 2026-12-22 (git/python không tìm thấy; `gcloud projects list` → "You do not currently have an active account selected").
-- E2: 10_REPORTS/evidence/E2_thietkevip_homepage_inspection.md
-- E3: `node --test test/` → tests 8, pass 8, fail 0 (2026-12-22); báo cáo trong 10_REPORTS/evidence/audits/
+- E1: Kiểm tra môi trường (2026-12-22): Git 2.56.1, Python 3.13.17, Node v26.15.0, gcloud `vanhoai@gmail.com` + ADC.
+- E2: `10_REPORTS/evidence/E2_thietkevip_homepage_inspection.md`
+- E3: Audit engine v0.2 unit tests: `node --test test/` → 10/10 pass (56 ms).
+- E4: Full 13-page PSI Mobile audit: `10_REPORTS/evidence/audits/thietkevip.com_site_mobile_2026-12-22.md` (13/13 pages, 13/13 PSI, 0 errors).
+- E5: Python Orchestrator: `pytest -v` → 11/11 pass (0.92 s) + live E2E `/workflows/wf03/audit` trên `https://thietkevip.com/lien-he/` → `needs_review`, `dedup_second_call: true`, PSI `{performance: 80, accessibility: 95, best-practices: 96, seo: 100}`.

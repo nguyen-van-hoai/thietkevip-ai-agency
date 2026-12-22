@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { extract, findings, opportunityScore } from '../src/analyze.js';
-import { robotsAllows } from '../src/fetcher.js';
-import { toMarkdown } from '../src/report.js';
+import { robotsAllows, extractSitemapLocs, discoverSitemapUrls } from '../src/fetcher.js';
+import { toMarkdown, toSiteMarkdown } from '../src/report.js';
 
 const GOOD = `<html lang="vi"><head><title>Công ty ABC – Vật liệu xây dựng tại TP.HCM</title>
 <meta name="description" content="Mô tả"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,20 +43,45 @@ test('malicious input: script content is not counted as text, markdown pipes esc
   assert.ok(md.includes('a/b'));
 });
 
-test('no PSI data => no fabricated Lighthouse findings', () => {
+test('no PSI data => no fabricated Lighthouse or CWV findings', () => {
   const f = findings(extract(BAD, 'https://x/'), {});
-  assert.ok(!ids(f).some((i) => i.startsWith('PSI-')));
+  assert.ok(!ids(f).some((i) => i.startsWith('PSI-') || i.startsWith('CWV-')));
 });
 
-test('PSI low scores produce findings', () => {
-  const f = findings(extract(GOOD, 'https://abc.vn/'), { psi: { strategy: 'mobile', scores: { performance: 25, seo: 95 }, metricsText: 'LCP 6 s' } });
-  assert.deepEqual(ids(f).filter((i) => i.startsWith('PSI-')), ['PSI-PERFORMANCE']);
+test('PSI low scores and poor CWV metrics (LCP > 4s, CLS > 0.25, TBT > 600ms) produce findings', () => {
+  const f = findings(extract(GOOD, 'https://abc.vn/'), {
+    psi: {
+      strategy: 'mobile',
+      scores: { performance: 79, seo: 100 },
+      metrics: { lcpMs: 5200, cls: 0.3, tbtMs: 700, fcpMs: 1700 },
+      metricsText: 'LCP 5.2 s, CLS 0.3, TBT 700 ms, FCP 1.7 s',
+    },
+  });
+  for (const id of ['CWV-LCP-POOR', 'CWV-CLS-POOR', 'CWV-TBT-POOR']) assert.ok(ids(f).includes(id), id);
+  assert.equal(opportunityScore(f), 30);
 });
 
-test('robots.txt disallow respected; fetch failure tolerated', async () => {
-  const fake = async () => ({ ok: true, text: async () => 'User-agent: *\nDisallow: /private/' });
-  assert.equal((await robotsAllows('https://x.vn/private/a', fake)).allowed, false);
+test('robots.txt disallow and sitemap extraction respected; fetch failure tolerated', async () => {
+  const fake = async () => ({ ok: true, text: async () => 'User-agent: *\nDisallow: /private/\nSitemap: https://x.vn/wp-sitemap.xml' });
+  const r1 = await robotsAllows('https://x.vn/private/a', fake);
+  assert.equal(r1.allowed, false);
+  assert.deepEqual(r1.sitemaps, ['https://x.vn/wp-sitemap.xml']);
   assert.equal((await robotsAllows('https://x.vn/public', fake)).allowed, true);
   const boom = async () => { throw new Error('timeout'); };
   assert.equal((await robotsAllows('https://x.vn/', boom)).allowed, true);
+});
+
+test('sitemap index & urlset discovery deduplicates and filters cross-origin', async () => {
+  const idx = `<sitemapindex><sitemap><loc>https://x.vn/sub.xml</loc></sitemap></sitemapindex>`;
+  const sub = `<urlset><url><loc>https://x.vn/</loc></url><url><loc>https://x.vn/</loc></url><url><loc>https://evil.com/</loc></url><url><loc>https://x.vn/a/</loc></url></urlset>`;
+  assert.equal(extractSitemapLocs(idx).isIndex, true);
+  const fake = async (u) => ({ ok: true, text: async () => (u.includes('sub.xml') ? sub : idx) });
+  const res = await discoverSitemapUrls('https://x.vn', ['https://x.vn/wp-sitemap.xml'], 10, fake);
+  assert.deepEqual(res.urls, ['https://x.vn/', 'https://x.vn/a/']);
+});
+
+test('site markdown summary aggregates findings accurately', () => {
+  const p = { final_url: 'https://x.vn/a/', http_status: 200, psi: { skipped: true }, extracted: { formCount: 0, h1: ['Hi'] }, findings: [{ id: 'CRO-NO-FORM', severity: 'medium', issue: 'No form', recommendation: 'Add form' }] };
+  const md = toSiteMarkdown({ audit_id: 's1', origin: 'https://x.vn', audited_at: '2026-12-22', created_by: 'A03', status: 'needs_review', scope: 'sitemap_all_discovered', strategy: 'mobile', sitemaps_checked: [], sitemap_urls_found: 1, pages_with_psi: 0, opportunity_score: 0, pages: [p] });
+  assert.ok(md.includes('CRO-NO-FORM') && md.includes('1/1 trang'));
 });

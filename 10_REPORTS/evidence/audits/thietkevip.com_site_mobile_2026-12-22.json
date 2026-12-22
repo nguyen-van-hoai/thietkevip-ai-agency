@@ -1,0 +1,1496 @@
+{
+  "schema": "site_audit_report/v1",
+  "audit_id": "8e61eda49ae98667",
+  "origin": "https://thietkevip.com",
+  "audited_at": "2026-12-22T07:37:25.493Z",
+  "scope": "sitemap_all_discovered",
+  "strategy": "mobile",
+  "sitemaps_checked": [
+    "https://thietkevip.com/wp-sitemap.xml",
+    "https://thietkevip.com/wp-sitemap-posts-page-1.xml"
+  ],
+  "sitemap_urls_found": 13,
+  "pages_audited": 13,
+  "pages_with_psi": 13,
+  "errors": [],
+  "opportunity_score": 10,
+  "created_by": "A03",
+  "status": "needs_review",
+  "pages": [
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "8b49a91c216e2fac",
+      "url": "https://thietkevip.com/chinh-sach-quyen-rieng-tu/",
+      "final_url": "https://thietkevip.com/chinh-sach-quyen-rieng-tu/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:34:59.054Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 98,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 1655.2066689585877,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1655.2066689585877
+        },
+        "metricsText": "LCP 1.7 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:34:49.939Z"
+      },
+      "extracted": {
+        "title": "Chính sách quyền riêng tư | ThietKeVIP",
+        "description": "Cách ThietKeVIP thu thập, sử dụng và bảo vệ thông tin liên hệ bạn gửi qua website thietkevip.com.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Chính sách quyền riêng tư | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/chinh-sach-quyen-rieng-tu/",
+        "lang": "vi",
+        "h1": [
+          "Chính sách quyền riêng tư"
+        ],
+        "h2Count": 7,
+        "imgCount": 2,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 688,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 144657,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        }
+      ],
+      "opportunity_score": 0,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "aec87c9d513d8438",
+      "url": "https://thietkevip.com/",
+      "final_url": "https://thietkevip.com/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:35:12.566Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 80,
+          "accessibility": 96,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 5176,
+          "cls": 0,
+          "tbtMs": 3,
+          "fcpMs": 1655.6943717188974
+        },
+        "metricsText": "LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:35:01.942Z"
+      },
+      "extracted": {
+        "title": "ThietKeVIP – Thiết kế website, Hosting & Email doanh nghiệp",
+        "description": "Website chuyên nghiệp. Hạ tầng ổn định. Một đối tác đồng hành. Giải pháp UX/UI, WordPress, tên miền, hosting, email doanh nghiệp và chăm sóc website cho SME Việt Nam.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "ThietKeVIP – Thiết kế website, Hosting &amp; Email doanh nghiệp",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/",
+        "lang": "vi",
+        "h1": [
+          "Website chuyên nghiệp. Hạ tầng ổn định. Một đối tác đồng hành."
+        ],
+        "h2Count": 11,
+        "imgCount": 22,
+        "imgNoAlt": 0,
+        "scriptCount": 24,
+        "stylesheetCount": 5,
+        "formCount": 1,
+        "jsonLdCount": 2,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 3103,
+        "internalLinks": 11,
+        "externalLinks": 3,
+        "htmlBytes": 215038,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [
+          "wpforms-lite"
+        ],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "observed",
+          "confidence": "medium",
+          "id": "PERF-SCRIPTS",
+          "dimension": "performance",
+          "issue": "Nhiều thẻ script",
+          "evidence": "24 thẻ <script>",
+          "severity": "medium",
+          "impact": "Có thể làm chậm tải trên mobile",
+          "recommendation": "Gộp/hoãn script không thiết yếu",
+          "complexity": "medium"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.2s (mobile); LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "52f28c0ee3449065",
+      "url": "https://thietkevip.com/gioi-thieu-thietkevip-com/",
+      "final_url": "https://thietkevip.com/gioi-thieu-thietkevip-com/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:35:22.283Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 81,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 5026,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1654.6941396504208
+        },
+        "metricsText": "LCP 5.0 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:35:15.403Z"
+      },
+      "extracted": {
+        "title": "Giới thiệu ThietKeVIP – Đối tác website & hạ tầng cho SME",
+        "description": "ThietKeVIP kết hợp hơn 10 năm kinh nghiệm UX/UI cùng giải pháp WordPress, tên miền, hosting, email doanh nghiệp và chăm sóc website trong một trải nghiệm thống nhất.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Giới thiệu ThietKeVIP – Đối tác website &amp; hạ tầng cho SME",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/gioi-thieu-thietkevip-com/",
+        "lang": "vi",
+        "h1": [
+          "Website chuyên nghiệp. Hạ tầng ổn định. Một đối tác đồng hành."
+        ],
+        "h2Count": 3,
+        "imgCount": 7,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 557,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 148569,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.0s (mobile); LCP 5.0 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "cd6aeefdecc63cb7",
+      "url": "https://thietkevip.com/dich-vu/",
+      "final_url": "https://thietkevip.com/dich-vu/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:35:34.946Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 81,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4879.5,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1687.1930352768868
+        },
+        "metricsText": "LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:35:25.399Z"
+      },
+      "extracted": {
+        "title": "Dịch vụ số cho doanh nghiệp SME | ThietKeVIP",
+        "description": "Tổng hợp 4 nhóm dịch vụ tại ThietKeVIP: Thiết kế website UX/UI, Tên miền &amp; Hosting, Email doanh nghiệp và Chăm sóc website định kỳ.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Dịch vụ số cho doanh nghiệp SME | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/dich-vu/",
+        "lang": "vi",
+        "h1": [
+          "Website chuyên nghiệp. Hạ tầng ổn định. Một đối tác đồng hành."
+        ],
+        "h2Count": 3,
+        "imgCount": 12,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 1046,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 160848,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.9s (mobile); LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "5e52dfd54853080f",
+      "url": "https://thietkevip.com/thiet-ke-website/",
+      "final_url": "https://thietkevip.com/thiet-ke-website/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:35:47.251Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 81,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4877,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1655.6918072164924
+        },
+        "metricsText": "LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:35:37.858Z"
+      },
+      "extracted": {
+        "title": "Thiết kế website WordPress chuẩn UX/UI | ThietKeVIP",
+        "description": "Thiết kế website doanh nghiệp, Landing Page, thiết kế lại và đánh giá UX trên WordPress. Ba gói rõ phạm vi từ 6.900.000 ₫ với nền tảng hơn 10 năm kinh nghiệm UX/UI.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Thiết kế website WordPress chuẩn UX/UI | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/thiet-ke-website/",
+        "lang": "vi",
+        "h1": [
+          "Thiết kế website doanh nghiệp chuẩn UX/UI trên WordPress"
+        ],
+        "h2Count": 7,
+        "imgCount": 9,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 1311,
+        "internalLinks": 11,
+        "externalLinks": 3,
+        "htmlBytes": 160204,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.9s (mobile); LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "59f60042018397b0",
+      "url": "https://thietkevip.com/ten-mien-hosting/",
+      "final_url": "https://thietkevip.com/ten-mien-hosting/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:36:02.159Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 76,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 5104,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1657.6936399818937
+        },
+        "metricsText": "LCP 5.1 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:35:50.132Z"
+      },
+      "extracted": {
+        "title": "Tên miền, Web Hosting, WordPress Hosting & VPS | ThietKeVIP",
+        "description": "Tư vấn chọn tên miền, hosting cho website doanh nghiệp, WordPress Hosting, VPS/Cloud Server và hỗ trợ chuyển website an toàn tại một đối tác đồng hành.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Tên miền, Web Hosting, WordPress Hosting &amp; VPS | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/ten-mien-hosting/",
+        "lang": "vi",
+        "h1": [
+          "Hạ tầng tên miền, hosting và máy chủ ổn định cho doanh nghiệp"
+        ],
+        "h2Count": 4,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 854,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 155833,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.1s (mobile); LCP 5.1 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "a8b518ef7e016009",
+      "url": "https://thietkevip.com/cham-soc-website/",
+      "final_url": "https://thietkevip.com/cham-soc-website/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:36:13.077Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 81,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4877,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1684.6944377569012
+        },
+        "metricsText": "LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:36:05.060Z"
+      },
+      "extracted": {
+        "title": "Chăm sóc & Bảo trì website WordPress định kỳ | ThietKeVIP",
+        "description": "Gói Website Care Basic, Business và Growth: sao lưu định kỳ, cập nhật WordPress an toàn, theo dõi hoạt động và hỗ trợ kỹ thuật rõ phạm vi.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Chăm sóc &amp; Bảo trì website WordPress định kỳ | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/cham-soc-website/",
+        "lang": "vi",
+        "h1": [
+          "Bảo trì và chăm sóc website WordPress định kỳ — rõ phạm vi"
+        ],
+        "h2Count": 4,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 932,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 153761,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.9s (mobile); LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "1158d7a5737d137d",
+      "url": "https://thietkevip.com/lien-he/",
+      "final_url": "https://thietkevip.com/lien-he/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:36:24.293Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 80,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 5101,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1683.6962337608725
+        },
+        "metricsText": "LCP 5.1 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:36:15.968Z"
+      },
+      "extracted": {
+        "title": "Liên hệ & Nhận tư vấn miễn phí | ThietKeVIP",
+        "description": "Trao đổi nhu cầu thiết kế website, tên miền &amp; hosting, email doanh nghiệp hoặc bảo trì website qua Hotline 0908 2535 47, Zalo hoặc biểu mẫu tư vấn.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Liên hệ &amp; Nhận tư vấn miễn phí | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/lien-he/",
+        "lang": "vi",
+        "h1": [
+          "Liên hệ",
+          "Nhận tư vấn giải pháp website, hosting và email phù hợp"
+        ],
+        "h2Count": 1,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 22,
+        "stylesheetCount": 5,
+        "formCount": 1,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 419,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 158838,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [
+          "wpforms-lite"
+        ],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Liên hệ | Nhận tư vấn giải pháp website, hosting và email phù hợp",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "observed",
+          "confidence": "medium",
+          "id": "PERF-SCRIPTS",
+          "dimension": "performance",
+          "issue": "Nhiều thẻ script",
+          "evidence": "22 thẻ <script>",
+          "severity": "medium",
+          "impact": "Có thể làm chậm tải trên mobile",
+          "recommendation": "Gộp/hoãn script không thiết yếu",
+          "complexity": "medium"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.1s (mobile); LCP 5.1 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "580c60ff17d0737c",
+      "url": "https://thietkevip.com/bang-gia/",
+      "final_url": "https://thietkevip.com/bang-gia/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:36:35.388Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 82,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4802,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1655.694749528035
+        },
+        "metricsText": "LCP 4.8 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:36:27.192Z"
+      },
+      "extracted": {
+        "title": "Bảng giá dịch vụ website, Hosting & Bảo trì | ThietKeVIP",
+        "description": "Bảng giá tập trung các gói thiết kế website (Starter 6,9 triệu, Business 12,9 triệu, Growth từ 24,9 triệu), tên miền &amp; hosting, email doanh nghiệp và chăm sóc website.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Bảng giá dịch vụ website, Hosting &amp; Bảo trì | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/bang-gia/",
+        "lang": "vi",
+        "h1": [
+          "Bảng giá",
+          "Chi phí minh bạch cho website, hạ tầng và chăm sóc vận hành"
+        ],
+        "h2Count": 5,
+        "imgCount": 2,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 1317,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 162640,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Bảng giá | Chi phí minh bạch cho website, hạ tầng và chăm sóc vận hành",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.8s (mobile); LCP 4.8 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "bde393ffcb7d8261",
+      "url": "https://thietkevip.com/giai-phap-website-dien-mat-troi/",
+      "final_url": "https://thietkevip.com/giai-phap-website-dien-mat-troi/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:36:48.809Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 80,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 5177,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1684.6919524068974
+        },
+        "metricsText": "LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:36:38.707Z"
+      },
+      "extracted": {
+        "title": "Giải pháp website cho doanh nghiệp điện mặt trời | ThietKeVIP",
+        "description": "Thiết kế website WordPress và hạ tầng cho công ty điện mặt trời mái nhà: hồ sơ dự án, phân nhóm giải pháp rõ ràng và biểu mẫu yêu cầu khảo sát.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Giải pháp website cho doanh nghiệp điện mặt trời | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/giai-phap-website-dien-mat-troi/",
+        "lang": "vi",
+        "h1": [
+          "Website điện mặt trời",
+          "Website chuyên nghiệp cho doanh nghiệp điện mặt trời mái nhà"
+        ],
+        "h2Count": 3,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 727,
+        "internalLinks": 11,
+        "externalLinks": 2,
+        "htmlBytes": 151602,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Website điện mặt trời | Website chuyên nghiệp cho doanh nghiệp điện mặt trời mái nhà",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.2s (mobile); LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "1601d1cc90160fd8",
+      "url": "https://thietkevip.com/giai-phap-website-xay-dung/",
+      "final_url": "https://thietkevip.com/giai-phap-website-xay-dung/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:37:04.724Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 79,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4952,
+          "cls": 0,
+          "tbtMs": 153,
+          "fcpMs": 1655.6902703823864
+        },
+        "metricsText": "LCP 5.0 s, CLS 0, TBT 150 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:36:53.370Z"
+      },
+      "extracted": {
+        "title": "Giải pháp website cho công ty xây dựng & nội thất | ThietKeVIP",
+        "description": "Website hồ sơ năng lực và thư viện công trình chuẩn hóa cho công ty xây dựng, thiết kế – thi công nội thất.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Giải pháp website cho công ty xây dựng &amp; nội thất | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/giai-phap-website-xay-dung/",
+        "lang": "vi",
+        "h1": [
+          "Website xây dựng &amp; nội thất",
+          "Website hồ sơ năng lực cho công ty xây dựng và thiết kế – thi công"
+        ],
+        "h2Count": 3,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 750,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 150968,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Website xây dựng &amp; nội thất | Website hồ sơ năng lực cho công ty xây dựng và thiết kế – thi công",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 5.0s (mobile); LCP 5.0 s, CLS 0, TBT 150 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "122d537b6d812fee",
+      "url": "https://thietkevip.com/email-doanh-nghiep/",
+      "final_url": "https://thietkevip.com/email-doanh-nghiep/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:37:13.961Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 81,
+          "accessibility": 94,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4877,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1655.6935792803263
+        },
+        "metricsText": "LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:37:07.482Z"
+      },
+      "extracted": {
+        "title": "Email doanh nghiệp theo tên miền & Chuyển email | ThietKeVIP",
+        "description": "Thiết lập email doanh nghiệp chuyên nghiệp theo tên miền riêng, cấu hình DNS chuẩn SPF/DKIM/DMARC, hỗ trợ chuyển dữ liệu email và đồng hành kỹ thuật.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Email doanh nghiệp theo tên miền &amp; Chuyển email | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/email-doanh-nghiep/",
+        "lang": "vi",
+        "h1": [
+          "Email doanh nghiệp",
+          "Email doanh nghiệp theo tên miền riêng — chuyên nghiệp hơn"
+        ],
+        "h2Count": 4,
+        "imgCount": 3,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 827,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 153278,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Email doanh nghiệp | Email doanh nghiệp theo tên miền riêng — chuyên nghiệp hơn",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.9s (mobile); LCP 4.9 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    },
+    {
+      "schema": "audit_report/v1",
+      "audit_id": "c11a7124ded8ce1e",
+      "url": "https://thietkevip.com/dieu-khoan-dich-vu/",
+      "final_url": "https://thietkevip.com/dieu-khoan-dich-vu/",
+      "http_status": 200,
+      "server": "LiteSpeed",
+      "audited_at": "2026-12-22T07:37:25.493Z",
+      "scope": "single_page",
+      "robots": "allowed",
+      "psi": {
+        "strategy": "mobile",
+        "scores": {
+          "performance": 82,
+          "accessibility": 95,
+          "best-practices": 96,
+          "seo": 100
+        },
+        "metrics": {
+          "lcpMs": 4802.5,
+          "cls": 0,
+          "tbtMs": 0,
+          "fcpMs": 1656.1939129887696
+        },
+        "metricsText": "LCP 4.8 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+        "fetchedAt": "2026-12-22T07:37:17.006Z"
+      },
+      "extracted": {
+        "title": "Điều khoản dịch vụ | ThietKeVIP",
+        "description": "Nguyên tắc hợp tác, phạm vi dịch vụ, quyền sở hữu dữ liệu và gia hạn dịch vụ tại ThietKeVIP.",
+        "viewport": "width=device-width, initial-scale=1",
+        "robotsMeta": "max-image-preview:large",
+        "ogTitle": "Điều khoản dịch vụ | ThietKeVIP",
+        "generator": "Elementor 4.4.1; features: e_font_icon_svg, additional_custom_breakpoints; settings: css_print_method-external, google_font-enabled, font_display-swap",
+        "canonical": "https://thietkevip.com/dieu-khoan-dich-vu/",
+        "lang": "vi",
+        "h1": [
+          "Điều khoản dịch vụ",
+          "Điều khoản dịch vụ"
+        ],
+        "h2Count": 7,
+        "imgCount": 2,
+        "imgNoAlt": 0,
+        "scriptCount": 9,
+        "stylesheetCount": 4,
+        "formCount": 0,
+        "jsonLdCount": 0,
+        "telLinks": [
+          "0908253547"
+        ],
+        "mailtoLinks": [
+          "info@thietkevip.com"
+        ],
+        "zalo": true,
+        "wordCount": 571,
+        "internalLinks": 11,
+        "externalLinks": 1,
+        "htmlBytes": 144090,
+        "wordpress": true,
+        "themes": [
+          "astra"
+        ],
+        "plugins": [],
+        "copyrightYears": [
+          2026,
+          2026
+        ]
+      },
+      "findings": [
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-H1-MULTI",
+          "dimension": "seo",
+          "issue": "Nhiều H1",
+          "evidence": "2 H1: Điều khoản dịch vụ | Điều khoản dịch vụ",
+          "severity": "low",
+          "impact": "Phân cấp nội dung kém rõ",
+          "recommendation": "Giữ một H1",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "SEO-SCHEMA",
+          "dimension": "seo",
+          "issue": "Không có dữ liệu có cấu trúc",
+          "evidence": "0 block JSON-LD",
+          "severity": "low",
+          "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+          "recommendation": "Thêm Organization/LocalBusiness schema",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CRO-NO-FORM",
+          "dimension": "conversion",
+          "issue": "Không có form trên trang",
+          "evidence": "0 thẻ <form>",
+          "severity": "medium",
+          "impact": "Khách không muốn gọi điện sẽ không có cách để lại yêu cầu",
+          "recommendation": "Thêm form yêu cầu báo giá",
+          "complexity": "low"
+        },
+        {
+          "evidence_type": "measured",
+          "confidence": "high",
+          "id": "CWV-LCP-POOR",
+          "dimension": "performance",
+          "issue": "LCP chậm (mobile, ngưỡng Poor > 4.0s)",
+          "evidence": "LCP = 4.8s (mobile); LCP 4.8 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+          "severity": "high",
+          "impact": "Nội dung chính hiện chậm làm tăng tỷ lệ thoát và ảnh hưởng Core Web Vitals",
+          "recommendation": "Tối ưu ảnh hero (WebP, preload, bỏ lazy-load ảnh trên fold), giảm render-blocking CSS/JS và bật tối ưu LiteSpeed Cache",
+          "complexity": "medium"
+        }
+      ],
+      "opportunity_score": 10,
+      "created_by": "A03",
+      "status": "needs_review"
+    }
+  ]
+}

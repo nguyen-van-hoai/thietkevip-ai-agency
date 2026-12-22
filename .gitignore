@@ -1,30 +1,23 @@
-# Dependencies
-node_modules/
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
-# Environment variables & secrets
+# Node
+node_modules/
+npm-debug.log*
+
+# Secrets & local env (NEVER commit secrets)
 .env
 .env.*
-!.env.example
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
 
-# Build & coverage outputs
-dist/
-build/
-coverage/
-
-# Logs & temporary files
+# Logs & OS
 *.log
-npm-debug.log*
-*.tmp
-*.swp
-*~
-
-# OS files
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Editor / IDE
-.idea/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json

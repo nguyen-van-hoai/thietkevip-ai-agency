@@ -1,7 +1,72 @@
-﻿# API_SPECIFICATION
+﻿# API Specification – Orchestrator & Control Center (v0.1)
 
-- Status: **Not started**
-- Planned phase: xem 00_MASTER_CONTROL/BACKLOG_90_DAYS.md
-- Spec nguồn: MASTER_PLAN.md
+- Trạng thái: **Implemented (design & local prototype contract)** · Cập nhật: 2026-12-22
+- Base URL local: `http://127.0.0.1:8080` · Cloud Run (Phase 2): private HTTPS yêu cầu xác thực (`--no-allow-unauthenticated`).
+- Content-Type: `application/json; charset=utf-8`
 
-> Placeholder. Chưa có nội dung đã được kiểm chứng.
+## 1. Xác thực & An toàn
+- Mọi endpoint ngoài `/health` yêu cầu xác thực (trên Cloud Run: IAM ID Token / IAP cho Founder; local dev: header `X-Actor` + token nội bộ khi bật auth).
+- Mọi thao tác ghi quan trọng hỗ trợ `idempotency_key` để đảm bảo retry không tạo trùng (MP §12).
+
+## 2. Endpoints
+
+### `GET /health`
+Kiểm tra sức khỏe dịch vụ (Cloud Run startup/liveness probe).
+- Response `200`:
+```json
+{
+  "status": "ok",
+  "service": "tkv-orchestrator",
+  "version": "0.1.0",
+  "storage_backend": "memory|json_file|firestore",
+  "timestamp": "2026-12-22T07:45:00Z"
+}
+```
+
+### `POST /tasks`
+Tạo hoặc nhận task theo Agent Communication Protocol (MP §12). Nếu `idempotency_key` đã tồn tại, trả về task cũ (`200`, `deduplicated: true`).
+- Request:
+```json
+{
+  "project_id": "PROJECT-001",
+  "from_agent": "A00",
+  "to_agent": "A03",
+  "task_type": "website_audit",
+  "priority": "high",
+  "input_reference": "https://thietkevip.com",
+  "expected_output": "audit_report/v1",
+  "acceptance_criteria": ["has_evidence", "no_fabricated_psi"],
+  "idempotency_key": "wf03:thietkevip.com:2026-12-22",
+  "requires_approval_action": null
+}
+```
+- Trạng thái hợp lệ: `pending | assigned | running | completed | blocked | failed | needs_review | cancelled`.
+- Nếu `requires_approval_action` thuộc danh sách nhạy cảm MP §9 (`final_quote`, `contract_sign`, `bulk_outreach`, `customer_data_delete`, `payment`, `iam_change`, `prod_deploy`, `scope_change`, `legal_privacy`):
+  - Tự động tạo bản ghi `approvals/{approval_id}` trạng thái `pending`.
+  - Đặt task sang `blocked` với `blocked_reason = "awaiting_founder_approval"`.
+
+### `GET /tasks` & `GET /tasks/{task_id}`
+Lọc theo `status`, `to_agent`, `project_id`. Trả về danh sách task kèm `audit_trail[]`.
+
+### `POST /tasks/{task_id}/transition`
+Chuyển trạng thái hợp lệ theo state machine (từ chối chuyển bất hợp lệ với `409 Conflict`, ví dụ từ `blocked` vì approval sang `running` khi approval chưa `approved` → `403 Forbidden`).
+
+### `GET /approvals`
+Lấy danh sách Approval Inbox cho Founder (`?status=pending`).
+
+### `POST /approvals/{approval_id}/decide`
+Chỉ chấp nhận `actor == "founder"` (trả `403 Forbidden` nếu agent cố tự duyệt!).
+- Request: `{ "actor": "founder", "decision": "approved|rejected", "note": "Lý do" }`
+- Hiệu ứng:
+  - `approved`: cập nhật approval bất biến, mở khoá task liên kết từ `blocked` → `assigned`.
+  - `rejected`: đặt task liên kết sang `cancelled`.
+
+### `POST /workflows/wf03/audit`
+Kích hoạt luồng WF03 (Website Audit):
+1. Tạo task `A03` với idempotency key `wf03:{normalized_url}:{date}`.
+2. Thực thi công cụ audit (tôn trọng `robots.txt`, đo HTML + PSI nếu có `PSI_API_KEY`).
+3. Lưu kết quả báo cáo, chuyển task sang `needs_review` (chờ A09 QA và Founder duyệt trước khi gửi khách).
+4. Trả về `task_id`, `audit_id`, `opportunity_score`, `findings_count`, `report_path`.
+
+### `GET /dashboard/summary`
+Trả về số liệu thật cho Founder Control Center (MP §28): số task theo trạng thái, số approval đang chờ, tỷ lệ hoàn thành workflow, số báo cáo audit đã chạy. **Không bao giờ trả số liệu mẫu/giả lập.**

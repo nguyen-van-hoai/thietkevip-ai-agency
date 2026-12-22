@@ -1,0 +1,9 @@
+[project]
+name = "tkv-orchestrator"
+version = "0.1.0"
+description = "THIETKEVIP AI Agency Orchestrator (A00) & Agent Runtime"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

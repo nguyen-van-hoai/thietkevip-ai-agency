@@ -5,12 +5,19 @@
   "final_url": "https://thietkevip.com/",
   "http_status": 200,
   "server": "LiteSpeed",
-  "audited_at": "2026-12-22T06:52:12.173Z",
+  "audited_at": "2026-12-22T07:31:51.666Z",
   "scope": "single_page",
   "robots": "allowed",
   "psi": {
-    "skipped": true,
-    "reason": "PSI_API_KEY not set"
+    "strategy": "mobile",
+    "scores": {
+      "performance": 79,
+      "accessibility": 96,
+      "best-practices": 96,
+      "seo": 100
+    },
+    "metricsText": "LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s",
+    "fetchedAt": "2026-12-22T07:31:40.030Z"
   },
   "extracted": {
     "title": "ThietKeVIP – Thiết kế website, Hosting & Email doanh nghiệp",

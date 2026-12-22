@@ -1,30 +1,30 @@
-# 90-Day Implementation Backlog (Draft v0.1)
+# 90-Day Implementation Backlog (v0.2)
 
-Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents. Status ban đầu = Not started trừ khi ghi khác.
+Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 
 | ID | Phase | Tuần | Task | Owner | Phụ thuộc | Acceptance | Status |
 |---|---|---|---|---|---|---|---|
 | B-101 | 1 | 1 | Nghiên cứu thị trường & đối thủ | AI | — | MARKET_RESEARCH có nguồn | Implemented |
 | B-102 | 1 | 1 | ICP/persona | AI | B-101 | Có tiêu chí loại trừ | Implemented |
-| B-103 | 1 | 1 | Audit thietkevip.com | AI | — | Có evidence | Implemented (partial) |
-| B-104 | 1 | 1–2 | Gói dịch vụ & giá giả thuyết | AI/F | B-101 | Founder duyệt | Pending review |
+| B-103 | 1 | 1 | Audit `thietkevip.com` (13/13 trang + Mobile PSI) | AI | — | Báo cáo có evidence & CWV thật | **Verified (technical)** |
+| B-104 | 1 | 1–2 | Gói dịch vụ & giá giả thuyết | AI/F | B-101 | Founder duyệt (DEC-002..005) | Needs review |
 | B-105 | 1 | 1–2 | Customer discovery 5–10 cuộc | F | B-104 | Ghi chú phỏng vấn | Not started |
-| B-106 | 1 | 2 | Kiến trúc hệ thống + 11 agent | AI | — | Docs | Implemented |
-| B-107 | 1 | 2 | Phase 1 review & Founder sign-off | F | all | Sign-off | Pending |
-| B-108 | 1 | 1 | Cài Git, init repo, commit đầu | F/AI | — | `git log` | Blocked (BLK-01) |
-| B-201 | 2 | 3 | Founder `gcloud auth login`; kiểm tra project/billing | F/AI | — | Danh sách project | Blocked (BLK-02) |
-| B-202 | 2 | 3 | Tạo project dev + budget alert (cần duyệt chi phí) | F/AI | B-201 | Budget alert tồn tại | Blocked (BLK-04) |
-| B-203 | 2 | 3 | Bật API, service account per agent, IAM matrix | AI | B-202 | SECURITY_ARCHITECTURE | Not started |
-| B-204 | 2 | 3 | Firestore schema + R/W test | AI | B-203 | Test pass | Not started |
-| B-205 | 2 | 4 | Secret Manager: Gemini key, PSI key | F/AI | B-203 | Không lộ secret | Not started |
-| B-206 | 2 | 4 | Orchestrator skeleton (ADK) + deploy Cloud Run dev | AI | B-204 | /health 200, log có | Not started |
-| B-207 | 2 | 4 | Workspace OAuth (Drive/Docs/Sheets/Gmail draft) | F/AI | B-201 | Tạo doc thử | Not started |
+| B-106 | 1 | 2 | Kiến trúc hệ thống + 11 agent + Security + API spec | AI | — | Đủ bộ core docs MP §17 | Implemented |
+| B-107 | 1 | 2 | Phase 1 review & Founder sign-off | F | all | Sign-off | Needs review |
+| B-108 | 1 | 1 | Cài Git, init repo, `.gitignore`, commit | F/AI | — | `git log` sạch | **Verified** |
+| B-201 | 2 | 3 | `gcloud auth login`, ADC, kiểm tra projects & API hiện hữu | F/AI | — | Đã inspect project `thietkevip` | **Verified** |
+| B-202 | 2 | 3 | Chọn project (`thietkevip` hay `thietkevip-dev`) + phê duyệt bật API & trần ngân sách | F | B-201 | Founder xác nhận | **Blocked (chờ duyệt)** |
+| B-203 | 2 | 3 | Bật APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | Verify quyền SA | Blocked (chờ B-202) |
+| B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`) + R/W test | AI | B-203 | Test pass | Blocked (chờ B-202) |
+| B-205 | 2 | 4 | Secret Manager: `psi-api-key`, `gemini-api-key` | F/AI | B-203 | Không lộ secret | Blocked (chờ B-202) |
+| B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FastAPI + Approval Gate) & deploy Cloud Run | AI | B-204 | Local: **Verified (11/11 pytest)**; Cloud Run: chờ B-202 | **In progress** |
+| B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft qua plugin đã kết nối) | AI | B-107 | Tạo doc/folder/sheet thử | Ready (chờ xác nhận) |
 | B-301 | 3 | 5 | A01 + A02 + WF01 | AI | B-206 | Lead có source_url, dedup | Not started |
 | B-302 | 3 | 5 | WF02 scoring | AI | B-301 | Test 10 kịch bản | Not started |
-| B-303 | 3 | 6 | A03 audit engine (HTML + PSI + screenshot) + WF03 | AI | B-205 | Audit 3 site có evidence | Not started |
+| B-303 | 3 | 6 | A03 audit engine (HTML + PSI + sitemap) + WF03 | AI | B-206 | Core engine v0.2 **Verified (10/10 + 13/13 live)**; thiếu screenshot GCS & LLM UX | **In progress** |
 | B-304 | 3 | 7 | WF04 proposal Docs + approval inbox | AI | B-303 | Proposal từ dữ liệu duyệt | Not started |
 | B-305 | 3 | 7 | CRM view Sheets | AI | B-301 | Sync đúng | Not started |
-| B-306 | 2–3 | 3–6 | TKV-01..06 cải thiện thietkevip.com (staging → duyệt) | AI/F | B-104 | Founder duyệt production | Not started |
+| B-306 | 2–3 | 3–6 | TKV-01..07 cải thiện `thietkevip.com` (ưu tiên TKV-04 Mobile LCP) | AI/F | B-104 | Staging → Founder duyệt prod | Not started |
 | B-401 | 4 | 9 | A04/A05/A06 + WF07 | AI | B-304 | Design approval recorded | Not started |
 | B-402 | 4 | 10 | A07 + WordPress staging pipeline + WF08 | AI | B-401 | Staging usable | Not started |
 | B-501 | 5 | 8 | WF05/WF06 onboarding & PM | AI | B-207 | Records nhất quán | Not started |

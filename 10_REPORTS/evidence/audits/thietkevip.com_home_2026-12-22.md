@@ -1,9 +1,9 @@
 # Website Audit – https://thietkevip.com/
 
-- Audit ID: aec87c9d513d8438 · Ngày: 2026-12-22T06:52:12.173Z · Agent: A03 · Status: **needs_review**
+- Audit ID: aec87c9d513d8438 · Ngày: 2026-12-22T07:31:51.666Z · Agent: A03 · Status: **needs_review**
 - Phạm vi: **chỉ 1 trang** (single_page) – không phải audit toàn site
 - HTTP 200 · Server: LiteSpeed · robots: allowed
-- PageSpeed: **không đo** (PSI_API_KEY not set)
+- PageSpeed: mobile {"performance":79,"accessibility":96,"best-practices":96,"seo":100} – LCP 5.2 s, CLS 0, TBT 0 ms, FCP 1.7 s
 - Điểm cơ hội (WF02, 0–30): 0
 
 ## Dữ liệu đo được
