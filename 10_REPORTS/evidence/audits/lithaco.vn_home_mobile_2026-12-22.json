@@ -1,0 +1,125 @@
+{
+  "schema": "audit_report/v1",
+  "audit_id": "c9f35e2c220cf6b1",
+  "url": "https://lithaco.vn/",
+  "final_url": "https://lithaco.vn/",
+  "http_status": 200,
+  "server": "LiteSpeed",
+  "audited_at": "2026-12-22T08:07:20.542Z",
+  "scope": "single_page",
+  "robots": "allowed",
+  "psi": {
+    "strategy": "mobile",
+    "scores": {
+      "performance": 88,
+      "accessibility": 100,
+      "best-practices": 96,
+      "seo": 100
+    },
+    "metrics": {
+      "lcpMs": 2476.5079557349554,
+      "cls": 0.00001032037792879963,
+      "tbtMs": 0,
+      "fcpMs": 1954.5067406505832
+    },
+    "metricsText": "LCP 2.5 s, CLS 0, TBT 0 ms, FCP 2.0 s",
+    "fetchedAt": "2026-12-22T08:06:57.106Z"
+  },
+  "extracted": {
+    "title": "LITHACO &#8211; Giải pháp điện mặt trời, lưu trữ năng lượng, trạm sạc xe điện",
+    "description": "Công ty điện năng lượng mặt trời LITHACO chuyên cung cấp, lắp đặt hệ thống điện năng lượng mặt trời hòa lưới, nối lưới trọn gói Uy Tín - Chất Lượng",
+    "viewport": "width=device-width",
+    "robotsMeta": "max-image-preview:large",
+    "ogTitle": "Công ty điện năng lượng mặt trời",
+    "generator": "WordPress 6.7.2",
+    "canonical": "https://lithaco.vn/",
+    "lang": "vi",
+    "h1": [
+      "Giải pháp năng lượng mặt trời toàn diện và bền vững từ LITHACO"
+    ],
+    "h2Count": 8,
+    "imgCount": 176,
+    "imgNoAlt": 5,
+    "scriptCount": 27,
+    "stylesheetCount": 2,
+    "formCount": 3,
+    "jsonLdCount": 2,
+    "telLinks": [
+      "0918886502",
+      "1900252527",
+      "0916809502",
+      "0941812233"
+    ],
+    "mailtoLinks": [
+      "info@lithaco.com"
+    ],
+    "zalo": true,
+    "wordCount": 3865,
+    "internalLinks": 195,
+    "externalLinks": 8,
+    "htmlBytes": 422693,
+    "wordpress": true,
+    "themes": [
+      "lithaco"
+    ],
+    "plugins": [
+      "litespeed-cache"
+    ],
+    "copyrightYears": [
+      2026
+    ]
+  },
+  "findings": [
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-TITLE-LENGTH",
+      "dimension": "seo",
+      "issue": "Độ dài title chưa tối ưu",
+      "evidence": "Title 77 ký tự: \"LITHACO &#8211; Giải pháp điện mặt trời, lưu trữ năng lượng, trạm sạc xe điện\"",
+      "severity": "low",
+      "impact": "Có thể bị cắt hoặc thiếu thông tin trên kết quả tìm kiếm",
+      "recommendation": "Giữ 30–65 ký tự",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "A11Y-IMG-ALT",
+      "dimension": "accessibility",
+      "issue": "Ảnh thiếu alt",
+      "evidence": "5/176 ảnh không có alt",
+      "severity": "low",
+      "impact": "Giảm khả năng truy cập và SEO hình ảnh",
+      "recommendation": "Thêm alt mô tả cho ảnh nội dung",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "observed",
+      "confidence": "medium",
+      "id": "PERF-SCRIPTS",
+      "dimension": "performance",
+      "issue": "Nhiều thẻ script",
+      "evidence": "27 thẻ <script>",
+      "severity": "medium",
+      "impact": "Có thể làm chậm tải trên mobile",
+      "recommendation": "Gộp/hoãn script không thiết yếu",
+      "complexity": "medium"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "PERF-HTML-SIZE",
+      "dimension": "performance",
+      "issue": "HTML lớn",
+      "evidence": "413 KB HTML",
+      "severity": "low",
+      "impact": "Tăng thời gian tải",
+      "recommendation": "Giảm DOM/inline CSS",
+      "complexity": "medium"
+    }
+  ],
+  "opportunity_score": 0,
+  "created_by": "A03",
+  "status": "needs_review"
+}

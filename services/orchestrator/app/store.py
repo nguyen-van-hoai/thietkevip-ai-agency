@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .crm_models import CompanyRecord, ContactRecord, LeadRecord
 from .models import ApprovalRecord, TaskRecord
 
 
@@ -24,6 +25,9 @@ class StateStore:
         self.idempotency_index: dict[str, str] = {}
         self.approvals: dict[str, ApprovalRecord] = {}
         self.audits: dict[str, dict[str, Any]] = {}
+        self.companies: dict[str, CompanyRecord] = {}
+        self.contacts: dict[str, ContactRecord] = {}
+        self.leads: dict[str, LeadRecord] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -35,6 +39,9 @@ class StateStore:
         self.idempotency_index = dict(raw.get("idempotency_index", {}))
         self.approvals = {k: ApprovalRecord(**v) for k, v in raw.get("approvals", {}).items()}
         self.audits = dict(raw.get("audits", {}))
+        self.companies = {k: CompanyRecord(**v) for k, v in raw.get("companies", {}).items()}
+        self.contacts = {k: ContactRecord(**v) for k, v in raw.get("contacts", {}).items()}
+        self.leads = {k: LeadRecord(**v) for k, v in raw.get("leads", {}).items()}
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -46,12 +53,16 @@ class StateStore:
             "idempotency_index": self.idempotency_index,
             "approvals": {k: v.model_dump() for k, v in self.approvals.items()},
             "audits": self.audits,
+            "companies": {k: v.model_dump() for k, v in self.companies.items()},
+            "contacts": {k: v.model_dump() for k, v in self.contacts.items()},
+            "leads": {k: v.model_dump() for k, v in self.leads.items()},
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.replace(self._json_path)
 
+    # Tasks
     def get_task(self, task_id: str) -> TaskRecord | None:
         return self.tasks.get(task_id)
 
@@ -67,6 +78,7 @@ class StateStore:
     def all_tasks(self) -> list[TaskRecord]:
         return list(self.tasks.values())
 
+    # Approvals
     def get_approval(self, approval_id: str) -> ApprovalRecord | None:
         return self.approvals.get(approval_id)
 
@@ -77,6 +89,7 @@ class StateStore:
     def all_approvals(self) -> list[ApprovalRecord]:
         return list(self.approvals.values())
 
+    # Audits
     def get_audit(self, audit_id: str) -> dict[str, Any] | None:
         return self.audits.get(audit_id)
 
@@ -87,6 +100,32 @@ class StateStore:
     def count_audits(self) -> int:
         return len(self.audits)
 
+    # CRM: Companies, Contacts, Leads
+    def get_company(self, company_id: str) -> CompanyRecord | None:
+        return self.companies.get(company_id)
+
+    def put_company(self, company: CompanyRecord) -> None:
+        self.companies[company.id] = company
+        self.save()
+
+    def put_contact(self, contact: ContactRecord) -> None:
+        self.contacts[contact.id] = contact
+        self.save()
+
+    def list_contacts_for_company(self, company_id: str) -> list[ContactRecord]:
+        return [c for c in self.contacts.values() if c.company_id == company_id]
+
+    def get_lead(self, lead_id: str) -> LeadRecord | None:
+        return self.leads.get(lead_id)
+
+    def put_lead(self, lead: LeadRecord) -> None:
+        self.leads[lead.id] = lead
+        self.save()
+
+    def all_leads(self) -> list[LeadRecord]:
+        return list(self.leads.values())
+
+    # Events
     def append_event(self, ev: dict[str, Any]) -> None:
         self.system_events.append(ev)
         self.save()
@@ -113,7 +152,6 @@ class FirestoreStore(StateStore):
         return TaskRecord(**data)
 
     def find_task_by_idempotency(self, key: str) -> TaskRecord | None:
-        # O(1) lookup because task_id is deterministic sha256(idempotency_key)
         task = self.get_task(task_id_for_key(key))
         if task and task.idempotency_key == key:
             return task
@@ -164,6 +202,37 @@ class FirestoreStore(StateStore):
 
     def count_audits(self) -> int:
         return sum(1 for _ in self.client.collection("audit_reports").select([]).limit(500).stream())
+
+    def get_company(self, company_id: str) -> CompanyRecord | None:
+        snap = self.client.collection("companies").document(company_id).get()
+        return CompanyRecord(**snap.to_dict()) if snap.exists else None
+
+    def put_company(self, company: CompanyRecord) -> None:
+        self.client.collection("companies").document(company.id).set(company.model_dump())
+
+    def put_contact(self, contact: ContactRecord) -> None:
+        self.client.collection("contacts").document(contact.id).set(contact.model_dump())
+
+    def list_contacts_for_company(self, company_id: str) -> list[ContactRecord]:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        snaps = (
+            self.client.collection("contacts")
+            .where(filter=FieldFilter("company_id", "==", company_id))
+            .limit(50)
+            .stream()
+        )
+        return [ContactRecord(**s.to_dict()) for s in snaps]
+
+    def get_lead(self, lead_id: str) -> LeadRecord | None:
+        snap = self.client.collection("leads").document(lead_id).get()
+        return LeadRecord(**snap.to_dict()) if snap.exists else None
+
+    def put_lead(self, lead: LeadRecord) -> None:
+        self.client.collection("leads").document(lead.id).set(lead.model_dump())
+
+    def all_leads(self) -> list[LeadRecord]:
+        return [LeadRecord(**s.to_dict()) for s in self.client.collection("leads").limit(500).stream()]
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

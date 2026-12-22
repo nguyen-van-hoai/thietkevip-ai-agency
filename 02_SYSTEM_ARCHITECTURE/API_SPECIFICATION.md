@@ -70,3 +70,25 @@ Kích hoạt luồng WF03 (Website Audit):
 
 ### `GET /dashboard/summary`
 Trả về số liệu thật cho Founder Control Center (MP §28): số task theo trạng thái, số approval đang chờ, tỷ lệ hoàn thành workflow, số báo cáo audit đã chạy. **Không bao giờ trả số liệu mẫu/giả lập.**
+
+---
+
+## 3. Endpoints Phase 3 – AI Sales Engine (`v0.2.0`)
+
+### `POST /leads`
+Nhập bản ghi doanh nghiệp/lead mới qua A02 (bắt buộc `source_url`, chuẩn hóa domain, chống trùng, lọc liên hệ cá nhân theo Nghị định 13/2023).
+
+### `GET /leads`
+Lọc lead theo `niche`, `lead_class` (`A/B/C/D`), `status`, sắp xếp theo điểm giảm dần.
+
+### `POST /leads/{lead_id}/qualify`
+Chạy WF02 chấm điểm 0–100 (tùy chọn `run_audit: true` để đo thật bằng A03 + PSI và thu thập kênh liên hệ doanh nghiệp công khai).
+
+### `POST /workflows/wf01/discover`
+Chạy trọn chu trình cho 1 website doanh nghiệp công khai: `A02 ingest (dedup) → A03 audit (HTTP + PSI) → WF02 scoring` và lưu Firestore.
+
+### `POST /crm/sync-sheets?spreadsheet_id=<ID>`
+Đẩy dữ liệu từ Firestore (`Source of Truth`) lên tab `Leads_CRM` của Google Sheets (sắp theo điểm giảm dần, giữ nguyên định dạng).
+
+### `POST /crm/pull-sheets?spreadsheet_id=<ID>`
+Đồng bộ ngược có kiểm soát từ Google Sheets về Firestore: chỉ chấp nhận 4 cột Founder được phép sửa (`status`, `next_action`, `niche`, `province`), tự động bỏ qua và cảnh báo nếu các cột chỉ đọc (`domain`, `score`, `source_url`) bị thay đổi.

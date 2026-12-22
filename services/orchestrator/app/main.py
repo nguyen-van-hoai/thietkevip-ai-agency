@@ -1,4 +1,4 @@
-"""FastAPI service for THIETKEVIP AI Agency Orchestrator (Cloud Run & local)."""
+"""FastAPI service for THIETKEVIP AI Agency Orchestrator (A00) + Sales Engine (A02/A03/WF01-WF03)."""
 from __future__ import annotations
 
 import os
@@ -9,7 +9,16 @@ from typing import Any, Callable
 from fastapi import FastAPI, HTTPException, Query
 
 from .audit_bridge import AuditExecutionError, AuditInputError, run_node_audit, validate_public_url
+from .crm_models import (
+    DiscoverWebsiteLeadRequest,
+    LeadClass,
+    LeadIngestRequest,
+    LeadNiche,
+    LeadStatus,
+    QualifyLeadRequest,
+)
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
+from .lead_service import SalesEngineService
 from .models import (
     AgentId,
     ApprovalDecisionRequest,
@@ -21,6 +30,7 @@ from .models import (
     TaskTransitionRequest,
     utc_now_iso,
 )
+from .sheets_sync import pull_edits_from_gsheets_cli, sync_leads_to_gsheets_cli
 from .store import FirestoreStore, StateStore
 
 
@@ -38,20 +48,23 @@ def create_app(
             store = StateStore(Path(state_file) if state_file else None)
     engine = OrchestratorEngine(store)
     runner = audit_runner or run_node_audit
+    sales = SalesEngineService(store=store, audit_runner=runner)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.1.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.2.0")
     app.state.engine = engine
+    app.state.sales = sales
 
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "storage_backend": store.backend_name,
             "timestamp": utc_now_iso(),
         }
 
+    # --- A00 Task & Approval Endpoints ---
     @app.post("/tasks")
     def create_task(req: TaskCreateRequest) -> dict[str, Any]:
         task, deduplicated = engine.create_task(req)
@@ -100,6 +113,7 @@ def create_app(
         except StateConflictError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
 
+    # --- WF03 Website Audit ---
     @app.post("/workflows/wf03/audit")
     def run_wf03_audit(req: AuditWorkflowRequest) -> dict[str, Any]:
         try:
@@ -153,9 +167,64 @@ def create_app(
         )
         return {"deduplicated": False, "task": updated.model_dump(), "audit": report}
 
+    # --- Phase 3: A02 Lead Generation & WF02 Qualification ---
+    @app.post("/leads")
+    def ingest_lead(req: LeadIngestRequest) -> dict[str, Any]:
+        try:
+            return sales.ingest_lead(req)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/leads")
+    def list_leads(
+        niche: LeadNiche | None = Query(default=None),
+        lead_class: LeadClass | None = Query(default=None),
+        status: LeadStatus | None = Query(default=None),
+    ) -> dict[str, Any]:
+        items = sales.list_leads(niche=niche, lead_class=lead_class, status=status)
+        return {"count": len(items), "leads": [x.model_dump() for x in items]}
+
+    @app.post("/leads/{lead_id}/qualify")
+    def qualify_lead(lead_id: str, req: QualifyLeadRequest) -> dict[str, Any]:
+        try:
+            return sales.qualify_lead(lead_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except AuditInputError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except (AuditExecutionError, TimeoutError) as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/workflows/wf01/discover")
+    def wf01_discover(req: DiscoverWebsiteLeadRequest) -> dict[str, Any]:
+        try:
+            return sales.discover_and_qualify(req)
+        except (ValueError, AuditInputError) as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except (AuditExecutionError, TimeoutError) as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/crm/sync-sheets")
+    def sync_sheets(spreadsheet_id: str = Query(min_length=10)) -> dict[str, Any]:
+        try:
+            return sync_leads_to_gsheets_cli(store=store, spreadsheet_id=spreadsheet_id)
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/crm/pull-sheets")
+    def pull_sheets(spreadsheet_id: str = Query(min_length=10)) -> dict[str, Any]:
+        try:
+            return pull_edits_from_gsheets_cli(store=store, spreadsheet_id=spreadsheet_id)
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
     @app.get("/dashboard/summary")
     def dashboard_summary() -> dict[str, Any]:
-        return engine.dashboard_summary()
+        base = engine.dashboard_summary()
+        leads = store.all_leads()
+        base["leads_total"] = len(leads)
+        base["leads_qualified"] = sum(1 for x in leads if x.lead_class in (LeadClass.A, LeadClass.B))
+        return base
 
     return app
 

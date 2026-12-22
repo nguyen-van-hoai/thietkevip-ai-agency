@@ -1,7 +1,20 @@
-﻿# WF04_SALES_PROPOSAL
+﻿# WF04 – Sales Proposal Generator Specification (v0.1)
 
-- Status: **Not started**
-- Planned phase: xem 00_MASTER_CONTROL/BACKLOG_90_DAYS.md
-- Spec nguồn: MASTER_PLAN.md
+- Trạng thái: **Implemented (spec)** · Planned build: Phase 3 (B-304)
+- Owner Agents: **A04 Business Strategy** + **A10 Operations**
+- Trigger: Sự kiện `audit.approved` (hoặc yêu cầu từ Founder sau khi rà soát lead hạng A/B)
 
-> Placeholder. Chưa có nội dung đã được kiểm chứng.
+## 1. Luồng xử lý
+1. Đọc báo cáo audit đã duyệt (`audit_reports/{id}`) và hồ sơ doanh nghiệp (`companies/{id}`).
+2. A04 tóm tắt top 3–5 vấn đề tác động kinh doanh kèm bằng chứng đo thật (LCP, mobile, thiếu form, SEO…).
+3. Chọn gói đề xuất (`AUD-1/2`, `RDS-1/2`, `CARE`) và tính khung giá dự kiến theo công thức `SERVICE_PACKAGES.md` §4.
+4. Liệt kê bắt buộc đủ 10 ranh giới dịch vụ theo Master Plan §3.2 (số template, migrate nội dung, số vòng sửa, tích hợp, SEO, hosting/domain, tài liệu khách cung cấp, tiến độ, bảo hành, change request).
+5. Sinh tài liệu Google Docs vào `THIETKEVIP_AI_AGENCY/03_PROPOSALS/` (`PROPOSAL_<domain>_v1`).
+6. Tạo **bản nháp Gmail** (`gmail mutate create-draft`, tuyệt đối không gửi).
+7. Tạo bản ghi `approvals/` với `action_type="final_quote"` và đặt task sang `blocked`.
+8. Chỉ sau khi Founder đặt `status=approved`, mới chuyển bước gửi báo giá và cập nhật `leads.status = "proposal"`.
+
+## 2. Idempotency & Xử lý lỗi
+- Idempotency key: `wf04:{audit_id}:v{version}`.
+- Lỗi tạo Docs/Gmail → retry tối đa 3 lần (exponential backoff, lưu ý `RISK-012`).
+- Không bao giờ gửi báo giá có số liệu ước đoán khi chưa có bản audit nguồn.

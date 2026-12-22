@@ -1,0 +1,117 @@
+{
+  "schema": "audit_report/v1",
+  "audit_id": "67184df6913c0b91",
+  "url": "https://sandecks.vn/",
+  "final_url": "https://sandecks.vn/",
+  "http_status": 200,
+  "server": "Apache/2",
+  "audited_at": "2026-12-22T08:08:07.130Z",
+  "scope": "single_page",
+  "robots": "allowed",
+  "psi": {
+    "strategy": "mobile",
+    "scores": {
+      "performance": 83,
+      "accessibility": 77,
+      "best-practices": 73,
+      "seo": 92
+    },
+    "metrics": {
+      "lcpMs": 2265.0586085715363,
+      "cls": 0.01715117807042388,
+      "tbtMs": 206.5,
+      "fcpMs": 2265.0586085715363
+    },
+    "metricsText": "LCP 2.3 s, CLS 0.017, TBT 210 ms, FCP 2.3 s",
+    "fetchedAt": "2026-12-22T08:07:27.021Z"
+  },
+  "extracted": {
+    "title": "Sàn Deck | Đinh hàn chống cắt | Tôn Cliplock | Tôn Vseam | Xà gồ|Panel",
+    "description": "Cty Hanoimeco chuyên sản xuất cung cấp Sàn Deck, Đinh hàn chống cắt, tôn lợp các loại, Panel EPS, Xà gồ U-C-Z. Sàn Deck H50W1000, đinh chống cắt D13, D19, D22, D25, đinh KingPost, đinh làm trụ cột nhà cao tầng, dầm cầu giao thông. Tôn lợp đai kẹp không dùng vít, tôn 5,6,9,11 sóng các loại, tôn xốp cách nhiệt. Panel EPS",
+    "viewport": "width=device-width, initial-scale=1.0",
+    "robotsMeta": "index,follow",
+    "ogTitle": "Sàn Deck | Đinh hàn chống cắt | Tôn Cliplock | Tôn Vseam | Xà gồ|Panel",
+    "generator": null,
+    "canonical": "https://sandecks.vn/",
+    "lang": "vi-VN",
+    "h1": [],
+    "h2Count": 1,
+    "imgCount": 18,
+    "imgNoAlt": 0,
+    "scriptCount": 24,
+    "stylesheetCount": 11,
+    "formCount": 2,
+    "jsonLdCount": 0,
+    "telLinks": [
+      "0911591226",
+      "0988587026"
+    ],
+    "mailtoLinks": [
+      "Hanoimeco@gmail.com"
+    ],
+    "zalo": true,
+    "wordCount": 330,
+    "internalLinks": 22,
+    "externalLinks": 4,
+    "htmlBytes": 28676,
+    "wordpress": false,
+    "themes": [],
+    "plugins": [],
+    "copyrightYears": [
+      2026
+    ]
+  },
+  "findings": [
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-H1-MISSING",
+      "dimension": "seo",
+      "issue": "Không có H1",
+      "evidence": "0 thẻ H1",
+      "severity": "medium",
+      "impact": "Thông điệp chính không rõ với người và máy tìm kiếm",
+      "recommendation": "Một H1 nêu rõ giá trị/dịch vụ",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-SCHEMA",
+      "dimension": "seo",
+      "issue": "Không có dữ liệu có cấu trúc",
+      "evidence": "0 block JSON-LD",
+      "severity": "low",
+      "impact": "Mất cơ hội rich result / thông tin doanh nghiệp",
+      "recommendation": "Thêm Organization/LocalBusiness schema",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "observed",
+      "confidence": "medium",
+      "id": "PERF-SCRIPTS",
+      "dimension": "performance",
+      "issue": "Nhiều thẻ script",
+      "evidence": "24 thẻ <script>",
+      "severity": "medium",
+      "impact": "Có thể làm chậm tải trên mobile",
+      "recommendation": "Gộp/hoãn script không thiết yếu",
+      "complexity": "medium"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "CWV-TBT-NEEDS-IMPROVEMENT",
+      "dimension": "performance",
+      "issue": "TBT cần cải thiện (mobile, 200–600ms)",
+      "evidence": "TBT = 207ms (mobile)",
+      "severity": "medium",
+      "impact": "Độ trễ tương tác chưa tối ưu",
+      "recommendation": "Defer script không thiết yếu",
+      "complexity": "medium"
+    }
+  ],
+  "opportunity_score": 0,
+  "created_by": "A03",
+  "status": "needs_review"
+}
