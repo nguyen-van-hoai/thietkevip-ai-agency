@@ -296,6 +296,35 @@
       </section>
     </div>
 
+    <!-- PRODUCTION PROJECTS & MAINTENANCE (WF05-WF10) -->
+    <div class="two-col">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Dự án Sản xuất (WF05–WF09)</h2>
+          <span class="pill pill-info" id="badge-projects">0 dự án</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Dự án</th><th>Giai đoạn</th><th>Milestones</th><th>Tài liệu Drive/Docs</th></tr></thead>
+            <tbody id="projects-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Giám sát Bảo trì Website (WF10 Maintenance)</h2>
+          <span class="pill pill-info" id="badge-maint">0 checks</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Website</th><th>HTTP / Độ trễ</th><th>SSL còn lại</th><th>Form</th><th>Trạng thái</th></tr></thead>
+            <tbody id="maint-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
     <!-- LEADS CRM -->
     <section class="panel">
       <div class="panel-head">
@@ -449,7 +478,7 @@
       $('kpi-proposals').textContent = d.business.proposals_total;
       $('kpi-pipeline-sub').textContent = `Đề xuất chờ duyệt: ${fmtVnd(d.financial.proposal_pipeline_vnd)}`;
       $('kpi-revenue').textContent = fmtVnd(d.business.revenue_vnd);
-      $('kpi-projects-sub').textContent = `${d.business.customers_total} khách · ${d.business.active_projects} dự án sống`;
+      $('kpi-projects-sub').textContent = `${d.business.customers_total} khách · ${d.business.active_projects} dự án thật · ${d.business.simulation_projects || 0} mô phỏng`;
       $('kpi-cost').textContent = fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd);
       $('kpi-tier-sub').textContent = d.financial.gcp_tier;
 
@@ -527,6 +556,40 @@
             </tr>`;
           }).join('')
         : '<tr><td colspan="4" class="empty">Chưa có báo cáo audit.</td></tr>';
+
+      // Projects (WF05-WF09)
+      const projects = d.production.projects || [];
+      $('badge-projects').textContent = `${projects.length} dự án`;
+      $('projects-body').innerHTML = projects.length
+        ? projects.map((p) => {
+            const simTag = p.is_simulation ? ' <span class="pill pill-warn">SIMULATION</span>' : '';
+            const links = [
+              p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Drive</a>` : '',
+              p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">Brief</a>` : '',
+              p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">UX/UI</a>` : '',
+              p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">Handover</a>` : '',
+            ].filter(Boolean).join(' · ') || '—';
+            return `<tr>
+              <td><strong>${esc(p.customer_name)}</strong>${simTag}<div class="mono" style="color:var(--muted)">${esc(p.id)} · ${esc(p.package_code)} · QA ${p.qa_rounds} vòng</div></td>
+              <td>${statusPill(p.stage)}</td>
+              <td class="mono"><strong>${p.milestones_done}/${p.milestones_total}</strong></td>
+              <td style="font-size:12px">${links}</td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="4" class="empty">Chưa có dự án nào.</td></tr>';
+
+      // Maintenance (WF10)
+      const maint = d.production.maintenance_checks || [];
+      $('badge-maint').textContent = `${maint.length} checks`;
+      $('maint-body').innerHTML = maint.length
+        ? maint.map((m) => `<tr>
+            <td><strong>${esc(m.url)}</strong><div class="mono" style="color:var(--muted)">${esc(m.project_id)} · ${shortTime(m.checked_at)}</div></td>
+            <td class="mono">${esc(m.http_status ?? 'ERR')} / ${esc(m.latency_ms ?? '—')}ms</td>
+            <td class="mono">${m.ssl_days_remaining != null ? m.ssl_days_remaining + ' ngày' : '—'}</td>
+            <td>${m.form_ok ? '✓' : '✕'}</td>
+            <td>${statusPill(m.status)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="5" class="empty">Chưa có kiểm tra bảo trì nào.</td></tr>';
 
       // Leads
       const leads = d.business.leads || [];

@@ -30,3 +30,13 @@
 | P3-AC4 | Proposal sinh từ dữ liệu đã duyệt (WF04) | `pytest::test_wf04_01..03` + live pilot `cokhitantai.com` (`PROP-34bc41225e04`, Google Docs + Gmail draft + `APR-34bc41225e04`) | **Verified** |
 | P3-AC5 | External outreach bị kiểm soát bởi Approval Gate | `Approval Gate` cứng (`403`), 0 outreach gửi ra ngoài | **Verified** |
 | P3-AC6 | CRM tích hợp Firestore ↔ Google Sheets | `sync_crm.py` + `pytest::test_crm_07` + live `Leads_CRM` | **Verified** |
+
+## Phase 4–6 – Delivery, Operations & End-to-End Verification (MP §21–23)
+| ID | Tiêu chí | Bằng chứng | Status |
+|---|---|---|---|
+| P4-AC1 | Sản xuất chỉ bắt đầu từ Brief đã duyệt & Design Freeze được ghi nhận | `pytest::test_e2e_wf05_to_wf09` (`409` nếu thiếu) + `PRJ-SIM-9a85e38be5` | **Verified** |
+| P4-AC2 | WordPress staging chuẩn & cấm deploy Production không phép | `06_WEBSITE_PRODUCTION/wp-starter-theme/` + chặn URL prod (`403`) + `prod_deploy` Gate | **Verified (engine + starter)** |
+| P5-AC1 | Onboarding & PM nhất quán, Change Request qua Approval Gate | WF05 Drive 5 cấp + Brief Doc + Gmail draft + WF06 `scope_change` Gate | **Verified** |
+| P5-AC2 | QA độc lập phát hiện & retest lỗi; Maintenance báo cáo thật | `A09` block `A07` (`403`), `QA-01` fail → `QA-02` pass; WF10 đo sống HTTP/SSL/form | **Verified** |
+| P6-AC1 | 3 audit đa ngành + 1 dự án mô phỏng đầy đủ end-to-end + Founder Control Center | `E2E_SIMULATION_REPORT.md`, `90_DAY_REVIEW.md`, Cloud Run `v0.5.0`, 35/35 tests pass | **Verified** |
+| P6-AC2 | Diễn tập Backup/Restore Firestore & nạp `GEMINI_API_KEY` | Đã ghi rõ giới hạn trong `90_DAY_REVIEW.md` §2 | Deferred / Pending |

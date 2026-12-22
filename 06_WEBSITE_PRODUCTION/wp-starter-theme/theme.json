@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/theme.json",
+  "version": 3,
+  "settings": {
+    "appearanceTools": true,
+    "color": {
+      "palette": [
+        { "slug": "primary", "color": "#0F3D6E", "name": "Primary Navy" },
+        { "slug": "accent", "color": "#D97706", "name": "Accent Amber" },
+        { "slug": "surface", "color": "#F8FAFC", "name": "Surface Slate" },
+        { "slug": "ink", "color": "#0F172A", "name": "Body Ink" },
+        { "slug": "white", "color": "#FFFFFF", "name": "White" }
+      ]
+    },
+    "layout": {
+      "contentSize": "1200px",
+      "wideSize": "1360px"
+    },
+    "typography": {
+      "fontFamilies": [
+        {
+          "fontFamily": "\"Be Vietnam Pro\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+          "slug": "body",
+          "name": "Vietnamese B2B Sans"
+        }
+      ]
+    }
+  }
+}

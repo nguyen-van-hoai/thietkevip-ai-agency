@@ -29,6 +29,9 @@ class StateStore:
         self.contacts: dict[str, ContactRecord] = {}
         self.leads: dict[str, LeadRecord] = {}
         self.proposals: dict[str, dict[str, Any]] = {}
+        self.customers: dict[str, dict[str, Any]] = {}
+        self.projects: dict[str, dict[str, Any]] = {}
+        self.maintenance_checks: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -44,6 +47,9 @@ class StateStore:
         self.contacts = {k: ContactRecord(**v) for k, v in raw.get("contacts", {}).items()}
         self.leads = {k: LeadRecord(**v) for k, v in raw.get("leads", {}).items()}
         self.proposals = dict(raw.get("proposals", {}))
+        self.customers = dict(raw.get("customers", {}))
+        self.projects = dict(raw.get("projects", {}))
+        self.maintenance_checks = dict(raw.get("maintenance_checks", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -59,6 +65,9 @@ class StateStore:
             "contacts": {k: v.model_dump() for k, v in self.contacts.items()},
             "leads": {k: v.model_dump() for k, v in self.leads.items()},
             "proposals": self.proposals,
+            "customers": self.customers,
+            "projects": self.projects,
+            "maintenance_checks": self.maintenance_checks,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -152,6 +161,40 @@ class StateStore:
         from .proposal_service import ProposalRecord
 
         return [ProposalRecord(**v) for v in self.proposals.values()]
+
+    # Customers, Projects, Maintenance (Phase 4-5)
+    def put_customer(self, customer: Any) -> None:
+        self.customers[customer.id] = customer.model_dump()
+        self.save()
+
+    def all_customers(self) -> list[Any]:
+        from .delivery_service import CustomerRecord
+
+        return [CustomerRecord(**v) for v in self.customers.values()]
+
+    def get_project(self, project_id: str) -> Any | None:
+        from .delivery_service import ProjectRecord
+
+        raw = self.projects.get(project_id)
+        return ProjectRecord(**raw) if raw else None
+
+    def put_project(self, project: Any) -> None:
+        self.projects[project.id] = project.model_dump()
+        self.save()
+
+    def all_projects(self) -> list[Any]:
+        from .delivery_service import ProjectRecord
+
+        return [ProjectRecord(**v) for v in self.projects.values()]
+
+    def put_maintenance_check(self, rec: Any) -> None:
+        self.maintenance_checks[rec.id] = rec.model_dump()
+        self.save()
+
+    def all_maintenance_checks(self) -> list[Any]:
+        from .maintenance_service import MaintenanceCheckRecord
+
+        return [MaintenanceCheckRecord(**v) for v in self.maintenance_checks.values()]
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -297,6 +340,36 @@ class FirestoreStore(StateStore):
         from .proposal_service import ProposalRecord
 
         return [ProposalRecord(**s.to_dict()) for s in self.client.collection("proposals").limit(200).stream()]
+
+    def put_customer(self, customer: Any) -> None:
+        self.client.collection("customers").document(customer.id).set(customer.model_dump())
+
+    def all_customers(self) -> list[Any]:
+        from .delivery_service import CustomerRecord
+
+        return [CustomerRecord(**s.to_dict()) for s in self.client.collection("customers").limit(200).stream()]
+
+    def get_project(self, project_id: str) -> Any | None:
+        from .delivery_service import ProjectRecord
+
+        snap = self.client.collection("projects").document(project_id).get()
+        return ProjectRecord(**snap.to_dict()) if snap.exists else None
+
+    def put_project(self, project: Any) -> None:
+        self.client.collection("projects").document(project.id).set(project.model_dump())
+
+    def all_projects(self) -> list[Any]:
+        from .delivery_service import ProjectRecord
+
+        return [ProjectRecord(**s.to_dict()) for s in self.client.collection("projects").limit(200).stream()]
+
+    def put_maintenance_check(self, rec: Any) -> None:
+        self.client.collection("maintenance_checks").document(rec.id).set(rec.model_dump())
+
+    def all_maintenance_checks(self) -> list[Any]:
+        from .maintenance_service import MaintenanceCheckRecord
+
+        return [MaintenanceCheckRecord(**s.to_dict()) for s in self.client.collection("maintenance_checks").limit(200).stream()]
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

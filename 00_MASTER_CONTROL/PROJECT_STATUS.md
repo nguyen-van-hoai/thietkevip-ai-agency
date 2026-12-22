@@ -1,10 +1,10 @@
 # Project Status
 
 - Project: THIETKEVIP AI AGENCY
-- Current Phase: **Phase 2 (Verified) + Phase 3 – AI Sales Engine (WF01–WF04 Verified!)**
-- Current Milestone: M3.2 – Full End-to-End AI Sales Engine Verified (Lead Gen → Scoring → Audit → Approved Proposal Docs + Gmail Draft + Approval Gate on Cloud Run v0.3.0)
+- Current Phase: **MVP Core Complete (Phase 2–5 WF01–WF10 + E2E Simulation + Founder Control Center v0.5.0 Verified)**
+- Current Milestone: M6.1 – End-to-End Customer Project Simulation (`PRJ-SIM-9a85e38be5`) & Live Cloud Run v0.5.0 Verified
 - Last Updated: 2026-12-22
-- Overall Status: **Verified (Phase 2 & Phase 3 Sales Engine) / Ready for Phase 4 (AI Production Engine)**
+- Overall Status: **Verified (Production MVP Core) / Pending Founder Business Sign-off & Staging WP**
 
 ## Completed & Verified
 - [x] **100% Agent Specs (11/11):** A00–A10 đã hoàn tất đầy đủ 14 mục theo Master Plan §11 trong `03_AI_AGENTS/`.
@@ -20,7 +20,10 @@
     - Cấu hình Always Free & bảo mật: `--no-allow-unauthenticated`, `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, inject `PSI_API_KEY` từ Secret Manager.
     - Kiểm thử sống (`verify_cloud_run_live.py`): không xác thực → **`403`**; có ID token → `/health` `200 OK` (`storage_backend: "firestore"`), `/leads` trả 3 lead thật, `/dashboard/summary` trả 4 audit thật (Evidence E10).
   - **Cloud Logging:** đã kiểm chứng đọc log từ cả `tkv-orchestrator` app log và Cloud Run request log (Evidence E8, E11).
-- [x] **Founder Control Center Web UI (`v0.4.0`, Verified):** Giao diện quản trị trực tiếp trên Cloud Run (`/`, `/dashboard/full`), bảo vệ bằng Cloud Run IAM (`403` khi chưa xác thực), hiển thị dữ liệu sống từ Firestore (Business, AI Operations, Production, Financial), có nút bấm duyệt/từ chối `Approval_Inbox`, duyệt Audit và sinh Proposal WF04; **33/33 automated tests pass** (`10` Node + `23` Python); có script `scripts/open_control_center.ps1`.
+- [x] **Founder Control Center Web UI (`v0.5.0`, Verified trên Cloud Run `tkv-orchestrator-00004-nfn`):** Giao diện quản trị trực tiếp trên Cloud Run (`/`, `/dashboard/full`), bảo vệ bằng Cloud Run IAM (`403` khi chưa xác thực), hiển thị dữ liệu sống từ Firestore (Business, AI Operations, Production Projects + Milestones, Live Maintenance Checks, Financial — tách rõ `live_projects: 0` vs `simulation_projects: 1`), có nút bấm duyệt/từ chối `Approval_Inbox`, duyệt Audit và sinh Proposal WF04; **35/35 automated tests pass** (`10` Node + `25` Python).
+- [x] **Phase 4–5 Delivery, QA, Maintenance (WF05–WF10) & Dự án mô phỏng End-to-End (Verified 2026-12-22):**
+  - Mã nguồn: `delivery_service.py`, `maintenance_service.py`, `06_WEBSITE_PRODUCTION/wp-starter-theme/`.
+  - Dự án mô phỏng **`PRJ-SIM-9a85e38be5`** (`[SIMULATION] Cơ khí Tấn Tài`): hoàn tất **7/7 milestones**, cây Drive 5 cấp (`1IWLlpBwgAbCe0ysXkS1vIiLHJKcWpzvB`), 3 Google Docs (`Brief`, `UX/UI Spec`, `Handover`), Gmail Onboarding draft (`r2023341271400151733`), kiểm thử WF06 Change Request gate, WF09 QA Round 1 Fail → Round 2 Retest Pass → Approval Gate `prod_deploy` (`APR-73ae78abe537`), và WF10 đo sống HTTP + hạn TLS SSL (`thietkevip.com` 91 ms / 56 ngày; `cokhitantai.com` 710 ms / 37 ngày) (Evidence E13, `10_REPORTS/E2E_SIMULATION_REPORT.md`, `10_REPORTS/90_DAY_REVIEW.md`).
 - [x] **Phase 3 AI Sales Engine ĐẦY ĐỦ WF01–WF04 (Verified):**
   - A02 + WF01 + WF02 + A03 v0.2 + đồng bộ hai chiều Firestore ↔ Sheets (`31/31` automated tests: 10 Node + 21 Python).
   - **WF04 Sales Proposal Generator (A04):** Chặn báo giá khi audit chưa được A09/Founder duyệt (`409`), chặn tự duyệt audit (`403`), công thức định giá chuẩn + đủ 10 ranh giới dịch vụ MP §3.2, tạo Google Docs vào `03_PROPOSALS/`, tạo bản nháp Gmail (chỉ nháp) và khóa cứng **Approval Gate (`final_quote`)**.
@@ -44,3 +47,4 @@
 - E10: `services/orchestrator/scripts/verify_cloud_run_live.py` (2026-12-22T08:16:56Z): `unauth_status_code: 403`, `/health` 200 (`firestore`), `/leads` count 3 (`cokhitantai.com`, `lithaco.vn`, `sandecks.vn`), `/dashboard/summary` `audits_recorded: 4`.
 - E11: `gcloud logging read` cho `cloud_run_revision` `tkv-orchestrator` xác nhận log hoạt động.
 - E12: `scripts/run_wf04_pilot.py` (2026-12-22): `PROP-34bc41225e04` (`cokhitantai.com`, `RDS-1`, 15.000.000 ₫), Docs `15UOVYC0HMOooAKQhmhLIAm4ItJa8gGD65PXUTrRg5_I` trong `03_PROPOSALS/`, Gmail draft `r-4842552334680251895`, Approval `APR-34bc41225e04`, `dedup_second_call: true`; `pytest -v` → 21/21 pass.
+- E13: `scripts/run_e2e_simulation.py` & `verify_cloud_run_live.py` (2026-12-22): `PRJ-SIM-9a85e38be5` (`7/7` milestones, stage `maintenance`), Drive `1IWLlpBwgAbCe0ysXkS1vIiLHJKcWpzvB`, 3 Docs + Draft, WF10 live HTTP/SSL (`MNT-e4d69cb75f2d`, `MNT-bde34f272e77`), Cloud Run `v0.5.0` `unauth 403` / `auth 200`; tổng 35/35 automated tests pass (`10` Node + `25` Python).

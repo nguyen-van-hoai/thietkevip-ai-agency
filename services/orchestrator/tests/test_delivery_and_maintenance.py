@@ -1,0 +1,152 @@
+"""Full test suite for Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.store import StateStore
+
+
+def _fake_probe_ok(url: str):
+    return {
+        "url": url,
+        "http_status": 200,
+        "latency_ms": 220,
+        "form_ok": True,
+        "ssl_valid": True,
+        "ssl_expires_at": "2027-06-01T00:00:00Z",
+        "ssl_days_remaining": 160,
+        "error": None,
+    }
+
+
+def _fake_probe_incident(url: str):
+    return {
+        "url": url,
+        "http_status": 503,
+        "latency_ms": 4200,
+        "form_ok": False,
+        "ssl_valid": True,
+        "ssl_expires_at": "2026-12-28T00:00:00Z",
+        "ssl_days_remaining": 6,
+        "error": None,
+    }
+
+
+def test_e2e_wf05_to_wf09_all_hard_gates_and_defect_retest():
+    client = TestClient(create_app(store=StateStore(), maintenance_probe=_fake_probe_ok))
+
+    # 1. WF05 Onboard + Idempotency by contract_id
+    r1 = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "CTR-SIM-001",
+        "customer_name": "Công ty Cơ khí Tấn Tài",
+        "domain": "cokhitantai.com",
+        "package_code": "RDS-1",
+        "price_vnd": 15_000_000,
+        "is_simulation": True,
+    })
+    assert r1.status_code == 200 and r1.json()["deduplicated"] is False
+    pid = r1.json()["project"]["id"]
+    assert pid.startswith("PRJ-SIM-")
+    assert "[SIMULATION]" in r1.json()["project"]["customer_name"]
+
+    r1_dup = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "CTR-SIM-001",
+        "customer_name": "Dup",
+        "domain": "cokhitantai.com",
+        "is_simulation": True,
+    })
+    assert r1_dup.status_code == 200 and r1_dup.json()["deduplicated"] is True
+
+    # 2. WF07 blocked before Brief approval -> 409
+    assert client.post(f"/workflows/wf07/ux-ui/{pid}", json={}).status_code == 409
+
+    # Approve Brief (M1) -> WF07 succeeds
+    assert client.post(f"/projects/{pid}/brief-approve", json={"actor": "founder"}).status_code == 200
+    assert client.post(f"/workflows/wf07/ux-ui/{pid}", json={}).status_code == 200
+
+    # 3. WF06 Scope Change Request creates hard Approval Gate ('scope_change')
+    cr = client.post(f"/projects/{pid}/change-request", json={
+        "title": "Thêm trang tra cứu catalog PDF",
+        "description": "Khách hàng yêu cầu bổ sung trang thư viện tài liệu kỹ thuật",
+        "estimated_hours": 4,
+    })
+    assert cr.status_code == 200
+    assert cr.json()["change_request"]["estimated_cost_vnd"] == 2_000_000
+    assert cr.json()["task"]["status"] == "blocked"
+
+    # 4. WF08 blocked before Design Freeze -> 409
+    assert client.post(f"/workflows/wf08/staging-build/{pid}", json={"staging_url": "https://staging.cokhitantai.com"}).status_code == 409
+
+    # Design Freeze (M2, M3) -> WF08 blocks live production URL (403) & accepts staging URL (200)
+    assert client.post(f"/projects/{pid}/design-freeze", json={"actor": "founder"}).status_code == 200
+    assert client.post(f"/workflows/wf08/staging-build/{pid}", json={"staging_url": "https://cokhitantai.com"}).status_code == 403
+    assert client.post(f"/workflows/wf08/staging-build/{pid}", json={"staging_url": "https://staging.cokhitantai.com"}).status_code == 200
+
+    # 5. WF09 blocks developer A07 self-QA -> 403
+    assert client.post(f"/workflows/wf09/qa/{pid}", json={"actor": "A07"}).status_code == 403
+
+    # A09 logs High defect -> Fail -> bounces stage back to 'dev'
+    qa_fail = client.post(f"/workflows/wf09/qa/{pid}", json={
+        "actor": "A09",
+        "defects": [{
+            "id": "DEF-001",
+            "severity": "high",
+            "title": "Hero image thiếu explicit height gây CLS 0.31 trên 375px",
+            "steps_to_reproduce": "Mở staging trên mobile 375px",
+            "evidence": "PSI CLS=0.31",
+            "status": "open",
+        }],
+    })
+    assert qa_fail.status_code == 200
+    assert qa_fail.json()["qa_report"]["release_recommendation"] == "fail"
+    assert qa_fail.json()["project"]["stage"] == "dev"
+
+    # A07 fixes & pushes v1.1-staging -> A09 retests -> Pass -> auto-creates hard 'prod_deploy' Approval Gate
+    assert client.post(f"/workflows/wf08/staging-build/{pid}", json={"staging_url": "https://staging.cokhitantai.com", "build_version": "v1.1-staging"}).status_code == 200
+    qa_pass = client.post(f"/workflows/wf09/qa/{pid}", json={
+        "actor": "A09",
+        "build_version": "v1.1-staging",
+        "defects": [{
+            "id": "DEF-001",
+            "severity": "high",
+            "title": "Hero image thiếu explicit height gây CLS 0.31 trên 375px",
+            "steps_to_reproduce": "Mở staging trên mobile 375px",
+            "evidence": "Retest PSI CLS=0.01",
+            "status": "verified",
+        }],
+    })
+    assert qa_pass.status_code == 200
+    assert qa_pass.json()["qa_report"]["release_recommendation"] == "pass"
+    prod_apr_id = qa_pass.json()["qa_report"]["prod_deploy_approval_id"]
+    assert prod_apr_id is not None
+
+    # 6. Handover blocked before Founder approves prod_deploy -> 403
+    assert client.post(f"/projects/{pid}/handover", json={"production_url": "https://cokhitantai.com"}).status_code == 403
+
+    # Founder approves prod_deploy -> Handover succeeds (M6, M7 done, stage=maintenance)
+    assert client.post(f"/approvals/{prod_apr_id}/decide", json={"actor": "founder", "decision": "approved"}).status_code == 200
+    ho = client.post(f"/projects/{pid}/handover", json={"production_url": "https://cokhitantai.com"})
+    assert ho.status_code == 200
+    assert ho.json()["stage"] == "maintenance"
+    assert all(m["status"] == "done" for m in ho.json()["milestones"])
+
+    # Simulation project must NOT inflate live revenue or live active_projects in /dashboard/full
+    dash = client.get("/dashboard/full").json()
+    assert dash["business"]["active_projects"] == 0
+    assert dash["business"]["simulation_projects"] == 1
+    assert dash["business"]["revenue_vnd"] == 0
+
+
+def test_wf10_maintenance_ok_incident_and_ssrf_block():
+    c_ok = TestClient(create_app(store=StateStore(), maintenance_probe=_fake_probe_ok))
+    r = c_ok.post("/workflows/wf10/maintenance-check", json={"project_id": "PRJ-1", "url": "https://thietkevip.com/"})
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["ssl_days_remaining"] == 160
+
+    # SSRF blocked -> 400
+    assert c_ok.post("/workflows/wf10/maintenance-check", json={"project_id": "PRJ-1", "url": "http://127.0.0.1/"}).status_code == 400
+
+    # Incident detection (HTTP 503 + SSL < 14 days)
+    c_inc = TestClient(create_app(store=StateStore(), maintenance_probe=_fake_probe_incident))
+    r2 = c_inc.post("/workflows/wf10/maintenance-check", json={"project_id": "PRJ-1", "url": "https://down.vn/"})
+    assert r2.status_code == 200 and r2.json()["status"] == "incident" and len(r2.json()["findings"]) >= 2

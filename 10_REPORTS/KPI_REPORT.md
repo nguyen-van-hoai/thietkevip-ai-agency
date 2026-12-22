@@ -9,6 +9,6 @@
 | Qualified leads (A/B/C) | 20 | **3** (3 hạng C; 0 hạng A/B) | Firestore `leads/` |
 | Sales proposals drafted (pending approval) | 8–10 | **1** (`PROP-34bc41225e04` – `cokhitantai.com`, đang chờ duyệt `APR-34bc41225e04`) | Firestore `proposals/` |
 | Paying customers | 2–4 | **0** (chưa outreach) | — |
-| Completed website projects | 2–3 | **0** | — |
-| Automated test pass rate | ≥95% | **100%** (33/33 tests: 10 Node + 23 Python) | `AGENT_TEST_CASES.md` |
+| Completed website projects (commercial / simulation) | 2–3 | **0 thương mại** · **1 mô phỏng E2E** (`PRJ-SIM-9a85e38be5`, 7/7 milestones) | Firestore `projects/` |
+| Automated test pass rate | ≥95% | **100%** (35/35 tests: 10 Node + 25 Python) | `AGENT_TEST_CASES.md` |
 | GCP + AI monthly spend | Always Free ưu tiên | **0₫** | `COST_REPORT.md` |

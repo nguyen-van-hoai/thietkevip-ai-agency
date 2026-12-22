@@ -10,9 +10,67 @@ from pathlib import Path
 from typing import Any
 
 PROPOSALS_DRIVE_FOLDER_ID = "1D-OBs1Am100oyP-G0N8xARvkRM780C4t"
+CLIENT_PROJECTS_DRIVE_FOLDER_ID = "1THUuergpts3Vs5WTv3B5Qcql8-r8af1o"
+STANDARD_PROJECT_SUBFOLDERS = (
+    "01_Brief_and_Contract",
+    "02_Audit_and_Research",
+    "03_UX_UI_Design",
+    "04_Development_Staging",
+    "05_QA_and_Handover",
+)
 
 
-def _run_with_retry(cmd: list[str], timeout: int = 90, attempts: int = 3) -> subprocess.CompletedProcess[str]:
+def _list_folder_children(folder_id: str) -> dict[str, str]:
+    gdrive = shutil.which("gdrive") or "gdrive"
+    proc = _run_with_retry([gdrive, "readonly", "ls", folder_id, "--max", "100", "--json"], timeout=45, attempts=5)
+    import json
+    try:
+        items = json.loads(proc.stdout)
+    except Exception:
+        return {}
+    out: dict[str, str] = {}
+    if isinstance(items, list):
+        for it in items:
+            if isinstance(it, dict) and it.get("name") and it.get("id"):
+                out[str(it["name"])] = str(it["id"])
+    return out
+
+
+def create_project_drive_workspace(
+    folder_name: str,
+    parent_id: str = CLIENT_PROJECTS_DRIVE_FOLDER_ID,
+) -> dict[str, Any]:
+    """Idempotently create standard 5-folder client project workspace under 04_CLIENT_PROJECTS/."""
+    gdrive = shutil.which("gdrive") or "gdrive"
+    existing_root = _list_folder_children(parent_id)
+    if folder_name in existing_root:
+        root_id = existing_root[folder_name]
+    else:
+        proc = _run_with_retry([gdrive, "mutate", "mkdir", folder_name, "--parent", parent_id], timeout=45, attempts=6)
+        m = re.search(r"ID:\s*([A-Za-z0-9_-]+)", proc.stdout + "\n" + proc.stderr)
+        if not m:
+            raise RuntimeError(f"Could not parse project folder ID: {proc.stdout}")
+        root_id = m.group(1)
+
+    existing_subs = _list_folder_children(root_id)
+    subfolders: dict[str, str] = {}
+    for sub in STANDARD_PROJECT_SUBFOLDERS:
+        if sub in existing_subs:
+            subfolders[sub] = existing_subs[sub]
+            continue
+        time.sleep(1.0)
+        sp = _run_with_retry([gdrive, "mutate", "mkdir", sub, "--parent", root_id], timeout=45, attempts=6)
+        sm = re.search(r"ID:\s*([A-Za-z0-9_-]+)", sp.stdout + "\n" + sp.stderr)
+        if sm:
+            subfolders[sub] = sm.group(1)
+    return {
+        "root_id": root_id,
+        "root_url": f"https://drive.google.com/drive/folders/{root_id}",
+        "subfolders": subfolders,
+    }
+
+
+def _run_with_retry(cmd: list[str], timeout: int = 90, attempts: int = 5) -> subprocess.CompletedProcess[str]:
     last_proc: subprocess.CompletedProcess[str] | None = None
     for i in range(1, attempts + 1):
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
@@ -21,7 +79,7 @@ def _run_with_retry(cmd: list[str], timeout: int = 90, attempts: int = 3) -> sub
             return proc
         err = (proc.stderr or proc.stdout or "").lower()
         if "rate_limit" in err or "ratelimitexceeded" in err or "429" in err:
-            time.sleep(2 * i)
+            time.sleep(3 * i)
             continue
         break
     assert last_proc is not None

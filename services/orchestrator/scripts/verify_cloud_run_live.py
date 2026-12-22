@@ -47,8 +47,12 @@ def main() -> None:
     full = full_r.json()
     assert full["business"]["leads_total"] >= 3
     assert full["business"]["proposals_total"] >= 1
-    assert full["ai_operations"]["pending_approvals_count"] >= 1
+    assert full["business"]["revenue_vnd"] == 0
+    assert full["business"]["active_projects"] == 0
+    assert full["business"]["simulation_projects"] >= 1
     assert full["production"]["audits_recorded"] >= 4
+    assert len(full["production"]["projects"]) >= 1
+    assert len(full["production"]["maintenance_checks"]) >= 2
 
     print(
         json.dumps(
@@ -62,9 +66,12 @@ def main() -> None:
                 "dashboard_full_summary": {
                     "leads_total": full["business"]["leads_total"],
                     "proposals_total": full["business"]["proposals_total"],
+                    "live_projects": full["business"]["active_projects"],
+                    "simulation_projects": full["business"]["simulation_projects"],
                     "pending_approvals_count": full["ai_operations"]["pending_approvals_count"],
                     "pending_approval_ids": [a["approval_id"] for a in full["ai_operations"]["pending_approvals"]],
                     "audits_recorded": full["production"]["audits_recorded"],
+                    "maintenance_checks_count": len(full["production"]["maintenance_checks"]),
                     "agents_registered": [a.get("agent_id") for a in full["ai_operations"]["agents_registered"]],
                     "recent_events_count": len(full["ai_operations"]["recent_events"]),
                 },

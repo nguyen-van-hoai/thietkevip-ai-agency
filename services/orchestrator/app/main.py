@@ -18,8 +18,19 @@ from .crm_models import (
     LeadStatus,
     QualifyLeadRequest,
 )
+from .delivery_service import (
+    ApproveGateRequest,
+    ChangeRequestInput,
+    DeliveryService,
+    HandoverRequest,
+    OnboardRequest,
+    QARunRequest,
+    StagingBuildRequest,
+    UXUIProduceRequest,
+)
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
+from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
 from .proposal_service import AuditApproveRequest, ProposalGenerateRequest, ProposalService
 from .models import (
     AgentId,
@@ -40,6 +51,7 @@ def create_app(
     store: StateStore | None = None,
     audit_runner: Callable[..., dict[str, Any]] | None = None,
     workspace_publisher: Callable[..., dict[str, Any]] | None = None,
+    maintenance_probe: Callable[..., dict[str, Any]] | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -53,11 +65,15 @@ def create_app(
     runner = audit_runner or run_node_audit
     sales = SalesEngineService(store=store, audit_runner=runner)
     proposals = ProposalService(store=store, orchestrator=engine, workspace_publisher=workspace_publisher)
+    delivery = DeliveryService(store=store, orchestrator=engine)
+    maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.4.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.5.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
+    app.state.delivery = delivery
+    app.state.maintenance = maintenance
 
     static_index = Path(__file__).resolve().parent / "static" / "index.html"
 
@@ -72,7 +88,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.4.0",
+            "version": "0.5.0",
             "storage_backend": store.backend_name,
             "timestamp": utc_now_iso(),
         }
@@ -264,13 +280,116 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Proposal {proposal_id} not found")
         return prop.model_dump()
 
+    # --- Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance ---
+    @app.post("/workflows/wf05/onboard")
+    def wf05_onboard(req: OnboardRequest) -> dict[str, Any]:
+        try:
+            return delivery.onboard_customer(req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.get("/projects")
+    def list_projects() -> dict[str, Any]:
+        items = sorted(store.all_projects(), key=lambda p: p.created_at, reverse=True)
+        return {"count": len(items), "projects": [p.model_dump() for p in items]}
+
+    @app.get("/projects/{project_id}")
+    def get_project(project_id: str) -> dict[str, Any]:
+        try:
+            return delivery.get_project(project_id).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/brief-approve")
+    def approve_project_brief(project_id: str, req: ApproveGateRequest) -> dict[str, Any]:
+        try:
+            return delivery.approve_brief(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/change-request")
+    def project_change_request(project_id: str, req: ChangeRequestInput) -> dict[str, Any]:
+        try:
+            return delivery.create_change_request(project_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/workflows/wf07/ux-ui/{project_id}")
+    def wf07_produce_ux_ui(project_id: str, req: UXUIProduceRequest) -> dict[str, Any]:
+        try:
+            return delivery.produce_ux_ui(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/design-freeze")
+    def freeze_project_design(project_id: str, req: ApproveGateRequest) -> dict[str, Any]:
+        try:
+            return delivery.freeze_design(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.post("/workflows/wf08/staging-build/{project_id}")
+    def wf08_staging_build(project_id: str, req: StagingBuildRequest) -> dict[str, Any]:
+        try:
+            return delivery.record_staging_build(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.post("/workflows/wf09/qa/{project_id}")
+    def wf09_run_qa(project_id: str, req: QARunRequest) -> dict[str, Any]:
+        try:
+            return delivery.run_qa(project_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/handover")
+    def complete_project_handover(project_id: str, req: HandoverRequest) -> dict[str, Any]:
+        try:
+            return delivery.complete_handover(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.post("/workflows/wf10/maintenance-check")
+    def wf10_maintenance_check(req: MaintenanceCheckRequest) -> dict[str, Any]:
+        try:
+            return maintenance.run_check(req).model_dump()
+        except AuditInputError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/maintenance")
+    def list_maintenance() -> dict[str, Any]:
+        items = sorted(store.all_maintenance_checks(), key=lambda m: m.checked_at, reverse=True)
+        return {"count": len(items), "checks": [m.model_dump() for m in items]}
+
     @app.get("/dashboard/summary")
     def dashboard_summary() -> dict[str, Any]:
         base = engine.dashboard_summary()
         leads = store.all_leads()
+        projs = store.all_projects()
         base["leads_total"] = len(leads)
         base["leads_qualified"] = sum(1 for x in leads if x.lead_class in (LeadClass.A, LeadClass.B))
         base["proposals_total"] = len(store.all_proposals())
+        base["projects_live_total"] = sum(1 for p in projs if not p.is_simulation)
+        base["projects_simulation_total"] = sum(1 for p in projs if p.is_simulation)
+        base["maintenance_checks_total"] = len(store.all_maintenance_checks())
         return base
 
     @app.get("/dashboard/full")
@@ -310,10 +429,20 @@ def create_app(
             leads_by_class[key] = leads_by_class.get(key, 0) + 1
 
         pipeline_vnd = sum(p.total_vnd for p in proposals_list)
+        all_projs = sorted(store.all_projects(), key=lambda p: p.created_at, reverse=True)
+        live_projs = [p for p in all_projs if not p.is_simulation]
+        sim_projs = [p for p in all_projs if p.is_simulation]
+        live_customers = [c for c in store.all_customers() if not c.is_simulation]
+        maint_checks = sorted(store.all_maintenance_checks(), key=lambda m: m.checked_at, reverse=True)[:20]
+
+        stages_count: dict[str, int] = {}
+        for p in all_projs:
+            key = f"{p.stage.value}{'_sim' if p.is_simulation else ''}"
+            stages_count[key] = stages_count.get(key, 0) + 1
 
         return {
             "data_type": "live_operational",
-            "version": "0.4.0",
+            "version": "0.5.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -327,8 +456,9 @@ def create_app(
                 "leads_by_class": leads_by_class,
                 "leads_qualified_ab": leads_by_class["A"] + leads_by_class["B"],
                 "proposals_total": len(proposals_list),
-                "customers_total": 0,
-                "active_projects": 0,
+                "customers_total": len(live_customers),
+                "active_projects": len(live_projs),
+                "simulation_projects": len(sim_projs),
                 "revenue_vnd": 0,
                 "outstanding_payments_vnd": 0,
                 "leads": [l.model_dump() for l in leads],
@@ -364,8 +494,32 @@ def create_app(
             "production": {
                 "audits_recorded": len(audits_compact),
                 "audits": audits_compact,
-                "projects_by_stage": {},
-                "stage_note": "Chưa có dự án khách hàng đang thi công (Phase 4 chưa mở).",
+                "projects_by_stage": stages_count,
+                "projects": [
+                    {
+                        "id": p.id,
+                        "customer_name": p.customer_name,
+                        "domain": p.domain,
+                        "package_code": p.package_code,
+                        "price_vnd": p.price_vnd,
+                        "is_simulation": p.is_simulation,
+                        "stage": p.stage.value,
+                        "brief_approved": p.brief_approved,
+                        "design_frozen": p.design_frozen,
+                        "staging_ready": p.staging_ready,
+                        "qa_passed": p.qa_passed,
+                        "production_approved": p.production_approved,
+                        "milestones_done": sum(1 for m in p.milestones if m.status.value == "done"),
+                        "milestones_total": len(p.milestones),
+                        "drive_folder_url": p.drive_folder_url,
+                        "brief_doc_url": p.brief_doc_url,
+                        "ux_ui_doc_url": p.ux_ui_doc_url,
+                        "handover_doc_url": p.handover_doc_url,
+                        "qa_rounds": len(p.qa_reports),
+                    }
+                    for p in all_projs
+                ],
+                "maintenance_checks": [m.model_dump() for m in maint_checks],
             },
             "financial": {
                 "gcp_tier": "Always Free (Firestore freeTier=true, Cloud Run min=0 max=3)",

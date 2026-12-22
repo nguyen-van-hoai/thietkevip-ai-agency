@@ -115,3 +115,18 @@ Trả về dữ liệu trực tiếp cho cả 4 khối Master Plan §28 (`busine
 - Duyệt / Từ chối Approval Inbox (`POST /approvals/{id}/decide`, `actor="founder"`).
 - Duyệt báo cáo Audit (`POST /audits/{id}/approve`).
 - Sinh bản nháp Proposal WF04 (`POST /workflows/wf04/proposal`).
+
+---
+
+## 5. Endpoints Phase 4–5 – Production, Delivery & Maintenance (`v0.5.0`)
+
+- `POST /workflows/wf05/onboard`: Khởi tạo `customers/` + `projects/` + 7 milestones + thư mục Drive 5 cấp + Project Brief Doc + Gmail onboarding draft (idempotent theo `contract_id`).
+- `GET /projects` & `GET /projects/{project_id}`: Đọc danh sách & chi tiết dự án (tách rõ `is_simulation`).
+- `POST /projects/{project_id}/brief-approve`: Chốt Brief (M1), mở khóa WF07.
+- `POST /projects/{project_id}/change-request`: Tạo yêu cầu thay đổi phạm vi (`500.000 ₫/giờ`) + khóa cứng **Approval Gate (`scope_change`)**.
+- `POST /workflows/wf07/ux-ui/{project_id}`: Sinh gói UX/UI (chặn `409` nếu chưa duyệt Brief) + xuất Google Doc vào `03_UX_UI_Design/`.
+- `POST /projects/{project_id}/design-freeze`: Đóng băng giao diện (M2, M3), mở khóa WF08.
+- `POST /workflows/wf08/staging-build/{project_id}`: Ghi nhận bản dựng WordPress Staging (chặn `409` nếu chưa freeze design; chặn `403` nếu trỏ thẳng URL production).
+- `POST /workflows/wf09/qa/{project_id}`: Kiểm thử QA độc lập (chỉ cho `actor="A09"`, chặn `A07` bằng `403`); nếu còn lỗi `critical/high` → `fail` trả về `dev`; khi `pass` tự tạo **Approval Gate (`prod_deploy`)**.
+- `POST /projects/{project_id}/handover`: Bàn giao & chuyển `maintenance` (chặn `403` nếu `prod_deploy` chưa được Founder duyệt).
+- `POST /workflows/wf10/maintenance-check` & `GET /maintenance`: Kiểm tra sống HTTP, hạn SSL TLS thật và biểu mẫu `<form>` (có chặn SSRF), lưu Firestore `maintenance_checks/`.

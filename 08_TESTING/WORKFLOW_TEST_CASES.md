@@ -24,3 +24,13 @@
 | WT-P3-03 | Firestore ↔ Sheets | Push projection sắp theo điểm giảm dần + Pull ngược bảo vệ cột chỉ đọc (`domain`, `score`) + giữ số `0` đầu SĐT Việt Nam | Pass (unit + live sync) | **Verified** | `pytest::test_crm_07`, `scripts/sync_crm.py` |
 | WT-P3-04 | Pilot 3 ngành B2B thật | `cokhitantai.com` (Cơ khí – Score 55/C, CLS 0.798, thiếu viewport), `lithaco.vn` (Điện mặt trời – Score 50/C, Perf 88), `sandecks.vn` (Vật liệu XD – Score 42/C, thiếu H1) lưu Firestore & sync lên `Leads_CRM` | 3/3 pass, 0 outreach tự động | **Verified** | `10_REPORTS/evidence/audits/{cokhitantai.com,lithaco.vn,sandecks.vn}_home_mobile_2026-12-22.md` |
 | WT-P3-05 | WF04 + A04 | Chặn audit chưa duyệt (`409`), chặn A03/A04 tự duyệt (`403`), định giá + 10 ranh giới MP §3.2, tạo Google Docs `03_PROPOSALS/` + Gmail draft + Approval Gate `final_quote` + chống trùng | Pass (3/3 pytest + live `cokhitantai.com`: `PROP-34bc41225e04`, Docs `15UOVYC0HMOooAKQhmhLIAm4ItJa8gGD65PXUTrRg5_I`, Draft `r-4842552334680251895`, `APR-34bc41225e04`) | **Verified** | `pytest::test_wf04_01..03`, `scripts/run_wf04_pilot.py` |
+
+---
+
+## Phase 4–5 – WF05–WF10 & End-to-End Project Simulation (2026-12-22)
+
+| ID | Thành phần | Kịch bản kiểm thử | Kết quả thực tế | Status | Bằng chứng |
+|---|---|---|---|---|---|
+| WT-P45-01 | WF05–WF09 Gates | Idempotency `contract_id`, chặn WF07 trước Brief (`409`), chặn WF08 trước Design Freeze (`409`) & chặn URL prod (`403`), chặn `A07` tự QA (`403`), `A09` Fail → Retest Pass → `prod_deploy` Gate, chặn Handover trước Founder duyệt (`403`) | Pass (`pytest::test_e2e_wf05_to_wf09_all_hard_gates_and_defect_retest`) | **Verified** | `tests/test_delivery_and_maintenance.py` |
+| WT-P45-02 | WF10 Maintenance | Kiểm tra HTTP + TLS SSL + `<form>`, phát hiện `incident` (503 / SSL < 14 ngày), chặn SSRF (`400`) + đo sống `thietkevip.com` & `cokhitantai.com` | Pass (unit + live: `thietkevip.com` 91 ms / SSL 56 ngày; `cokhitantai.com` 710 ms / SSL 37 ngày) | **Verified** | `MNT-e4d69cb75f2d`, `MNT-bde34f272e77` |
+| WT-P45-03 | Full E2E Simulation | `PRJ-SIM-9a85e38be5` chạy trọn 7/7 milestones trên Firestore + Drive 5 cấp + 3 Google Docs + Gmail draft + Cloud Run `v0.5.0` | Pass (doanh thu thương mại thật vẫn giữ nguyên `0 ₫`, tách rõ `[SIMULATION]`) | **Verified** | `10_REPORTS/E2E_SIMULATION_REPORT.md` |
