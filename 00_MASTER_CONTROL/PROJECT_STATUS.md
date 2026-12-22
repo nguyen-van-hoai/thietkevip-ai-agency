@@ -12,6 +12,7 @@
 - [x] **A03 Audit Engine v0.2 (Verified):** 10/10 unit test pass (`node --test`), hỗ trợ Core Web Vitals + quét đa trang theo sitemap
 - [x] **Audit đầy đủ 13/13 trang `thietkevip.com` (Verified):** đo thật Mobile PageSpeed Insights trên cả 13/13 trang, 0 lỗi (Evidence E4)
 - [x] **A00 Python Orchestrator v0.1 (Verified local):** Python 3.13 + FastAPI `0.168.4` + Google ADK `2.17.1`, state machine, idempotency, Approval Gate MP §9, chặn SSRF; **11/11 pytest pass** (đủ 10 kịch bản MP §26) + **live E2E WF03 test pass** (Evidence E5)
+- [x] **Tích hợp Google Workspace B-207 (Verified):** Đã tạo và kiểm thử thật cả 5 dịch vụ: Drive (`THIETKEVIP_AI_AGENCY` + 4 thư mục con), Sheets (`THIETKEVIP_CRM_Dashboard` 3 tab + đọc lại), Docs (`AUDIT_thietkevip.com_2026-12-22`), Gmail (`create-draft` chỉ nháp, không gửi), Calendar (`readonly` múi giờ `Asia/Ho_Chi_Minh`) (Evidence E6)
 - [x] **Bộ tài liệu kỹ thuật Phase 2 (Implemented):** `GOOGLE_CLOUD_ARCHITECTURE.md`, `SECURITY_ARCHITECTURE.md`, `API_SPECIFICATION.md`, `CRM_FIELDS.md`, `DATA_GOVERNANCE.md`, `ENVIRONMENT_SETUP.md`; đã kiểm chứng cú pháp 6 lệnh lá qua `gcloud help`
 
 ## In Progress
@@ -25,8 +26,7 @@
 ## Next Actions
 1. Founder xác nhận các quyết định mở (DEC-002..DEC-005, DEC-010), chọn GCP project và cho phép thực thi nhóm lệnh Phase 2 (`GOOGLE_CLOUD_ARCHITECTURE.md` §3).
 2. Khi được phép: bật APIs, tạo Firestore Native (`asia-southeast1`), tạo 3 SA + IAM tối thiểu, nạp Secret Manager, deploy `tkv-orchestrator` lên Cloud Run và kiểm thử R/W Firestore + Cloud Logging.
-3. Kết nối kiểm thử Workspace (tạo thư mục Drive + Sheet CRM thử nghiệm qua plugin đã kết nối).
-4. Thực hiện customer discovery 5–10 doanh nghiệp theo `SALES_STRATEGY.md`.
+3. Thực hiện customer discovery 5–10 doanh nghiệp theo `SALES_STRATEGY.md`.
 
 ## Acceptance Status (xem `08_TESTING/ACCEPTANCE_TESTS.md`)
 - Phase 1: Technical audit (`P1-AC5`) đã **Verified (13/13 trang)**; các tiêu chí kinh doanh (`P1-AC1..AC4`, `P1-AC6`) đang **Needs Founder review**.
@@ -43,3 +43,4 @@
 - E3: Audit engine v0.2 unit tests: `node --test test/` → 10/10 pass (56 ms).
 - E4: Full 13-page PSI Mobile audit: `10_REPORTS/evidence/audits/thietkevip.com_site_mobile_2026-12-22.md` (13/13 pages, 13/13 PSI, 0 errors).
 - E5: Python Orchestrator: `pytest -v` → 11/11 pass (0.92 s) + live E2E `/workflows/wf03/audit` trên `https://thietkevip.com/lien-he/` → `needs_review`, `dedup_second_call: true`, PSI `{performance: 80, accessibility: 95, best-practices: 96, seo: 100}`.
+- E6: Google Workspace B-207 (`08_TESTING/WORKFLOW_TEST_CASES.md`, `07_GOOGLE_WORKSPACE/*`): Drive root `1wCAhQxs6Wf5NvRrsmcap6roTyquj43Ln`, CRM Sheet `1je6IHnzXD0Yuqs1_zW2H99x1DgDgq4LTUOAirRkPsDw`, Audit Doc `1uUgx6gGxmmydMG7upMr-zm1-PGHLFeeyO5jVnUL_DLA`, Gmail Draft `r-6077777170020629737`, Calendar `Asia/Ho_Chi_Minh`.

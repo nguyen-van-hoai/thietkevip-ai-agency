@@ -19,6 +19,7 @@
 | P2-AC4 | Cloud Logging có log có cấu trúc | JSON structured logging đã cài trong `engine.py` | In progress (local verified, chờ Cloud Run) |
 | P2-AC5 | Secrets không lộ trong code/Git/logs | `.gitignore`, `SECURITY_ARCHITECTURE.md`, kiểm thử env không in secret | Verified (local) / Blocked (Secret Manager) |
 | P2-AC6 | Cost alerts / budget controls cấu hình | `GOOGLE_CLOUD_ARCHITECTURE.md` §2–3 | Blocked (chờ Founder chốt ngân sách) |
+| P2-AC7 | Google Workspace integration (Drive, Docs, Sheets, Gmail draft, Calendar) | `08_TESTING/WORKFLOW_TEST_CASES.md`, `07_GOOGLE_WORKSPACE/*` | **Verified** (5/5 dịch vụ pass) |
 
 ## Project-level
 Xem `MASTER_PLAN.md` §25.

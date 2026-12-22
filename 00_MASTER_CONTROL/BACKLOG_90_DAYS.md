@@ -18,7 +18,7 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`) + R/W test | AI | B-203 | Test pass | Blocked (chờ B-202) |
 | B-205 | 2 | 4 | Secret Manager: `psi-api-key`, `gemini-api-key` | F/AI | B-203 | Không lộ secret | Blocked (chờ B-202) |
 | B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FastAPI + Approval Gate) & deploy Cloud Run | AI | B-204 | Local: **Verified (11/11 pytest)**; Cloud Run: chờ B-202 | **In progress** |
-| B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft qua plugin đã kết nối) | AI | B-107 | Tạo doc/folder/sheet thử | Ready (chờ xác nhận) |
+| B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft/Calendar) | AI | B-107 | Drive+Sheets+Docs+Gmail draft+Calendar pass | **Verified** |
 | B-301 | 3 | 5 | A01 + A02 + WF01 | AI | B-206 | Lead có source_url, dedup | Not started |
 | B-302 | 3 | 5 | WF02 scoring | AI | B-301 | Test 10 kịch bản | Not started |
 | B-303 | 3 | 6 | A03 audit engine (HTML + PSI + sitemap) + WF03 | AI | B-206 | Core engine v0.2 **Verified (10/10 + 13/13 live)**; thiếu screenshot GCS & LLM UX | **In progress** |
