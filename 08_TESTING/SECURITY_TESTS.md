@@ -19,4 +19,4 @@ Xác minh trực tiếp từ kết quả IAM policy của project `thietkevip` s
 | SEC-03 | Tính bất biến của bản ghi `approvals` sau khi Founder quyết định (`409`) | Pass (`pytest::test_07`) | **Verified** |
 | SEC-04 | Chặn SSRF (`127.0.0.1`, `169.254.169.254`, `localhost`, `file://`, `javascript:`) & control chars | Pass (`pytest::test_10`) | **Verified** |
 | SEC-05 | Không lưu secret trong Git / log (`PSI_API_KEY` đọc từ env; `.gitignore` chặn `.env`, `*.key`, `*credentials*.json`) | Pass | **Verified** |
-| SEC-06 | Secret Manager per-secret `secretAccessor` & Cloud Run `--no-allow-unauthenticated` | Chờ gắn Billing Account (`BLK-GCP-02`) | Blocked |
+| SEC-06 | Secret Manager per-secret `secretAccessor` (`psi-api-key`) & Cloud Run `--no-allow-unauthenticated` (`403` khi không có token) | Pass (`verify_cloud_run_live.py` trả `unauth_status_code: 403`, SA chạy bằng `sa-tkv-orchestrator`) | **Verified** |

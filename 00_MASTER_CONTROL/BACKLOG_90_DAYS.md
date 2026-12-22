@@ -13,11 +13,11 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-107 | 1 | 2 | Phase 1 review & Founder sign-off | F | all | Sign-off | Needs review |
 | B-108 | 1 | 1 | Cài Git, init repo, `.gitignore`, commit | F/AI | — | `git log` sạch | **Verified** |
 | B-201 | 2 | 3 | `gcloud auth login`, ADC, kiểm tra projects & API hiện hữu | F/AI | — | Đã inspect project `thietkevip` | **Verified** |
-| B-202 | 2 | 3 | Chọn project (`thietkevip`), duyệt Always Free & gắn Billing + Budget Alert | F | B-201 | Project `thietkevip` & Always Free đã duyệt; chờ gắn Billing (`BLK-GCP-02`) | **In progress** |
-| B-203 | 2 | 3 | Bật APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | 3 APIs + 3 SAs + IAM **Verified**; 4 APIs cần Billing đang chờ | **In progress** |
+| B-202 | 2 | 3 | Chọn project (`thietkevip`), gắn Billing & cấu hình Always Free (+ Budget Alert) | F | B-201 | Project `thietkevip` đã gắn Billing; khuyến nghị đặt Budget Alert | **Verified (Billing linked)** |
+| B-203 | 2 | 3 | Bật 7 APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | 7/7 APIs + 3 SAs + IAM & per-secret `secretAccessor` pass | **Verified** |
 | B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`, `freeTier: true`) + R/W test + Cloud Logging | AI | B-203 | `verify_gcp_live.py` + `gcloud logging read` pass | **Verified** |
-| B-205 | 2 | 4 | Secret Manager: `psi-api-key`, `gemini-api-key` | F/AI | B-202 | Chờ gắn Billing (`secretmanager.googleapis.com`) | Blocked (Billing) |
-| B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FirestoreStore) & deploy Cloud Run | AI | B-204 | Local + Firestore **Verified**; Cloud Run chờ gắn Billing | **In progress** |
+| B-205 | 2 | 4 | Secret Manager: `psi-api-key` (v1) + vỏ `gemini-api-key` | F/AI | B-203 | Mount `--set-secrets` thành công, không lộ secret | **Verified (`psi-api-key`)** |
+| B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FirestoreStore) & deploy Cloud Run | AI | B-204 | Deployed `tkv-orchestrator-00001-4h7` (`asia-southeast1`), unauth `403`, auth `/health` + `/leads` `200` | **Verified** |
 | B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft/Calendar) | AI | B-107 | Drive+Sheets+Docs+Gmail draft+Calendar pass | **Verified** |
 | B-301 | 3 | 5 | A01 + A02 + WF01 | AI | B-206 | A02 + WF01 (source_url, dedup, Nghị định 13) **Verified** (pilot 3 DN thật vào Firestore); A01 tự động hóa search chờ `GEMINI_API_KEY` | **In progress** |
 | B-302 | 3 | 5 | WF02 scoring | AI | B-301 | Deterministic 0–100 + A/B/C/D + unit tests & live pilot pass | **Verified** |

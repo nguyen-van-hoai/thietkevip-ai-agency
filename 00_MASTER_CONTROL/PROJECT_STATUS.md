@@ -1,45 +1,41 @@
 # Project Status
 
 - Project: THIETKEVIP AI AGENCY
-- Current Phase: **Phase 2 (Firestore/IAM/Logging/Workspace Verified; Cloud Run/Secrets chờ Billing) + Phase 3 AI Sales Engine (A02/WF01/WF02/WF03 & Firestore↔Sheets Sync Verified)**
-- Current Milestone: M3.1 – Live AI Sales Engine Pilot (3 real VN B2B leads across 3 niches in Firestore & Google Sheets)
+- Current Phase: **Phase 2 – Google Infrastructure (Verified!) + Phase 3 – AI Sales Engine (In progress: A02/WF01/WF02/WF03 & Sheets Sync Verified)**
+- Current Milestone: M2.3 – Full Phase 2 Cloud Run + Firestore + Secret Manager + Logging + Workspace Live & Verified
 - Last Updated: 2026-12-22
-- Overall Status: **In progress**
+- Overall Status: **Verified (Phase 2 technical infrastructure) / In progress (Phase 3 WF04 & Phase 1 business sign-off)**
 
 ## Completed & Verified
-- [x] **Môi trường local & Workspace B-207 (Verified):** Git `2.56.1`, Node `v26.15.0`, Python `3.13.17`, `gcloud.cmd`, `PSI_API_KEY`, và 5/5 dịch vụ Google Workspace (Drive `1wCAhQxs6Wf5NvRrsmcap6roTyquj43Ln`, Sheets `1je6IHnzXD0Yuqs1_zW2H99x1DgDgq4LTUOAirRkPsDw`, Docs `1uUgx6gGxmmydMG7upMr-zm1-PGHLFeeyO5jVnUL_DLA`, Gmail draft `r-6077777170020629737`, Calendar `Asia/Ho_Chi_Minh`)
-- [x] **Audit đầy đủ 13/13 trang `thietkevip.com` (Verified):** Mobile PSI 13/13 trang, 0 lỗi; A03 Audit Engine v0.2 pass 10/10 unit tests
-- [x] **A00 Python Orchestrator v0.1 + `FirestoreStore` (Verified):** Python 3.13 + FastAPI `0.168.4` + Google ADK `2.17.1` + `google-cloud-firestore 2.34.3`; 11/11 pytest pass + live E2E WF03 pass
-- [x] **GCP Project `thietkevip` (`493249363486`) – Các thành phần Always Free không cần Billing (Verified 2026-12-22):**
-  - Đã bật 3 APIs: `firestore.googleapis.com`, `pubsub.googleapis.com`, `logging.googleapis.com`
-  - **Firestore Native (`(default)`, `standard`, `asia-southeast1`, `freeTier: true`, PITR tắt):** Đã kiểm thử sống đọc/ghi, chống trùng `idempotency_key`, chặn Approval Gate (non-founder 403 → Founder unlock), và nạp `agents/A00`, `agents/A03` + bản ghi `audit_reports/8e61eda49ae98667` (Evidence E7)
-  - **Pub/Sub:** Đã tạo 3 topic sự kiện `tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`
-  - **IAM Least Privilege:** Đã tạo 3 Service Accounts (`sa-tkv-orchestrator`, `sa-tkv-audit`, `sa-tkv-sales-research`) và gắn đúng quyền tối thiểu (`roles/datastore.user`, `roles/logging.logWriter`, và `roles/pubsub.publisher` cho orchestrator + sales-research; tuyệt đối không có Editor/Owner)
-  - **Cloud Logging:** Đã ghi log JSON có cấu trúc vào `tkv-orchestrator` và đọc lại thành công qua `gcloud logging read` (Evidence E8)
-- [x] **Phase 3 – A02 Lead Generation + WF02 Lead Scoring + Firestore ↔ Google Sheets Sync (Verified 2026-12-22):**
-  - Đã xây dựng `crm_models.py` (chuẩn hóa domain, chống trùng `sha256(domain)`, lọc liên hệ cá nhân theo Nghị định 13/2023, bắt buộc `source_url`), `scoring.py` (WF02 0–100 điểm), `lead_service.py`, `sheets_sync.py` (đồng bộ hai chiều bảo vệ cột chỉ đọc), và CLI `scripts/sync_crm.py`.
-  - **18/18 pytest pass** (A00 + A02 + WF02 + Sheets sync).
-  - **Pilot chạy thật trên 3 doanh nghiệp B2B VN thuộc 3 ngành khác nhau** (`cokhitantai.com` – Cơ khí, `lithaco.vn` – Điện mặt trời, `sandecks.vn` – Vật liệu XD): đo Mobile PSI thật, chấm điểm WF02, lưu Firestore Native `thietkevip`, đồng bộ sống lên tab `Leads_CRM` của `THIETKEVIP_CRM_Dashboard` (Evidence E9). Không gửi bất kỳ tin nhắn/email outreach nào.
+- [x] **100% Agent Specs (11/11):** A00–A10 đã hoàn tất đầy đủ 14 mục theo Master Plan §11 trong `03_AI_AGENTS/`.
+- [x] **Môi trường & Google Workspace B-207 (Verified):** Git `2.56.1`, Python `3.13.17`, Node `v26.15.0`, và 5/5 dịch vụ Workspace (Drive, Sheets CRM, Docs Audit, Gmail draft, Calendar `Asia/Ho_Chi_Minh`).
+- [x] **GCP Project `thietkevip` (`493249363486`, Billing linked, Always Free prioritized) – Verified 2026-12-22:**
+  - **7 APIs cốt lõi đã bật:** `firestore`, `run`, `secretmanager`, `pubsub`, `artifactregistry`, `cloudbuild`, `logging`.
+  - **Firestore Native (`asia-southeast1`, `standard`, `freeTier: true`, PITR tắt):** kiểm thử sống R/W, idempotency, Approval Gate; đang lưu `agents/`, 3 lead B2B thật, 4 báo cáo audit thật.
+  - **Pub/Sub:** 3 topic sự kiện (`tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`).
+  - **IAM Least Privilege:** 3 Service Accounts (`sa-tkv-orchestrator`, `sa-tkv-audit`, `sa-tkv-sales-research`) với quyền tối thiểu (`datastore.user`, `logging.logWriter`, `pubsub.publisher` có chọn lọc); quyền `secretAccessor` gắn riêng từng secret (`psi-api-key`).
+  - **Secret Manager:** `psi-api-key` (version 1 đã nạp an toàn, file tạm đã xóa) + vỏ `gemini-api-key`.
+  - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, revision `tkv-orchestrator-00001-4h7`):**
+    - URL: `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`
+    - Cấu hình Always Free & bảo mật: `--no-allow-unauthenticated`, `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, inject `PSI_API_KEY` từ Secret Manager.
+    - Kiểm thử sống (`verify_cloud_run_live.py`): không xác thực → **`403`**; có ID token → `/health` `200 OK` (`storage_backend: "firestore"`), `/leads` trả 3 lead thật, `/dashboard/summary` trả 4 audit thật (Evidence E10).
+  - **Cloud Logging:** đã kiểm chứng đọc log từ cả `tkv-orchestrator` app log và Cloud Run request log (Evidence E8, E11).
+- [x] **Phase 3 AI Sales Engine Core (Verified):** A02 + WF02 + A03 v0.2 + đồng bộ hai chiều Firestore ↔ Sheets (`28/28` automated tests: 10 Node + 18 Python); pilot 3 doanh nghiệp B2B 3 ngành (`cokhitantai.com`, `lithaco.vn`, `sandecks.vn`) + full 13/13 trang `thietkevip.com` Mobile PSI.
 
-## Blocked (Chờ hành động của Founder)
-- [ ] **BLK-GCP-02 (Billing Account chưa gắn trên `thietkevip` / `493249363486`):** Google Cloud trả `UREQ_PROJECT_BILLING_NOT_FOUND` khi bật 4 API: `run.googleapis.com`, `secretmanager.googleapis.com`, `artifactregistry.googleapis.com`, `cloudbuild.googleapis.com`. **Hành động:** Founder gắn Billing Account tại https://console.cloud.google.com/billing/linkedaccount?project=thietkevip và đặt Budget Alert (vẫn chạy trong hạn mức Always Free).
-- [ ] **BLK-KEY-01:** Chưa đặt `GEMINI_API_KEY` (cần cho reasoning LLM thật của Google ADK).
-- [ ] **Phase 1 Business Sign-off:** Chờ Founder chốt `DEC-002`…`DEC-005` và 5–10 cuộc phỏng vấn customer discovery.
+## Pending Founder Actions (không chặn phát triển kỹ thuật tiếp theo)
+- [ ] **Budget Alert (`P2-AC6`):** Khuyến nghị Founder tạo Budget Alert ($1/$5/$10/tháng) trên Billing Account `01F438-E50047-83179D` tại https://console.cloud.google.com/billing/01F438-E50047-83179D/budgets.
+- [ ] **Phase 1 Business Sign-off:** Chốt `DEC-002`…`DEC-005` (gói Audit/Redesign & định vị hero) và gọi 5–10 khách hàng discovery.
+- [ ] **`GEMINI_API_KEY` (`BLK-KEY-01`):** Nạp vào Secret Manager `gemini-api-key` khi muốn bật reasoning LLM của Google ADK (nhớ lưu ý `RISK-011` về quyền riêng tư Free Tier).
 
 ## Next Actions
-1. Founder gắn Billing Account + tạo Budget Alert cho project `thietkevip` → báo lại để em bật ngay 4 API còn lại (`run`, `secretmanager`, `artifactregistry`, `cloudbuild`), nạp `psi-api-key` vào Secret Manager và deploy `tkv-orchestrator` lên Cloud Run (`asia-southeast1`, `--min-instances=0`, `--max-instances=3`, `--no-allow-unauthenticated`).
-2. Founder xác nhận `DEC-002`…`DEC-005` (gói Audit/Redesign & định vị hero) và đặt `GEMINI_API_KEY` nếu muốn bật ADK LLM ngay.
-3. Trong lúc chờ gắn Billing: có thể bắt đầu Phase 3 trên nền **Firestore thật + Workspace thật** (xây dựng A02 Lead Generation & WF02 Lead Scoring đồng bộ Firestore → Sheets).
+1. Xây dựng **WF04 – Sales Proposal Generator (A04 + Google Docs + Gmail draft + Approval Gate)** và kiểm thử chạy thật trên lead có cơ hội cao nhất (`cokhitantai.com` – CLS 0,798, thiếu `<meta viewport>`).
+2. Founder đặt Budget Alert trên Billing Account và chốt `DEC-002`…`DEC-005`.
+3. Lên kế hoạch tối ưu Mobile LCP P0 (`TKV-04`) cho `thietkevip.com` (staging → duyệt → prod).
 
 ## Acceptance Status (`08_TESTING/ACCEPTANCE_TESTS.md`)
-- Phase 2: **Passed (Verified):** `P2-AC1` (IAM least privilege), `P2-AC3` (Firestore R/W), `P2-AC4` (Cloud Logging), `P2-AC7` (Google Workspace 5/5). **Blocked (chờ gắn Billing):** `P2-AC2` (Cloud Run deploy; local Verified), `P2-AC5` (Secret Manager; local Verified), `P2-AC6` (Budget Alert).
-
-## Known Issues
-- `thietkevip.com` có 12/13 trang Elementor Mobile LCP 4,8–5,2s (`RISK-009`, ưu tiên P0 `TKV-04`).
-- Khi chạy Python local với ADC user creds có cảnh báo quota project (chỉ là warning local; trên Cloud Run dùng Workload Identity của `sa-tkv-orchestrator`).
+- Phase 2: **6/7 Verified** (`P2-AC1` IAM, `P2-AC2` Cloud Run deploy, `P2-AC3` Firestore R/W, `P2-AC4` Cloud Logging, `P2-AC5` Secret Manager, `P2-AC7` Workspace 5/5); còn 1 mục khuyến nghị do Founder thao tác trên Billing Console (`P2-AC6` Budget Alert).
 
 ## Evidence
-- E1–E6: Xem lịch sử commit `4b7ae02` và `3afe97e`.
-- E7: `services/orchestrator/scripts/verify_gcp_live.py` → `firestore_rw_pass: true, firestore_idempotency_pass: true, firestore_approval_gate_pass: true, audit_report_seeded: true, cloud_logging_written: true` (2026-12-22T07:56:39Z).
-- E8: `gcloud logging read "logName:tkv-orchestrator" --project=thietkevip` → đọc lại đúng sự kiện `phase2.firestore_and_logging_verified` (`timestamp: 2026-12-22T07:56:44Z`).
-- E9: Phase 3 Pilot (`scripts/run_phase3_pilot.py`, 2026-12-22): 3/3 DN B2B thật lưu vào Firestore (`companies`, `contacts`, `leads`, `audit_reports`) + đồng bộ 5 dòng lên Google Sheets `Leads_CRM`; 3 file báo cáo audit trong `10_REPORTS/evidence/audits/` (`cokhitantai.com`, `lithaco.vn`, `sandecks.vn`); `pytest -v` → 18/18 pass.
+- E1–E9: Xem các commit `4b7ae02`, `3afe97e`, `458ff80`, `e5bf4e7`.
+- E10: `services/orchestrator/scripts/verify_cloud_run_live.py` (2026-12-22T08:16:56Z): `unauth_status_code: 403`, `/health` 200 (`firestore`), `/leads` count 3 (`cokhitantai.com`, `lithaco.vn`, `sandecks.vn`), `/dashboard/summary` `audits_recorded: 4`.
+- E11: `gcloud logging read` cho `cloud_run_revision` `tkv-orchestrator` xác nhận log hoạt động.
