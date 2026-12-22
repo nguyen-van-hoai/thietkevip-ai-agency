@@ -13,11 +13,11 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-107 | 1 | 2 | Phase 1 review & Founder sign-off | F | all | Sign-off | Needs review |
 | B-108 | 1 | 1 | Cài Git, init repo, `.gitignore`, commit | F/AI | — | `git log` sạch | **Verified** |
 | B-201 | 2 | 3 | `gcloud auth login`, ADC, kiểm tra projects & API hiện hữu | F/AI | — | Đã inspect project `thietkevip` | **Verified** |
-| B-202 | 2 | 3 | Chọn project (`thietkevip` hay `thietkevip-dev`) + phê duyệt bật API & trần ngân sách | F | B-201 | Founder xác nhận | **Blocked (chờ duyệt)** |
-| B-203 | 2 | 3 | Bật APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | Verify quyền SA | Blocked (chờ B-202) |
-| B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`) + R/W test | AI | B-203 | Test pass | Blocked (chờ B-202) |
-| B-205 | 2 | 4 | Secret Manager: `psi-api-key`, `gemini-api-key` | F/AI | B-203 | Không lộ secret | Blocked (chờ B-202) |
-| B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FastAPI + Approval Gate) & deploy Cloud Run | AI | B-204 | Local: **Verified (11/11 pytest)**; Cloud Run: chờ B-202 | **In progress** |
+| B-202 | 2 | 3 | Chọn project (`thietkevip`), duyệt Always Free & gắn Billing + Budget Alert | F | B-201 | Project `thietkevip` & Always Free đã duyệt; chờ gắn Billing (`BLK-GCP-02`) | **In progress** |
+| B-203 | 2 | 3 | Bật APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | 3 APIs + 3 SAs + IAM **Verified**; 4 APIs cần Billing đang chờ | **In progress** |
+| B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`, `freeTier: true`) + R/W test + Cloud Logging | AI | B-203 | `verify_gcp_live.py` + `gcloud logging read` pass | **Verified** |
+| B-205 | 2 | 4 | Secret Manager: `psi-api-key`, `gemini-api-key` | F/AI | B-202 | Chờ gắn Billing (`secretmanager.googleapis.com`) | Blocked (Billing) |
+| B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FirestoreStore) & deploy Cloud Run | AI | B-204 | Local + Firestore **Verified**; Cloud Run chờ gắn Billing | **In progress** |
 | B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft/Calendar) | AI | B-107 | Drive+Sheets+Docs+Gmail draft+Calendar pass | **Verified** |
 | B-301 | 3 | 5 | A01 + A02 + WF01 | AI | B-206 | Lead có source_url, dedup | Not started |
 | B-302 | 3 | 5 | WF02 scoring | AI | B-301 | Test 10 kịch bản | Not started |

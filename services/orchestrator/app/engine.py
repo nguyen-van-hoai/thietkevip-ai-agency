@@ -20,7 +20,7 @@ from .models import (
     TaskTransitionRequest,
     utc_now_iso,
 )
-from .store import StateStore
+from .store import StateStore, task_id_for_key
 
 logger = logging.getLogger("tkv.orchestrator")
 
@@ -50,16 +50,16 @@ class OrchestratorEngine:
             "target_ref": target_ref,
             "details": details,
         }
-        self.store.system_events.append(ev)
+        self.store.append_event(ev)
         logger.info(json.dumps(ev, ensure_ascii=False))
 
     def create_task(self, req: TaskCreateRequest) -> tuple[TaskRecord, bool]:
-        existing_id = self.store.idempotency_index.get(req.idempotency_key)
-        if existing_id and existing_id in self.store.tasks:
-            return self.store.tasks[existing_id], True
+        existing = self.store.find_task_by_idempotency(req.idempotency_key)
+        if existing is not None:
+            return existing, True
 
+        task_id = task_id_for_key(req.idempotency_key)
         digest = hashlib.sha256(req.idempotency_key.encode("utf-8")).hexdigest()[:12]
-        task_id = f"TASK-{digest}"
 
         needs_approval = bool(
             req.requires_approval_action and req.requires_approval_action in SENSITIVE_APPROVAL_ACTIONS
@@ -79,7 +79,7 @@ class OrchestratorEngine:
                 impact=req.approval_impact or f"Sensitive action '{req.requires_approval_action}' for {req.to_agent.value}",
                 requested_by=req.from_agent.value,
             )
-            self.store.approvals[approval_id] = approval
+            self.store.put_approval(approval)
             self._emit_event(
                 "approval.requested",
                 "high",
@@ -114,16 +114,15 @@ class OrchestratorEngine:
                 )
             ],
         )
-        self.store.tasks[task_id] = task
-        self.store.idempotency_index[req.idempotency_key] = task_id
+        self.store.put_task(task)
         self._emit_event("task.created", "info", req.from_agent.value, task_id, f"{req.task_type} -> {req.to_agent.value}")
-        self.store.save()
         return task, False
 
     def get_task(self, task_id: str) -> TaskRecord:
-        if task_id not in self.store.tasks:
+        task = self.store.get_task(task_id)
+        if task is None:
             raise NotFoundError(f"Task {task_id} not found")
-        return self.store.tasks[task_id]
+        return task
 
     def list_tasks(
         self,
@@ -131,7 +130,7 @@ class OrchestratorEngine:
         to_agent: AgentId | None = None,
         project_id: str | None = None,
     ) -> list[TaskRecord]:
-        items = list(self.store.tasks.values())
+        items = self.store.all_tasks()
         if status:
             items = [t for t in items if t.status == status]
         if to_agent:
@@ -143,9 +142,8 @@ class OrchestratorEngine:
     def transition_task(self, task_id: str, req: TaskTransitionRequest) -> TaskRecord:
         task = self.get_task(task_id)
 
-        # Enforce hard approval gate: blocked task awaiting approval cannot run/assign until Founder approves
         if task.status == TaskStatus.BLOCKED and task.approval_id:
-            apr = self.store.approvals.get(task.approval_id)
+            apr = self.store.get_approval(task.approval_id)
             if req.to_status != TaskStatus.CANCELLED and (not apr or apr.status != ApprovalStatus.APPROVED):
                 self._emit_event(
                     "security.approval_bypass_blocked",
@@ -154,7 +152,6 @@ class OrchestratorEngine:
                     task_id,
                     f"Attempted transition {task.status.value}->{req.to_status.value} without approval",
                 )
-                self.store.save()
                 raise PermissionDeniedError(
                     f"Task {task_id} requires Founder approval ({task.approval_id}) before proceeding"
                 )
@@ -162,7 +159,6 @@ class OrchestratorEngine:
         if req.to_status not in ALLOWED_TRANSITIONS[task.status]:
             raise StateConflictError(f"Invalid transition: {task.status.value} -> {req.to_status.value}")
 
-        # Enforce max retry limit on failed -> assigned
         if task.status == TaskStatus.FAILED and req.to_status == TaskStatus.ASSIGNED:
             if task.attempt >= task.max_attempts:
                 raise StateConflictError(f"Max retry attempts ({task.max_attempts}) reached for {task_id}")
@@ -189,18 +185,19 @@ class OrchestratorEngine:
                 details=req.note,
             )
         )
+        self.store.put_task(task)
         self._emit_event("task.transitioned", "info", req.actor.value, task_id, f"{prev.value}->{req.to_status.value}")
-        self.store.save()
         return task
 
     def list_approvals(self, status: ApprovalStatus | None = None) -> list[ApprovalRecord]:
-        items = list(self.store.approvals.values())
+        items = self.store.all_approvals()
         if status:
             items = [a for a in items if a.status == status]
         return sorted(items, key=lambda a: a.created_at, reverse=True)
 
     def decide_approval(self, approval_id: str, req: ApprovalDecisionRequest) -> ApprovalRecord:
-        if approval_id not in self.store.approvals:
+        apr = self.store.get_approval(approval_id)
+        if apr is None:
             raise NotFoundError(f"Approval {approval_id} not found")
         if req.actor.strip().lower() != "founder":
             self._emit_event(
@@ -210,10 +207,8 @@ class OrchestratorEngine:
                 approval_id,
                 "Non-founder actor attempted to decide approval",
             )
-            self.store.save()
             raise PermissionDeniedError("Only the Founder can approve or reject sensitive actions")
 
-        apr = self.store.approvals[approval_id]
         if apr.status != ApprovalStatus.PENDING:
             raise StateConflictError(f"Approval {approval_id} is already {apr.status.value} (immutable)")
 
@@ -223,9 +218,9 @@ class OrchestratorEngine:
         apr.updated_at = apr.decided_at
         apr.note = req.note
         apr.version += 1
+        self.store.put_approval(apr)
 
-        # Unlock or cancel associated task
-        task = self.store.tasks.get(apr.task_id)
+        task = self.store.get_task(apr.task_id)
         if task and task.status == TaskStatus.BLOCKED:
             if req.decision == ApprovalStatus.APPROVED:
                 task.status = TaskStatus.ASSIGNED
@@ -237,26 +232,26 @@ class OrchestratorEngine:
                 task.audit_trail.append(AuditTrailEntry(actor="founder", event="approval:rejected", details=req.note))
             task.updated_at = utc_now_iso()
             task.version += 1
+            self.store.put_task(task)
 
         self._emit_event("approval.decided", "high", "founder", approval_id, f"decision={req.decision.value}")
-        self.store.save()
         return apr
 
     def dashboard_summary(self) -> dict[str, Any]:
-        tasks = list(self.store.tasks.values())
+        tasks = self.store.all_tasks()
         counts = {s.value: 0 for s in TaskStatus}
         for t in tasks:
             counts[t.status.value] += 1
         terminal = counts["completed"] + counts["failed"]
         success_rate = round((counts["completed"] / terminal) * 100, 1) if terminal > 0 else None
-        pending_approvals = sum(1 for a in self.store.approvals.values() if a.status == ApprovalStatus.PENDING)
+        pending_approvals = sum(1 for a in self.store.all_approvals() if a.status == ApprovalStatus.PENDING)
         return {
             "data_type": "live_operational",
             "storage_backend": self.store.backend_name,
             "tasks_total": len(tasks),
             "tasks_by_status": counts,
             "pending_approvals": pending_approvals,
-            "audits_recorded": len(self.store.audits),
+            "audits_recorded": self.store.count_audits(),
             "workflow_success_rate_pct": success_rate,
             "generated_at": utc_now_iso(),
         }

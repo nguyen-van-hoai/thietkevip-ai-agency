@@ -21,7 +21,7 @@ from .models import (
     TaskTransitionRequest,
     utc_now_iso,
 )
-from .store import StateStore
+from .store import FirestoreStore, StateStore
 
 
 def create_app(
@@ -29,8 +29,13 @@ def create_app(
     audit_runner: Callable[..., dict[str, Any]] | None = None,
 ) -> FastAPI:
     if store is None:
-        state_file = os.getenv("TKV_STATE_FILE")
-        store = StateStore(Path(state_file) if state_file else None)
+        backend = os.getenv("TKV_STORE_BACKEND", "").lower()
+        if backend == "firestore":
+            project = os.getenv("GOOGLE_CLOUD_PROJECT", "thietkevip")
+            store = FirestoreStore(project=project)
+        else:
+            state_file = os.getenv("TKV_STATE_FILE")
+            store = StateStore(Path(state_file) if state_file else None)
     engine = OrchestratorEngine(store)
     runner = audit_runner or run_node_audit
 
@@ -117,9 +122,10 @@ def create_app(
                 idempotency_key=idem,
             )
         )
-        if dedup and task.output_reference and task.output_reference in store.audits:
-            existing = store.audits[task.output_reference]
-            return {"deduplicated": True, "task": task.model_dump(), "audit": existing}
+        if dedup and task.output_reference:
+            existing = store.get_audit(task.output_reference)
+            if existing is not None:
+                return {"deduplicated": True, "task": task.model_dump(), "audit": existing}
 
         if task.status == TaskStatus.ASSIGNED:
             engine.transition_task(task.task_id, TaskTransitionRequest(actor=AgentId.A03, to_status=TaskStatus.RUNNING))
@@ -134,7 +140,7 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(e)) from e
 
         audit_id = report["audit_id"]
-        store.audits[audit_id] = report
+        store.put_audit(audit_id, report)
         updated = engine.transition_task(
             task.task_id,
             TaskTransitionRequest(
