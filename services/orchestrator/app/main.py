@@ -8,7 +8,9 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
 
+from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .audit_bridge import AuditExecutionError, AuditInputError, run_node_audit, validate_public_url
 from .crm_models import (
     DiscoverWebsiteLeadRequest,
@@ -47,11 +49,19 @@ from .sheets_sync import pull_edits_from_gsheets_cli, sync_leads_to_gsheets_cli
 from .store import FirestoreStore, StateStore
 
 
+class AdkReasonRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    user_id: str = Field(default="founder", min_length=1, max_length=64)
+    session_id: str | None = Field(default=None, max_length=64)
+    model: str | None = Field(default=None, max_length=64)
+
+
 def create_app(
     store: StateStore | None = None,
     audit_runner: Callable[..., dict[str, Any]] | None = None,
     workspace_publisher: Callable[..., dict[str, Any]] | None = None,
     maintenance_probe: Callable[..., dict[str, Any]] | None = None,
+    adk_runner: Callable[..., Any] | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -68,12 +78,13 @@ def create_app(
     delivery = DeliveryService(store=store, orchestrator=engine)
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.5.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.6.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
     app.state.delivery = delivery
     app.state.maintenance = maintenance
+    adk_exec = adk_runner or run_adk_reasoning
 
     static_index = Path(__file__).resolve().parent / "static" / "index.html"
 
@@ -88,10 +99,43 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "storage_backend": store.backend_name,
+            "adk_llm_enabled": is_adk_llm_enabled(),
+            "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
             "timestamp": utc_now_iso(),
         }
+
+    # --- Google ADK Free-Form LLM Reasoning (a00_orchestrator -> a03_website_audit) ---
+    @app.post("/adk/reason")
+    async def adk_reason(req: AdkReasonRequest) -> dict[str, Any]:
+        if adk_runner is None and not is_adk_llm_enabled():
+            raise HTTPException(status_code=503, detail="GEMINI_API_KEY is not configured for ADK reasoning")
+        try:
+            result = await adk_exec(
+                prompt=req.prompt,
+                user_id=req.user_id,
+                session_id=req.session_id,
+                model=req.model,
+            )
+        except AuditInputError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except RuntimeError as e:
+            raise HTTPException(status_code=503, detail=str(e)) from e
+        except Exception as e:
+            code = getattr(e, "code", None)
+            if code in (400, 401, 402, 403, 429):
+                raise HTTPException(status_code=int(code), detail=f"Gemini API error ({code}): {e}") from e
+            raise HTTPException(status_code=502, detail=f"ADK reasoning failed: {e}") from e
+
+        engine._emit_event(
+            "adk.reasoning.completed",
+            "info",
+            "A00",
+            result.get("session_id", "adk"),
+            f"agents={result.get('agents_invoked', [])} tools={len(result.get('tool_calls', []))}",
+        )
+        return result
 
     # --- A00 Task & Approval Endpoints ---
     @app.post("/tasks")
@@ -442,7 +486,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -481,6 +525,8 @@ def create_app(
                 ],
             },
             "ai_operations": {
+                "adk_llm_enabled": is_adk_llm_enabled(),
+                "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
                 "agents_registered": store.all_agents(),
                 "tasks_total": summary["tasks_total"],
                 "tasks_by_status": summary["tasks_by_status"],

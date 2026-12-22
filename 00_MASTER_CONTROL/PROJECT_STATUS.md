@@ -14,7 +14,8 @@
   - **Firestore Native (`asia-southeast1`, `standard`, `freeTier: true`, PITR tắt):** kiểm thử sống R/W, idempotency, Approval Gate; đang lưu `agents/`, 3 lead B2B thật, 4 báo cáo audit thật.
   - **Pub/Sub:** 3 topic sự kiện (`tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`).
   - **IAM Least Privilege:** 3 Service Accounts (`sa-tkv-orchestrator`, `sa-tkv-audit`, `sa-tkv-sales-research`) với quyền tối thiểu (`datastore.user`, `logging.logWriter`, `pubsub.publisher` có chọn lọc); quyền `secretAccessor` gắn riêng từng secret (`psi-api-key`).
-  - **Secret Manager:** `psi-api-key` (version 1 đã nạp an toàn, file tạm đã xóa) + vỏ `gemini-api-key`.
+  - **Secret Manager:** `psi-api-key` (version 1 đã nạp an toàn, file tạm đã xóa) + `gemini-api-key` (**version 2** Free Tier từ project không gắn billing `tkv-gemini-free-2026`, file tạm đã xóa, cấp `secretAccessor` riêng cho `sa-tkv-orchestrator`).
+  - **Google ADK LLM Reasoning (`v0.6.0`, Verified 2026-12-22):** `POST /adk/reason` chạy phân cấp `a00_orchestrator → a03_website_audit → audit_website_tool` bằng `gemini-3.5-flash-lite`, đã kiểm chứng sống cả local lẫn Cloud Run với `PSI_API_KEY` + `GEMINI_API_KEY` từ Secret Manager.
   - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, revision `tkv-orchestrator-00001-4h7`):**
     - URL: `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`
     - Cấu hình Always Free & bảo mật: `--no-allow-unauthenticated`, `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, inject `PSI_API_KEY` từ Secret Manager.
@@ -32,7 +33,7 @@
 ## Pending Founder Actions (không chặn phát triển kỹ thuật tiếp theo)
 - [ ] **Budget Alert (`P2-AC6`):** Khuyến nghị Founder tạo Budget Alert ($1/$5/$10/tháng) trên Billing Account `01F438-E50047-83179D` tại https://console.cloud.google.com/billing/01F438-E50047-83179D/budgets.
 - [ ] **Phase 1 Business Sign-off:** Chốt `DEC-002`…`DEC-005` (gói Audit/Redesign & định vị hero) và gọi 5–10 khách hàng discovery.
-- [ ] **`GEMINI_API_KEY` (`BLK-KEY-01`):** Nạp vào Secret Manager `gemini-api-key` khi muốn bật reasoning LLM của Google ADK (nhớ lưu ý `RISK-011` về quyền riêng tư Free Tier).
+- [x] **`GEMINI_API_KEY` (`BLK-KEY-01`):** Đã nạp Free Tier key (từ project chưa gắn billing `tkv-gemini-free-2026`) làm version 2 vào Secret Manager `gemini-api-key` và bật `POST /adk/reason` trên Cloud Run (`gemini-3.5-flash-lite`). *(Lưu ý `RISK-011`: chỉ dùng Free Tier cho thử nghiệm nội bộ/dữ liệu công khai; Phase 4+ với dữ liệu mật khách hàng cần chuyển sang Paid Tier hoặc Vertex AI).*
 
 ## Next Actions
 1. Founder rà soát & quyết định `APR-34bc41225e04` (báo giá `cokhitantai.com`), chốt `DEC-002`…`DEC-005` và hoàn tất Budget Alert trên Billing Console.

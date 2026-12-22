@@ -228,3 +228,41 @@ def test_11_google_adk_agent_hierarchy_constructs():
     assert root.name == "a00_orchestrator"
     assert len(root.sub_agents) == 1
     assert root.sub_agents[0].name == "a03_website_audit"
+
+
+def test_12_adk_reason_endpoint_requires_key_and_delegates(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    client = TestClient(create_app(store=StateStore()))
+    assert client.get("/health").json()["adk_llm_enabled"] is False
+    assert client.post("/adk/reason", json={"prompt": "Audit https://thietkevip.com"}).status_code == 503
+
+    async def fake_adk_runner(**kwargs):
+        return {
+            "status": "completed",
+            "model": "gemini-2.5-flash",
+            "session_id": "adk-test-1",
+            "agents_invoked": ["a00_orchestrator", "a03_website_audit"],
+            "final_agent": "a03_website_audit",
+            "tool_calls": [{"agent": "a03_website_audit", "name": "audit_website_tool", "args": {"url": "https://thietkevip.com"}}],
+            "tool_responses": [{"agent": "a03_website_audit", "name": "audit_website_tool", "audit_id": "aud123"}],
+            "response": "Đã audit https://thietkevip.com qua a03_website_audit.",
+        }
+
+    client_ok = TestClient(create_app(store=StateStore(), adk_runner=fake_adk_runner))
+    res = client_ok.post("/adk/reason", json={"prompt": "Hãy audit https://thietkevip.com"})
+    assert res.status_code == 200
+    body = res.json()
+    assert "a00_orchestrator" in body["agents_invoked"]
+    assert "a03_website_audit" in body["agents_invoked"]
+    assert body["tool_calls"][0]["name"] == "audit_website_tool"
+
+
+def test_13_run_audit_auto_falls_back_in_shallow_container_path(monkeypatch):
+    import app.audit_bridge as ab
+
+    called = {}
+    monkeypatch.setattr(ab, "__file__", "/app/app/audit_bridge.py")
+    monkeypatch.setattr(ab, "run_python_audit", lambda url, strategy="mobile": called.setdefault("res", {"audit_id": "py1", "final_url": url, "strategy": strategy}))
+    out = ab.run_audit_auto("https://thietkevip.com", strategy="mobile")
+    assert out["audit_id"] == "py1"
