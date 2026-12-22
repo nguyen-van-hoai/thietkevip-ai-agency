@@ -24,3 +24,15 @@
    - Lấy URL bằng `gcloud run services describe tkv-orchestrator --region=asia-southeast1 --project=thietkevip --format="value(status.url)" --quiet`.
    - Gọi `/health` kèm ID token của Founder (`Authorization: Bearer <token>`) → kiểm tra `"storage_backend": "firestore"`.
    - Kiểm tra Cloud Logging bằng `gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=tkv-orchestrator" --project=thietkevip --limit=10 --quiet`.
+
+## 3. Mở giao diện web Founder Control Center an toàn (IAM Proxy)
+Dịch vụ Cloud Run luôn chạy ở chế độ riêng tư (`--no-allow-unauthenticated`). Để mở giao diện quản trị & nút duyệt `Approval_Inbox` trên trình duyệt mà không mở công khai ra Internet:
+
+```powershell
+# Cách 1: Chạy trực tiếp 1 lệnh
+gcloud.cmd run services proxy tkv-orchestrator --region=asia-southeast1 --project=thietkevip --port=8080
+# Sau đó mở: http://127.0.0.1:8080
+
+# Cách 2: Chạy script có sẵn
+powershell -ExecutionPolicy Bypass -File services\orchestrator\scripts\open_control_center.ps1
+```

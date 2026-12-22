@@ -101,3 +101,17 @@ Sinh chiến lược + bảng giá chuẩn (`RDS-1/2`, `AUD-1/2`, công thức `
 
 ### `GET /proposals` & `GET /proposals/{proposal_id}`
 Đọc danh sách và chi tiết các báo giá đề xuất đã lưu trong Firestore `proposals/`.
+
+---
+
+## 4. Founder Control Center Web UI (`v0.4.0`)
+
+### `GET /`
+Giao diện web quản trị **Founder Control Center** (HTML/CSS/JS thuần, không phụ thuộc bundler ngoài), bảo vệ bằng Cloud Run IAM (`--no-allow-unauthenticated`). Mở an toàn trên máy Founder qua:
+`gcloud.cmd run services proxy tkv-orchestrator --region=asia-southeast1 --project=thietkevip --port=8080` hoặc chạy `services/orchestrator/scripts/open_control_center.ps1`.
+
+### `GET /dashboard/full`
+Trả về dữ liệu trực tiếp cho cả 4 khối Master Plan §28 (`business`, `ai_operations`, `production`, `financial`) từ Firestore Native — không có số liệu mẫu giả lập. Hỗ trợ trực tiếp các nút thao tác:
+- Duyệt / Từ chối Approval Inbox (`POST /approvals/{id}/decide`, `actor="founder"`).
+- Duyệt báo cáo Audit (`POST /audits/{id}/approve`).
+- Sinh bản nháp Proposal WF04 (`POST /workflows/wf04/proposal`).

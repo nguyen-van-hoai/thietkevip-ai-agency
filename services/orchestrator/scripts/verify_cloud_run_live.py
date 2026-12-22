@@ -1,4 +1,4 @@
-"""Live verification for Cloud Run service 'tkv-orchestrator' (never prints auth tokens)."""
+"""Live verification for Cloud Run service 'tkv-orchestrator' + Founder Control Center (never prints tokens)."""
 from __future__ import annotations
 
 import json
@@ -25,48 +25,49 @@ def get_id_token() -> str:
 
 
 def main() -> None:
-    # 1. Verify unauthenticated request is blocked (403 Forbidden)
-    unauth = httpx.get(f"{SERVICE_URL}/health", timeout=30)
-    assert unauth.status_code in (401, 403), f"Expected 401/403 without auth, got {unauth.status_code}"
+    # 1. Unauthenticated requests MUST be blocked (403 Forbidden) on both / and /health
+    unauth_root = httpx.get(f"{SERVICE_URL}/", timeout=30)
+    unauth_health = httpx.get(f"{SERVICE_URL}/health", timeout=30)
+    assert unauth_root.status_code in (401, 403), f"Expected 401/403 on /, got {unauth_root.status_code}"
+    assert unauth_health.status_code in (401, 403), f"Expected 401/403 on /health, got {unauth_health.status_code}"
 
-    # 2. Verify authenticated requests against live Cloud Run + live Firestore Native
+    # 2. Authenticated requests against live Cloud Run + live Firestore Native
     headers = {"Authorization": f"Bearer {get_id_token()}"}
+
+    ui = httpx.get(f"{SERVICE_URL}/", headers=headers, timeout=60)
+    assert ui.status_code == 200 and "Founder Control Center" in ui.text, f"UI check failed: {ui.status_code}"
 
     h = httpx.get(f"{SERVICE_URL}/health", headers=headers, timeout=60)
     assert h.status_code == 200, f"/health failed: {h.status_code} {h.text}"
     health = h.json()
     assert health["storage_backend"] == "firestore", health
 
-    leads_r = httpx.get(f"{SERVICE_URL}/leads", headers=headers, timeout=60)
-    assert leads_r.status_code == 200, f"/leads failed: {leads_r.status_code} {leads_r.text}"
-    leads_body = leads_r.json()
-    assert leads_body["count"] >= 3, leads_body
-
-    dash_r = httpx.get(f"{SERVICE_URL}/dashboard/summary", headers=headers, timeout=60)
-    assert dash_r.status_code == 200, f"/dashboard/summary failed: {dash_r.status_code} {dash_r.text}"
-    dash = dash_r.json()
-
-    props_r = httpx.get(f"{SERVICE_URL}/proposals", headers=headers, timeout=60)
-    assert props_r.status_code == 200, f"/proposals failed: {props_r.status_code} {props_r.text}"
-    props = props_r.json()
-    assert props["count"] >= 1, props
-
-    aprs_r = httpx.get(f"{SERVICE_URL}/approvals?status=pending", headers=headers, timeout=60)
-    assert aprs_r.status_code == 200, f"/approvals failed: {aprs_r.status_code} {aprs_r.text}"
-    aprs = aprs_r.json()
-    assert aprs["count"] >= 1, aprs
+    full_r = httpx.get(f"{SERVICE_URL}/dashboard/full", headers=headers, timeout=60)
+    assert full_r.status_code == 200, f"/dashboard/full failed: {full_r.status_code} {full_r.text}"
+    full = full_r.json()
+    assert full["business"]["leads_total"] >= 3
+    assert full["business"]["proposals_total"] >= 1
+    assert full["ai_operations"]["pending_approvals_count"] >= 1
+    assert full["production"]["audits_recorded"] >= 4
 
     print(
         json.dumps(
             {
                 "service_url": SERVICE_URL,
-                "unauth_status_code": unauth.status_code,
+                "unauth_root_status": unauth_root.status_code,
+                "unauth_health_status": unauth_health.status_code,
+                "auth_ui_status": ui.status_code,
+                "ui_bytes": len(ui.text),
                 "health": health,
-                "leads_count": leads_body["count"],
-                "lead_domains": [x["domain"] for x in leads_body["leads"]],
-                "proposals_count": props["count"],
-                "pending_approvals_count": aprs["count"],
-                "dashboard": dash,
+                "dashboard_full_summary": {
+                    "leads_total": full["business"]["leads_total"],
+                    "proposals_total": full["business"]["proposals_total"],
+                    "pending_approvals_count": full["ai_operations"]["pending_approvals_count"],
+                    "pending_approval_ids": [a["approval_id"] for a in full["ai_operations"]["pending_approvals"]],
+                    "audits_recorded": full["production"]["audits_recorded"],
+                    "agents_registered": [a.get("agent_id") for a in full["ai_operations"]["agents_registered"]],
+                    "recent_events_count": len(full["ai_operations"]["recent_events"]),
+                },
             },
             ensure_ascii=False,
             indent=2,

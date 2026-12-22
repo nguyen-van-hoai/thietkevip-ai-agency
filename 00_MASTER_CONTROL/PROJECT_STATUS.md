@@ -20,6 +20,7 @@
     - Cấu hình Always Free & bảo mật: `--no-allow-unauthenticated`, `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, inject `PSI_API_KEY` từ Secret Manager.
     - Kiểm thử sống (`verify_cloud_run_live.py`): không xác thực → **`403`**; có ID token → `/health` `200 OK` (`storage_backend: "firestore"`), `/leads` trả 3 lead thật, `/dashboard/summary` trả 4 audit thật (Evidence E10).
   - **Cloud Logging:** đã kiểm chứng đọc log từ cả `tkv-orchestrator` app log và Cloud Run request log (Evidence E8, E11).
+- [x] **Founder Control Center Web UI (`v0.4.0`, Verified):** Giao diện quản trị trực tiếp trên Cloud Run (`/`, `/dashboard/full`), bảo vệ bằng Cloud Run IAM (`403` khi chưa xác thực), hiển thị dữ liệu sống từ Firestore (Business, AI Operations, Production, Financial), có nút bấm duyệt/từ chối `Approval_Inbox`, duyệt Audit và sinh Proposal WF04; **33/33 automated tests pass** (`10` Node + `23` Python); có script `scripts/open_control_center.ps1`.
 - [x] **Phase 3 AI Sales Engine ĐẦY ĐỦ WF01–WF04 (Verified):**
   - A02 + WF01 + WF02 + A03 v0.2 + đồng bộ hai chiều Firestore ↔ Sheets (`31/31` automated tests: 10 Node + 21 Python).
   - **WF04 Sales Proposal Generator (A04):** Chặn báo giá khi audit chưa được A09/Founder duyệt (`409`), chặn tự duyệt audit (`403`), công thức định giá chuẩn + đủ 10 ranh giới dịch vụ MP §3.2, tạo Google Docs vào `03_PROPOSALS/`, tạo bản nháp Gmail (chỉ nháp) và khóa cứng **Approval Gate (`final_quote`)**.

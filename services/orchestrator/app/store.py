@@ -103,6 +103,15 @@ class StateStore:
     def count_audits(self) -> int:
         return len(self.audits)
 
+    def all_audits(self) -> list[dict[str, Any]]:
+        return list(self.audits.values())
+
+    def all_agents(self) -> list[dict[str, Any]]:
+        return []
+
+    def recent_events(self, limit: int = 30) -> list[dict[str, Any]]:
+        return list(reversed(self.system_events[-limit:]))
+
     # CRM: Companies, Contacts, Leads
     def get_company(self, company_id: str) -> CompanyRecord | None:
         return self.companies.get(company_id)
@@ -221,6 +230,28 @@ class FirestoreStore(StateStore):
 
     def count_audits(self) -> int:
         return sum(1 for _ in self.client.collection("audit_reports").select([]).limit(500).stream())
+
+    def all_audits(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for snap in self.client.collection("audit_reports").limit(100).stream():
+            d = snap.to_dict() or {}
+            d.setdefault("audit_id", snap.id)
+            out.append(d)
+        return out
+
+    def all_agents(self) -> list[dict[str, Any]]:
+        return [s.to_dict() for s in self.client.collection("agents").limit(20).stream() if s.to_dict()]
+
+    def recent_events(self, limit: int = 30) -> list[dict[str, Any]]:
+        from google.cloud import firestore
+
+        snaps = (
+            self.client.collection("system_events")
+            .order_by("timestamp", direction=firestore.Query.DESCENDING)
+            .limit(limit)
+            .stream()
+        )
+        return [s.to_dict() for s in snaps if s.to_dict()]
 
     def get_company(self, company_id: str) -> CompanyRecord | None:
         snap = self.client.collection("companies").document(company_id).get()

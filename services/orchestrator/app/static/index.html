@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THIETKEVIP AI AGENCY – Founder Control Center</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --info-bg: #dbeafe;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 3px solid var(--primary);
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .pill-live { background: #14532d; color: #bbf7d0; }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger); }
+    .pill-info { background: var(--info-bg); color: var(--primary); }
+    .pill-muted { background: #e2e8f0; color: #475569; }
+    a.nav-link {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 10px;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      transition: background 0.15s;
+    }
+    a.nav-link:hover { background: #1e293b; color: #fff; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-approve { background: var(--ok); color: #fff; }
+    .btn-approve:hover:not(:disabled) { background: #166534; }
+    .btn-reject { background: #fff; color: var(--danger); border: 1px solid #fca5a5; }
+    .btn-reject:hover:not(:disabled) { background: var(--danger-bg); }
+    .btn-ghost { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+    .btn-ghost:hover { background: #334155; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+    main { max-width: 1340px; margin: 0 auto; padding: 20px 24px 48px; }
+    .banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-card.alert { border-left: 4px solid #d97706; }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-value { font-size: 26px; font-weight: 700; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    section.panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-head h2 { margin: 0; font-size: 16px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+
+    .approval-card {
+      border: 1px solid #fcd34d;
+      background: #fffbeb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .approval-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+    .approval-impact { font-weight: 600; margin: 6px 0; }
+    .approval-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; word-break: break-all; }
+    .approval-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .approval-controls input[type="text"] {
+      flex: 1 1 240px;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; color: #475569; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; }
+    tr:hover td { background: #f8fafc; }
+    .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      display: none;
+      z-index: 1000;
+      max-width: 420px;
+    }
+    #toast.error { background: var(--danger); }
+    #toast.ok { background: #166534; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>THIETKEVIP AI AGENCY — Founder Control Center</h1>
+      <div class="sub">Dữ liệu vận hành trực tiếp từ Firestore Native (<span id="hdr-backend">đang tải…</span>) · Bảo vệ bởi Cloud Run IAM</div>
+    </div>
+    <div class="header-actions">
+      <span class="pill pill-live" id="hdr-status">● LIVE</span>
+      <a class="nav-link" id="link-sheets" href="#" target="_blank" rel="noopener">Sheets CRM</a>
+      <a class="nav-link" id="link-drive" href="#" target="_blank" rel="noopener">Drive Agency</a>
+      <a class="nav-link" id="link-budgets" href="#" target="_blank" rel="noopener">GCP Budgets</a>
+      <button class="btn-ghost btn-sm" id="btn-refresh">Làm mới</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner">
+      <span><strong>Nguyên tắc minh bạch (Master Plan §28):</strong> Mọi con số dưới đây được đọc trực tiếp từ Firestore thật — không có số liệu mẫu giả lập.</span>
+      <span class="mono" id="last-updated">Cập nhật: —</span>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="kpi-grid">
+      <div class="kpi-card alert">
+        <div class="kpi-label">Chờ Founder duyệt</div>
+        <div class="kpi-value" id="kpi-pending">—</div>
+        <div class="kpi-sub">Approval Gate cứng (MP §9)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Leads đã thu thập</div>
+        <div class="kpi-value" id="kpi-leads">—</div>
+        <div class="kpi-sub" id="kpi-leads-sub">Hạng A/B/C/D</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Websites đã Audit</div>
+        <div class="kpi-value" id="kpi-audits">—</div>
+        <div class="kpi-sub">Đo thật HTML + Mobile PSI</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Proposals đã tạo</div>
+        <div class="kpi-value" id="kpi-proposals">—</div>
+        <div class="kpi-sub" id="kpi-pipeline-sub">Giá trị đề xuất chờ duyệt</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Doanh thu & Dự án sống</div>
+        <div class="kpi-value" id="kpi-revenue">0 ₫</div>
+        <div class="kpi-sub" id="kpi-projects-sub">0 khách · 0 dự án đang chạy</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Chi phí GCP & AI ghi nhận</div>
+        <div class="kpi-value" id="kpi-cost">0 ₫</div>
+        <div class="kpi-sub" id="kpi-tier-sub">Always Free</div>
+      </div>
+    </div>
+
+    <!-- APPROVAL INBOX -->
+    <section class="panel" id="sec-approvals">
+      <div class="panel-head">
+        <h2>Approval Inbox — Hạng mục cần Founder phê duyệt</h2>
+        <span class="pill pill-warn" id="badge-pending">0 đang chờ</span>
+      </div>
+      <div id="approval-list"><div class="empty">Đang tải danh sách phê duyệt…</div></div>
+
+      <details style="margin-top: 12px;">
+        <summary style="cursor:pointer; color: var(--muted); font-weight: 600;">Lịch sử quyết định gần đây (<span id="decided-count">0</span>)</summary>
+        <div class="table-wrap" style="margin-top: 10px;">
+          <table>
+            <thead><tr><th>Approval ID</th><th>Hành động</th><th>Quyết định</th><th>Người duyệt</th><th>Ghi chú</th><th>Thời gian</th></tr></thead>
+            <tbody id="decided-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- PROPOSALS & AUDITS -->
+    <div class="two-col">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Báo giá đề xuất (WF04 Proposals)</h2>
+          <span class="pill pill-info" id="badge-proposals">0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Doanh nghiệp</th><th>Gói</th><th class="num">Giá đề xuất</th><th>Tài liệu & Trạng thái</th></tr></thead>
+            <tbody id="proposals-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Báo cáo Audit Website (A03 / WF03)</h2>
+          <span class="pill pill-info" id="badge-audits">0</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Website</th><th>PSI Mobile</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="audits-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- LEADS CRM -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Phễu Leads B2B (Firestore Source of Truth — A02 / WF02)</h2>
+        <span class="pill pill-muted" id="badge-leads">0 leads</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Doanh nghiệp & Domain</th>
+              <th>Ngành</th>
+              <th>Tỉnh/TP</th>
+              <th>Liên hệ DN công khai</th>
+              <th class="num">Điểm</th>
+              <th>Hạng</th>
+              <th>Trạng thái</th>
+              <th>Hành động kế tiếp</th>
+            </tr>
+          </thead>
+          <tbody id="leads-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- AI OPS & SYSTEM EVENTS -->
+    <div class="two-col">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>AI Operations & Agents</h2>
+          <span class="pill pill-muted" id="badge-tasks">0 tasks</span>
+        </div>
+        <div id="agents-summary" style="margin-bottom: 12px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Task ID</th><th>Agent</th><th>Loại tác vụ</th><th>Trạng thái</th><th>Approval</th></tr></thead>
+            <tbody id="tasks-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Nhật ký hệ thống (Firestore system_events)</h2>
+          <span class="pill pill-muted">25 sự kiện mới nhất</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Thời gian</th><th>Sự kiện</th><th>Actor</th><th>Chi tiết</th></tr></thead>
+            <tbody id="events-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmtVnd = (n) => (Number(n || 0)).toLocaleString('vi-VN') + ' ₫';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const shortTime = (iso) => iso ? iso.replace('T', ' ').slice(0, 19) + 'Z' : '—';
+
+    function showToast(msg, kind = 'ok') {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = kind;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4500);
+    }
+
+    function statusPill(st) {
+      const s = String(st || '').toLowerCase();
+      if (['approved', 'completed', 'qualified', 'ok', 'enabled'].includes(s)) return `<span class="pill pill-ok">${esc(st)}</span>`;
+      if (['pending', 'needs_review', 'blocked'].includes(s)) return `<span class="pill pill-warn">${esc(st)}</span>`;
+      if (['rejected', 'failed', 'cancelled', 'disqualified'].includes(s)) return `<span class="pill pill-danger">${esc(st)}</span>`;
+      return `<span class="pill pill-muted">${esc(st)}</span>`;
+    }
+
+    async function decideApproval(approvalId, decision) {
+      const noteEl = document.getElementById(`note-${approvalId}`);
+      const note = noteEl ? noteEl.value.trim() : '';
+      const label = decision === 'approved' ? 'PHÊ DUYỆT' : 'TỪ CHỐI';
+      if (!confirm(`Xác nhận Founder ${label} yêu cầu ${approvalId}?\nLưu ý: Quyết định được ghi bất biến vào Firestore.`)) return;
+      try {
+        const res = await fetch(`/approvals/${encodeURIComponent(approvalId)}/decide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actor: 'founder', decision, note }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        showToast(`Đã ${label} ${approvalId} thành công.`, 'ok');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Lỗi phê duyệt: ${err.message}`, 'error');
+      }
+    }
+
+    async function approveAudit(auditId) {
+      if (!confirm(`Xác nhận Founder duyệt báo cáo Audit ${auditId} để mở khóa sinh Proposal WF04?`)) return;
+      try {
+        const res = await fetch(`/audits/${encodeURIComponent(auditId)}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ actor: 'founder', note: 'Approved via Founder Control Center' }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        showToast(`Đã duyệt Audit ${auditId}.`, 'ok');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Lỗi duyệt Audit: ${err.message}`, 'error');
+      }
+    }
+
+    async function generateProposal(auditId) {
+      if (!confirm(`Sinh bản nháp Proposal WF04 cho Audit ${auditId}?\n(Sẽ lưu Firestore + tạo Approval Gate chờ duyệt, KHÔNG tự gửi email).`)) return;
+      try {
+        const res = await fetch('/workflows/wf04/proposal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audit_id: auditId, publish_workspace: false }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        showToast(data.deduplicated ? `Proposal cho ${auditId} đã tồn tại (chống trùng).` : `Đã tạo Proposal ${data.proposal.id} và khóa Approval Gate.`, 'ok');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Lỗi sinh Proposal: ${err.message}`, 'error');
+      }
+    }
+
+    function render(d) {
+      $('hdr-backend').textContent = `${d.storage_backend} · v${d.version}`;
+      $('last-updated').textContent = `Cập nhật: ${shortTime(d.generated_at)}`;
+      $('link-sheets').href = d.workspace_links.crm_sheets;
+      $('link-drive').href = d.workspace_links.drive_root;
+      $('link-budgets').href = d.workspace_links.gcp_budgets;
+
+      // KPIs
+      const pCount = d.ai_operations.pending_approvals_count;
+      $('kpi-pending').textContent = pCount;
+      $('badge-pending').textContent = `${pCount} đang chờ`;
+      $('kpi-leads').textContent = d.business.leads_total;
+      const bc = d.business.leads_by_class;
+      $('kpi-leads-sub').textContent = `Hạng A:${bc.A} · B:${bc.B} · C:${bc.C} · D:${bc.D}`;
+      $('kpi-audits').textContent = d.production.audits_recorded;
+      $('kpi-proposals').textContent = d.business.proposals_total;
+      $('kpi-pipeline-sub').textContent = `Đề xuất chờ duyệt: ${fmtVnd(d.financial.proposal_pipeline_vnd)}`;
+      $('kpi-revenue').textContent = fmtVnd(d.business.revenue_vnd);
+      $('kpi-projects-sub').textContent = `${d.business.customers_total} khách · ${d.business.active_projects} dự án sống`;
+      $('kpi-cost').textContent = fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd);
+      $('kpi-tier-sub').textContent = d.financial.gcp_tier;
+
+      // Approval Inbox
+      const pending = d.ai_operations.pending_approvals || [];
+      if (!pending.length) {
+        $('approval-list').innerHTML = '<div class="empty">Không có yêu cầu nào đang chờ Founder duyệt.</div>';
+      } else {
+        $('approval-list').innerHTML = pending.map((a) => {
+          const refHtml = /^https?:\/\//.test(a.target_ref || '')
+            ? `<a href="${esc(a.target_ref)}" target="_blank" rel="noopener">${esc(a.target_ref)}</a>`
+            : `<span class="mono">${esc(a.target_ref)}</span>`;
+          return `
+            <div class="approval-card">
+              <div class="approval-top">
+                <div><span class="mono" style="font-weight:700">${esc(a.approval_id)}</span> · <span class="pill pill-warn">${esc(a.action_type)}</span></div>
+                <div class="mono" style="color:var(--muted)">Yêu cầu bởi ${esc(a.requested_by)} · ${shortTime(a.created_at)}</div>
+              </div>
+              <div class="approval-impact">${esc(a.impact)}</div>
+              <div class="approval-meta">Đối tượng: ${refHtml} · Task: <span class="mono">${esc(a.task_id)}</span></div>
+              <div class="approval-controls">
+                <input type="text" id="note-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." />
+                <button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt (Approve)</button>
+                <button class="btn-reject" onclick="decideApproval('${esc(a.approval_id)}','rejected')">✕ Từ chối (Reject)</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Decided approvals
+      const decided = d.ai_operations.decided_approvals || [];
+      $('decided-count').textContent = decided.length;
+      $('decided-body').innerHTML = decided.length
+        ? decided.map((a) => `<tr><td class="mono">${esc(a.approval_id)}</td><td>${esc(a.action_type)}</td><td>${statusPill(a.status)}</td><td>${esc(a.decided_by || '—')}</td><td>${esc(a.note || '—')}</td><td class="mono">${shortTime(a.decided_at)}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty">Chưa có quyết định lịch sử.</td></tr>';
+
+      // Proposals
+      const props = d.business.proposals || [];
+      $('badge-proposals').textContent = `${props.length} đề xuất`;
+      $('proposals-body').innerHTML = props.length
+        ? props.map((p) => {
+            const link = p.doc_url ? `<a href="${esc(p.doc_url)}" target="_blank" rel="noopener">Mở Google Docs</a>` : '<span class="muted">Firestore only</span>';
+            return `<tr>
+              <td><strong>${esc(p.company_name)}</strong><div class="mono" style="color:var(--muted)">${esc(p.domain)} · ${esc(p.id)}</div></td>
+              <td><span class="pill pill-info">${esc(p.package_code)}</span></td>
+              <td class="num"><strong>${fmtVnd(p.total_vnd)}</strong></td>
+              <td>${statusPill(p.status)}<div style="margin-top:4px;font-size:12px">${link}</div></td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="4" class="empty">Chưa có báo giá nào.</td></tr>';
+
+      // Audits
+      const audits = d.production.audits || [];
+      const propAuditIds = new Set(props.map((p) => p.audit_id));
+      $('badge-audits').textContent = `${audits.length} báo cáo`;
+      $('audits-body').innerHTML = audits.length
+        ? audits.map((a) => {
+            const psi = a.psi_scores
+              ? `P:${a.psi_scores.performance} · A:${a.psi_scores.accessibility} · SEO:${a.psi_scores.seo}`
+              : esc(a.psi_metrics || 'n/a');
+            let action = '';
+            if (a.status !== 'approved') {
+              action = `<button class="btn-primary btn-sm" onclick="approveAudit('${esc(a.audit_id)}')">Duyệt Audit</button>`;
+            } else if (!propAuditIds.has(a.audit_id)) {
+              action = `<button class="btn-ghost btn-sm" onclick="generateProposal('${esc(a.audit_id)}')">Sinh WF04</button>`;
+            } else {
+              action = '<span class="pill pill-ok">Đã có WF04</span>';
+            }
+            const docLink = a.report_doc_url ? ` · <a href="${esc(a.report_doc_url)}" target="_blank" rel="noopener">Docs</a>` : '';
+            return `<tr>
+              <td><strong>${esc(a.url)}</strong><div class="mono" style="color:var(--muted)">${esc(a.audit_id)} · ${esc(a.scope)}${docLink}</div></td>
+              <td class="mono">${psi}</td>
+              <td>${statusPill(a.status)}</td>
+              <td>${action}</td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="4" class="empty">Chưa có báo cáo audit.</td></tr>';
+
+      // Leads
+      const leads = d.business.leads || [];
+      $('badge-leads').textContent = `${leads.length} leads`;
+      $('leads-body').innerHTML = leads.length
+        ? leads.map((l) => `<tr>
+            <td><strong>${esc(l.company_name)}</strong><div><a href="${esc(l.source_url)}" target="_blank" rel="noopener" class="mono">${esc(l.domain)}</a></div></td>
+            <td><span class="pill pill-muted">${esc(l.niche)}</span></td>
+            <td>${esc(l.province)}</td>
+            <td class="mono">${esc(l.primary_contact || '—')}</td>
+            <td class="num"><strong>${l.score ?? '—'}</strong></td>
+            <td>${statusPill(l.lead_class || '—')}</td>
+            <td>${statusPill(l.status)}</td>
+            <td style="font-size:12px">${esc(l.next_action)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="8" class="empty">Chưa có lead nào trong Firestore.</td></tr>';
+
+      // Agents & Tasks
+      const agents = d.ai_operations.agents_registered || [];
+      $('agents-summary').innerHTML = agents.length
+        ? agents.map((ag) => `<span class="pill pill-ok" style="margin-right:6px">${esc(ag.agent_id)} ${esc(ag.name)} v${esc(ag.version)}</span>`).join('')
+        : '<span class="empty">Chưa có bản ghi agent trong Firestore.</span>';
+
+      const tasks = d.ai_operations.tasks || [];
+      $('badge-tasks').textContent = `${d.ai_operations.tasks_total} tasks`;
+      $('tasks-body').innerHTML = tasks.length
+        ? tasks.map((t) => `<tr><td class="mono">${esc(t.task_id)}</td><td>${esc(t.to_agent)}</td><td>${esc(t.task_type)}</td><td>${statusPill(t.status)}</td><td class="mono">${esc(t.approval_id || '—')}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">Chưa có tác vụ nào.</td></tr>';
+
+      // System Events
+      const events = d.ai_operations.recent_events || [];
+      $('events-body').innerHTML = events.length
+        ? events.map((e) => `<tr><td class="mono">${shortTime(e.timestamp)}</td><td class="mono">${esc(e.type)}</td><td>${esc(e.actor)}</td><td style="font-size:12px">${esc(e.details)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="empty">Chưa có sự kiện nào.</td></tr>';
+    }
+
+    async function loadDashboard() {
+      const btn = $('btn-refresh');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/dashboard/full', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        render(await res.json());
+      } catch (err) {
+        showToast(`Không tải được dữ liệu: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    $('btn-refresh').addEventListener('click', loadDashboard);
+    loadDashboard();
+  </script>
+</body>
+</html>
