@@ -15,6 +15,12 @@ from typing import Any, Callable
 from pydantic import BaseModel, Field
 
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
+from .handover_templates import (
+    build_handover_gdocs_batch,
+    build_ux_ui_spec_gdocs_batch,
+    render_handover_markdown,
+    render_ux_ui_spec_markdown,
+)
 from .models import AgentId, ApprovalStatus, Priority, TaskCreateRequest, utc_now_iso
 from .store import StateStore
 from .workspace_bridge import (
@@ -441,34 +447,15 @@ class DeliveryService:
         proj.stage = ProjectStage.UI
 
         if req.publish_doc and proj.drive_subfolders.get("03_UX_UI_Design"):
-            ux_md = f"""# UX/UI Research & Design Specification – {proj.customer_name}
-
-**Project ID:** `{proj.id}` · **Domain:** `https://{proj.domain}` · **Agents:** A05 UX Research + A06 UI Design  
-**Phát hiện Audit đầu vào được giải quyết:** {', '.join(ux_ui_pkg['addressed_audit_findings']) or 'Theo Brief'}
-
-## 1. Sitemap (Kiến trúc thông tin)
-{chr(10).join(f'- {item}' for item in sitemap)}
-
-## 2. Luồng chuyển đổi chính (User Flow)
-- Khách tìm kiếm B2B → Trang chủ / Trang dịch vụ → Kiểm chứng năng lực & Dự án thực tế → Gửi biểu mẫu báo giá ngắn (3 trường) hoặc gọi trực tiếp.
-
-## 3. Design Tokens & Quy chuẩn Responsive / Core Web Vitals
-| Thành phần | Quy chuẩn áp dụng |
-|---|---|
-| Bảng màu | Primary `#0F3D6E`, Accent `#D97706`, Text `#0F172A` (đạt WCAG AA ≥ 4.5:1) |
-| Kiểu chữ | Be Vietnam Pro / Inter (local WOFF2, `font-display: swap`), Body 16px |
-| Breakpoints | Mobile `375px`, Tablet `768px`, Desktop `1280px+` (bắt buộc `<meta name="viewport">`) |
-| Chống nhảy bố cục (CLS) | Khai báo cố định `width`/`height` cho 100% ảnh/banner để đưa CLS từ 0,798 về ≤ 0,1 |
-| Tối ưu LCP | Ảnh Hero WebP ≤ 120KB, preload, không lazy-load vùng trên màn hình đầu |
-
-## 4. Giả định & Câu hỏi mở cần xác nhận với khách hàng
-{chr(10).join(f'- {q}' for q in ux_ui_pkg['open_questions'] + ux_ui_pkg['assumptions'])}
-"""
-            doc = self.doc_creator(
-                title=f"UX_UI_SPEC_{proj.id}_{proj.domain}",
-                markdown_body=ux_md,
-                folder_id=proj.drive_subfolders["03_UX_UI_Design"],
-            )
+            ux_md = render_ux_ui_spec_markdown(proj)
+            doc_kwargs: dict[str, Any] = {
+                "title": f"UX_UI_SPEC_{proj.id}_{proj.domain}",
+                "markdown_body": ux_md,
+                "folder_id": proj.drive_subfolders["03_UX_UI_Design"],
+            }
+            if self.doc_creator is create_proposal_google_doc:
+                doc_kwargs["batch_ops"] = build_ux_ui_spec_gdocs_batch(proj)
+            doc = self.doc_creator(**doc_kwargs)
             proj.ux_ui_doc_url = doc["doc_url"]
 
         proj.updated_at = utc_now_iso()
@@ -626,28 +613,15 @@ class DeliveryService:
         _mark_milestone(proj, "M7")
 
         if req.publish_doc and proj.drive_subfolders.get("05_QA_and_Handover"):
-            handover_md = f"""# Tài liệu Bàn giao Dự án – {proj.customer_name}
-
-**Project ID:** `{proj.id}` · **Production URL:** `{req.production_url}`  
-**Simulation flag:** `{proj.is_simulation}`  
-**Quyết định phê duyệt phát hành Production:** `{apr.approval_id}` (duyệt bởi `{apr.decided_by}` lúc `{apr.decided_at}`)  
-**Báo cáo QA Pass:** `{proj.qa_reports[-1].id if proj.qa_reports else 'N/A'}`
-
-## 1. Cấu hình kỹ thuật đã bàn giao
-- **Theme:** `{proj.wp_build_manifest.get('theme')}`
-- **Plugins:** `{', '.join(proj.wp_build_manifest.get('plugins', []))}`
-- **301 Redirects:** `{proj.wp_build_manifest.get('redirect_301_count', 0)}` quy tắc bảo toàn SEO
-- **Bảo mật & CWV:** `{', '.join(proj.wp_build_manifest.get('hardening', []))}`
-
-## 2. Bảo hành & Vận hành sau bàn giao (WF10)
-- Bảo hành lỗi kỹ thuật 3 tháng theo phạm vi hợp đồng.
-- Chuyển sang giám sát định kỳ WF10 (uptime, SSL, biểu mẫu, sao lưu).
-"""
-            doc = self.doc_creator(
-                title=f"HANDOVER_{proj.id}_{proj.domain}",
-                markdown_body=handover_md,
-                folder_id=proj.drive_subfolders["05_QA_and_Handover"],
-            )
+            handover_md = render_handover_markdown(proj, req.production_url, approval=apr)
+            doc_kwargs: dict[str, Any] = {
+                "title": f"HANDOVER_{proj.id}_{proj.domain}",
+                "markdown_body": handover_md,
+                "folder_id": proj.drive_subfolders["05_QA_and_Handover"],
+            }
+            if self.doc_creator is create_proposal_google_doc:
+                doc_kwargs["batch_ops"] = build_handover_gdocs_batch(proj, req.production_url, approval=apr)
+            doc = self.doc_creator(**doc_kwargs)
             proj.handover_doc_url = doc["doc_url"]
 
         proj.updated_at = utc_now_iso()

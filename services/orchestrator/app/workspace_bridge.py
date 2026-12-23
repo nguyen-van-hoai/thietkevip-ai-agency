@@ -90,9 +90,33 @@ def create_proposal_google_doc(
     title: str,
     markdown_body: str,
     folder_id: str = PROPOSALS_DRIVE_FOLDER_ID,
+    batch_ops: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
+    import json
+
     gdocs = shutil.which("gdocs") or "gdocs"
     gdrive = shutil.which("gdrive") or "gdrive"
+    if batch_ops:
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+            json.dump(batch_ops, tmp, ensure_ascii=False)
+            tmp_path = Path(tmp.name)
+        try:
+            proc = _run_with_retry([gdocs, "mutate", "create", "--title", title], timeout=60)
+            out = proc.stdout + "\n" + proc.stderr
+            m_id = re.search(r"\(ID:\s*([A-Za-z0-9_-]+)\)", out) or re.search(r"/document/d/([A-Za-z0-9_-]+)", out)
+            m_link = re.search(r"Link:\s*(https://docs\.google\.com/document/d/\S+)", out)
+            if not m_id:
+                raise RuntimeError(f"Could not parse created Doc ID from gdocs output: {out.strip()}")
+            doc_id = m_id.group(1)
+            doc_url = m_link.group(1) if m_link else f"https://docs.google.com/document/d/{doc_id}/edit"
+            _run_with_retry([gdocs, "mutate", "batch", doc_id, "-f", str(tmp_path)], timeout=90)
+            _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+            if folder_id:
+                _run_with_retry([gdrive, "mutate", "mv", doc_id, folder_id], timeout=45)
+            return {"doc_id": doc_id, "doc_url": doc_url, "folder_id": folder_id}
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as tmp:
         tmp.write(markdown_body)
         tmp_path = Path(tmp.name)
@@ -111,6 +135,22 @@ def create_proposal_google_doc(
         if folder_id:
             _run_with_retry([gdrive, "mutate", "mv", doc_id, folder_id], timeout=45)
         return {"doc_id": doc_id, "doc_url": doc_url, "folder_id": folder_id}
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def update_styled_google_doc(doc_id: str, batch_ops: list[dict[str, Any]]) -> dict[str, str]:
+    """Replace an existing Google Doc's content with styled batch operations and auto-fit tables."""
+    import json
+
+    gdocs = shutil.which("gdocs") or "gdocs"
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+        json.dump(batch_ops, tmp, ensure_ascii=False)
+        tmp_path = Path(tmp.name)
+    try:
+        _run_with_retry([gdocs, "mutate", "batch", doc_id, "--replace-all", "-f", str(tmp_path)], timeout=90)
+        _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+        return {"doc_id": doc_id, "doc_url": f"https://docs.google.com/document/d/{doc_id}/edit"}
     finally:
         tmp_path.unlink(missing_ok=True)
 

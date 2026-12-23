@@ -150,3 +150,66 @@ def test_wf10_maintenance_ok_incident_and_ssrf_block():
     c_inc = TestClient(create_app(store=StateStore(), maintenance_probe=_fake_probe_incident))
     r2 = c_inc.post("/workflows/wf10/maintenance-check", json={"project_id": "PRJ-1", "url": "https://down.vn/"})
     assert r2.status_code == 200 and r2.json()["status"] == "incident" and len(r2.json()["findings"]) >= 2
+
+
+def test_professional_handover_and_ux_ui_templates():
+    from app.delivery_service import ProjectMilestone, ProjectRecord, QADefect, QAReportRecord
+    from app.handover_templates import (
+        build_handover_gdocs_batch,
+        build_ux_ui_spec_gdocs_batch,
+        render_handover_markdown,
+        render_ux_ui_spec_markdown,
+    )
+
+    proj = ProjectRecord(
+        id="PRJ-DEMO-01",
+        contract_id="HD-2026-001",
+        customer_id="CUST-01",
+        customer_name="Công ty TNHH Cơ khí Minh Phát",
+        domain="minhphat.vn",
+        package_code="RDS-1",
+        price_vnd=15_000_000,
+        is_simulation=False,
+        design_frozen=True,
+        staging_url="https://staging.minhphat.vn",
+        drive_folder_url="https://drive.google.com/drive/folders/test",
+        brief_doc_url="https://docs.google.com/document/d/brief/edit",
+        ux_ui_doc_url="https://docs.google.com/document/d/uxui/edit",
+        ux_ui_package={
+            "sitemap": ["Trang chủ (Hero B2B)", "Sản phẩm (Danh mục lọc)"],
+            "addressed_audit_findings": ["MOB-VIEWPORT", "SEO-H1-MISSING"],
+            "design_tokens": {"colors": {"primary": "#0F3D6E", "accent": "#D97706"}},
+            "open_questions": ["Xác nhận ảnh nhà xưởng"],
+            "assumptions": ["Chưa phỏng vấn khách cuối"],
+        },
+        wp_build_manifest={"theme": "astra-child-tkv", "plugins": ["litespeed-cache"], "redirect_301_count": 12},
+        milestones=[ProjectMilestone(code="M1", name="Brief", owner_agent="A10")],
+        qa_reports=[
+            QAReportRecord(
+                id="QA-01",
+                project_id="PRJ-DEMO-01",
+                build_version="v1.0",
+                staging_url="https://staging.minhphat.vn",
+                tested_by="A09",
+                checks_passed=["navigation_and_links_no_404"],
+                defects=[QADefect(id="D1", severity="high", title="CLS", steps_to_reproduce="m", evidence="e", status="verified")],
+                release_recommendation="pass",
+            )
+        ],
+    )
+
+    ho_md = render_handover_markdown(proj, "https://minhphat.vn/")
+    assert "TÀI LIỆU BÀN GIAO DỰ ÁN WEBSITE & HỆ THỐNG UX/UI" in ho_md
+    assert "Design Tokens" in ho_md and "QUY TẮC BẢO MẬT" in ho_md and "ĐẠI DIỆN KHÁCH HÀNG" in ho_md
+
+    ho_batch = build_handover_gdocs_batch(proj, "https://minhphat.vn/")
+    assert ho_batch[0]["op"] == "set-default-style"
+    assert sum(1 for o in ho_batch if o["op"] == "insert-table") >= 7
+    assert sum(1 for o in ho_batch if o["op"] == "horizontal-rule") == 2
+
+    ux_md = render_ux_ui_spec_markdown(proj)
+    assert "TÀI LIỆU ĐẶC TẢ & BÀN GIAO THIẾT KẾ UX/UI" in ux_md
+    ux_batch = build_ux_ui_spec_gdocs_batch(proj)
+    assert ux_batch[0]["op"] == "set-default-style"
+    assert sum(1 for o in ux_batch if o["op"] == "insert-table") == 3
+
