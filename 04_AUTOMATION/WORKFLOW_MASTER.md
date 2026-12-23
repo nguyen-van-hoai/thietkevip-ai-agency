@@ -17,7 +17,7 @@ flowchart LR
 | **GĐ1 Tìm khách & Phân tích** | Thu thập domain → Audit toàn diện → **Redesign demo** → **Báo cáo so sánh** | WF01, WF02, WF03, **WF11 Demo**, WF04 · A01–A04, A06 | `leads/`, `audit_reports/`, **`demo_packs/`** (demo URL Firebase preview, noindex, hết hạn 30 ngày), báo cáo so sánh đo thật | **G1 `send_redesign_demo`** (trước khi gửi cho khách) | WF01–04 **Verified**; WF11 **Verified (unit + live pilot)** |
 | **GĐ2 Triển khai & Bàn giao** | Khách đồng ý → Chốt phạm vi/báo giá → Phát triển từ demo → QA → Bàn giao | WF04 (báo giá), WF05–WF09 · A05–A10 | `customers/`, `projects/` 7 milestones, Drive, Handover Doc | **G2 `final_quote`/`contract_sign`**, **G3 `prod_deploy`** | **Verified (unit + E2E simulation)** |
 | **GĐ3 Quản lý & Bảo trì** | Theo dõi → Vận hành → Hỗ trợ | WF10 · A10, A09 | `maintenance_checks/` (HTTP, SSL, form), báo cáo tháng | — (chỉ cảnh báo) | **Verified (live HTTP/SSL)**; Scheduler: *Not started* |
-| **GĐ4 Yêu cầu mới (vòng lặp)** | Tiếp nhận → Phân tích → Báo giá → Khách xác nhận → Triển khai → QA → về GĐ3 | **WF12 Change Request** (mở rộng WF06 `scope_change`) · A00, A07, A09 | `change_requests/` | **G4 `change_request_quote`** | Approval action đã có; workflow: *Not started* |
+| **GĐ4 Yêu cầu mới (vòng lặp)** | Tiếp nhận → Phân tích → Báo giá → Khách xác nhận → Triển khai → QA → về GĐ3 | **WF12 Change Request** (`change_request_service.py`) · A00, A07, A09, A10 | `change_requests/` (Firestore + tab `Change_Requests`) | **G4 `change_request_quote`** | **Verified (unit + live sim `CR-5ec74e61c1`)** |
 
 ## 4 Approval Gates (thay cho danh sách rời rạc)
 
@@ -26,10 +26,10 @@ flowchart LR
 | G1 | `send_redesign_demo` | Demo + báo cáo sẵn sàng | `demo_packs.status = approved_to_send`, lead → `proposal` |
 | G2 | `final_quote` / `contract_sign` | Báo giá chính thức | `proposals.status = approved`, lead → `proposal` |
 | G3 | `prod_deploy` | Go-live | Project → bàn giao, bật bảo trì |
-| G4 | `change_request_quote` | Báo giá yêu cầu mới | (WF12) |
+| G4 | `change_request_quote` | Báo giá yêu cầu mới | `change_requests.status = approved` (hoặc `rejected`); hoàn tất QA → quay lại GĐ3 `maintenance` |
 
 Hệ thống **không bao giờ** tự gửi email ra ngoài hay deploy production; Founder gửi thủ công sau khi duyệt.
 
 ## Tham chiếu chi tiết
 
-`WF01_LEAD_GENERATION.md` … `WF10_MAINTENANCE.md` giữ nguyên làm đặc tả kỹ thuật. Demo generator: `services/orchestrator/app/demo_service.py`, pilot: `scripts/run_stage1_demo.py`.
+`WF01_LEAD_GENERATION.md` … `WF10_MAINTENANCE.md` giữ nguyên làm đặc tả kỹ thuật. Demo generator: `services/orchestrator/app/demo_service.py`, Change Request loop: `services/orchestrator/app/change_request_service.py`, đồng bộ 5 tab Sheets: `services/orchestrator/scripts/sync_crm.py`, Apps Script Sidebar: `07_GOOGLE_WORKSPACE/apps_script/`.

@@ -38,5 +38,5 @@
 | P4-AC2 | WordPress staging chuẩn & cấm deploy Production không phép | `06_WEBSITE_PRODUCTION/wp-starter-theme/` + chặn URL prod (`403`) + `prod_deploy` Gate | **Verified (engine + starter)** |
 | P5-AC1 | Onboarding & PM nhất quán, Change Request qua Approval Gate | WF05 Drive 5 cấp + Brief Doc + Gmail draft + WF06 `scope_change` Gate | **Verified** |
 | P5-AC2 | QA độc lập phát hiện & retest lỗi; Maintenance báo cáo thật | `A09` block `A07` (`403`), `QA-01` fail → `QA-02` pass; WF10 đo sống HTTP/SSL/form | **Verified** |
-| P6-AC1 | 3 audit đa ngành + 1 dự án mô phỏng đầy đủ end-to-end + GĐ1 Demo live + Founder Control Center | `E2E_SIMULATION_REPORT.md`, `90_DAY_REVIEW.md`, Cloud Run `v0.6.1`, ADK `/adk/reason` verified, **45/45 tests pass** (`10` Node + `35` Python) | **Verified** |
+| P6-AC1 | 3 audit đa ngành + mô phỏng E2E GĐ2–GĐ4 + GĐ1 Demo live + Kanban Control Center & Apps Script | `E2E_SIMULATION_REPORT.md`, `90_DAY_REVIEW.md`, Cloud Run `v0.7.0`, `CR-5ec74e61c1`, 5-tab Sheets sync + Apps Script Sidebar, **48/48 tests pass** (`10` Node + `38` Python) | **Verified** |
 | P6-AC2 | Diễn tập Backup/Restore Firestore & nạp `GEMINI_API_KEY` | `GEMINI_API_KEY` v2 (Free Tier) đã nạp & verified; còn diễn tập Backup/Restore Firestore (`B-601`) | **Partial (Key Verified / Backup Pending)** |

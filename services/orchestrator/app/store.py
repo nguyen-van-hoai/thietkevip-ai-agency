@@ -33,6 +33,7 @@ class StateStore:
         self.projects: dict[str, dict[str, Any]] = {}
         self.maintenance_checks: dict[str, dict[str, Any]] = {}
         self.demo_packs: dict[str, dict[str, Any]] = {}
+        self.change_requests: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -52,6 +53,7 @@ class StateStore:
         self.projects = dict(raw.get("projects", {}))
         self.maintenance_checks = dict(raw.get("maintenance_checks", {}))
         self.demo_packs = dict(raw.get("demo_packs", {}))
+        self.change_requests = dict(raw.get("change_requests", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -71,6 +73,7 @@ class StateStore:
             "projects": self.projects,
             "maintenance_checks": self.maintenance_checks,
             "demo_packs": self.demo_packs,
+            "change_requests": self.change_requests,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -209,6 +212,22 @@ class StateStore:
 
     def all_demo_packs(self) -> list[dict[str, Any]]:
         return list(self.demo_packs.values())
+
+    # Stage 4: Change Requests (WF12 closed loop)
+    def get_change_request(self, cr_id: str) -> Any | None:
+        from .change_request_service import ChangeRequestRecord
+
+        raw = self.change_requests.get(cr_id)
+        return ChangeRequestRecord(**raw) if raw else None
+
+    def put_change_request(self, cr: Any) -> None:
+        self.change_requests[cr.id] = cr.model_dump()
+        self.save()
+
+    def all_change_requests(self) -> list[Any]:
+        from .change_request_service import ChangeRequestRecord
+
+        return [ChangeRequestRecord(**v) for v in self.change_requests.values()]
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -394,6 +413,20 @@ class FirestoreStore(StateStore):
 
     def all_demo_packs(self) -> list[dict[str, Any]]:
         return [s.to_dict() for s in self.client.collection("demo_packs").limit(200).stream() if s.to_dict()]
+
+    def get_change_request(self, cr_id: str) -> Any | None:
+        from .change_request_service import ChangeRequestRecord
+
+        snap = self.client.collection("change_requests").document(cr_id).get()
+        return ChangeRequestRecord(**snap.to_dict()) if snap.exists else None
+
+    def put_change_request(self, cr: Any) -> None:
+        self.client.collection("change_requests").document(cr.id).set(cr.model_dump())
+
+    def all_change_requests(self) -> list[Any]:
+        from .change_request_service import ChangeRequestRecord
+
+        return [ChangeRequestRecord(**s.to_dict()) for s in self.client.collection("change_requests").limit(200).stream()]
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

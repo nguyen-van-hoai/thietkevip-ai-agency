@@ -30,6 +30,13 @@ from .delivery_service import (
     StagingBuildRequest,
     UXUIProduceRequest,
 )
+from .change_request_service import (
+    CRStatus,
+    ChangeRequestService,
+    Stage4CRCompleteRequest,
+    Stage4CRCreateRequest,
+    Stage4CRStartRequest,
+)
 from .demo_service import DemoService
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
@@ -46,7 +53,11 @@ from .models import (
     TaskTransitionRequest,
     utc_now_iso,
 )
-from .sheets_sync import pull_edits_from_gsheets_cli, sync_leads_to_gsheets_cli
+from .sheets_sync import (
+    pull_edits_from_gsheets_cli,
+    sync_all_4stage_tabs_to_gsheets_cli,
+    sync_leads_to_gsheets_cli,
+)
 from .store import FirestoreStore, StateStore
 
 
@@ -79,14 +90,16 @@ def create_app(
     delivery = DeliveryService(store=store, orchestrator=engine)
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
     demos = DemoService(store=store, orchestrator=engine)
+    change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.6.1")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.7.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
     app.state.delivery = delivery
     app.state.maintenance = maintenance
     app.state.demos = demos
+    app.state.change_requests = change_requests
     adk_exec = adk_runner or run_adk_reasoning
 
     static_index = Path(__file__).resolve().parent / "static" / "index.html"
@@ -102,7 +115,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.6.1",
+            "version": "0.7.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -287,6 +300,13 @@ def create_app(
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
 
+    @app.post("/crm/sync-all")
+    def sync_all_sheets(spreadsheet_id: str = Query(default="1je6IHnzXD0Yuqs1_zW2H99x1DgDgq4LTUOAirRkPsDw", min_length=10)) -> dict[str, Any]:
+        try:
+            return sync_all_4stage_tabs_to_gsheets_cli(store=store, spreadsheet_id=spreadsheet_id)
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
     @app.post("/crm/pull-sheets")
     def pull_sheets(spreadsheet_id: str = Query(min_length=10)) -> dict[str, Any]:
         try:
@@ -439,6 +459,42 @@ def create_app(
         items = sorted(store.all_maintenance_checks(), key=lambda m: m.checked_at, reverse=True)
         return {"count": len(items), "checks": [m.model_dump() for m in items]}
 
+    # --- Stage 4 (4-stage model, WF12): Change Request Loop -> Gate 4 -> Return to Stage 3 ---
+    @app.post("/stage4/change-requests")
+    def stage4_create_cr(req: Stage4CRCreateRequest) -> dict[str, Any]:
+        try:
+            return change_requests.create_request(req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.get("/stage4/change-requests")
+    def stage4_list_crs(
+        project_id: str | None = Query(default=None),
+        status: CRStatus | None = Query(default=None),
+    ) -> dict[str, Any]:
+        items = change_requests.list_requests(project_id=project_id, status=status)
+        return {"count": len(items), "change_requests": [c.model_dump() for c in items]}
+
+    @app.post("/stage4/change-requests/{cr_id}/start")
+    def stage4_start_cr(cr_id: str, req: Stage4CRStartRequest) -> dict[str, Any]:
+        try:
+            return change_requests.start_work(cr_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+
+    @app.post("/stage4/change-requests/{cr_id}/complete")
+    def stage4_complete_cr(cr_id: str, req: Stage4CRCompleteRequest) -> dict[str, Any]:
+        try:
+            return change_requests.complete_request(cr_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
     @app.get("/dashboard/summary")
     def dashboard_summary() -> dict[str, Any]:
         base = engine.dashboard_summary()
@@ -451,6 +507,9 @@ def create_app(
         base["projects_live_total"] = sum(1 for p in projs if not p.is_simulation)
         base["projects_simulation_total"] = sum(1 for p in projs if p.is_simulation)
         base["maintenance_checks_total"] = len(store.all_maintenance_checks())
+        crs = store.all_change_requests()
+        base["change_requests_total"] = len(crs)
+        base["change_requests_open"] = sum(1 for c in crs if c.status not in (CRStatus.DONE, CRStatus.CANCELLED, CRStatus.REJECTED))
         return base
 
     @app.get("/dashboard/full")
@@ -503,7 +562,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.6.1",
+            "version": "0.7.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -527,13 +586,22 @@ def create_app(
                 "demo_packs": [
                     {
                         "id": d.get("id"),
+                        "company_name": (d.get("content") or {}).get("brand_name") or (d.get("profile") or {}).get("site_name") or d.get("domain"),
                         "domain": d.get("domain"),
+                        "niche": d.get("niche"),
                         "demo_url": d.get("demo_url", ""),
                         "report_doc_url": d.get("report_doc_url", ""),
                         "email_draft_id": d.get("email_draft_id", ""),
                         "approval_id": d.get("approval_id"),
                         "status": d.get("status"),
                         "expires_at": d.get("expires_at"),
+                        "psi_old": (((d.get("comparison") or {}).get("old") or {}).get("scores") or {}).get("performance"),
+                        "psi_new": (((d.get("comparison") or {}).get("new") or {}).get("scores") or {}).get("performance"),
+                        "lcp_old": ((d.get("comparison") or {}).get("old") or {}).get("lcp_s"),
+                        "lcp_new": ((d.get("comparison") or {}).get("new") or {}).get("lcp_s"),
+                        "cls_old": ((d.get("comparison") or {}).get("old") or {}).get("cls"),
+                        "cls_new": ((d.get("comparison") or {}).get("new") or {}).get("cls"),
+                        "resolved_count": len((d.get("comparison") or {}).get("resolved_finding_ids") or []),
                         "created_at": d.get("created_at"),
                     }
                     for d in sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
@@ -598,6 +666,7 @@ def create_app(
                     for p in all_projs
                 ],
                 "maintenance_checks": [m.model_dump() for m in maint_checks],
+                "change_requests": [c.model_dump() for c in change_requests.list_requests()],
             },
             "financial": {
                 "gcp_tier": "Always Free (Firestore freeTier=true, Cloud Run min=0 max=3)",

@@ -3,191 +3,195 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>THIETKEVIP AI AGENCY – Founder Control Center</title>
+  <title>THIETKEVIP AI AGENCY – Founder Control Center (4 Giai Đoạn)</title>
   <style>
     :root {
-      --bg: #f6f8fb;
+      --bg: #f1f5f9;
       --surface: #ffffff;
       --border: #e2e8f0;
       --text: #0f172a;
       --muted: #64748b;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
+      --navy: #0f2942;
+      --c1: #2563eb;
+      --c2: #7c3aed;
+      --c3: #059669;
+      --c4: #0f766e;
       --warn: #b45309;
       --warn-bg: #fef3c7;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
       --danger: #b91c1c;
       --danger-bg: #fee2e2;
       --info-bg: #dbeafe;
       --radius: 12px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow: 0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
-      font-size: 14px;
+      line-height: 1.45;
+      font-size: 13.5px;
     }
     header {
-      background: #0f172a;
+      background: var(--navy);
       color: #f8fafc;
-      padding: 16px 24px;
+      padding: 14px 22px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      border-bottom: 3px solid var(--primary);
+      border-bottom: 3px solid var(--c1);
     }
-    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.2px; }
+    .brand h1 { margin: 0; font-size: 17px; }
     .brand .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
     .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    a.nav-link {
+      color: #e2e8f0; text-decoration: none; font-size: 12px; font-weight: 600;
+      padding: 6px 10px; border: 1px solid #334155; border-radius: 8px;
+    }
+    a.nav-link:hover { background: #1e3a5f; color: #fff; }
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
     }
     .pill-live { background: #14532d; color: #bbf7d0; }
-    .pill-warn { background: var(--warn-bg); color: var(--warn); }
     .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
     .pill-danger { background: var(--danger-bg); color: var(--danger); }
-    .pill-info { background: var(--info-bg); color: var(--primary); }
+    .pill-info { background: var(--info-bg); color: var(--c1); }
+    .pill-purple { background: #ede9fe; color: #6d28d9; }
     .pill-muted { background: #e2e8f0; color: #475569; }
-    a.nav-link {
-      color: #cbd5e1;
-      text-decoration: none;
-      font-size: 12px;
-      padding: 6px 10px;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      transition: background 0.15s;
-    }
-    a.nav-link:hover { background: #1e293b; color: #fff; }
     button {
-      cursor: pointer;
-      border: none;
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      transition: opacity 0.15s, background 0.15s;
+      cursor: pointer; border: none; border-radius: 8px; padding: 6px 11px;
+      font-size: 12px; font-weight: 600; transition: background .15s, opacity .15s;
     }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-primary { background: var(--c1); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
     .btn-approve { background: var(--ok); color: #fff; }
     .btn-approve:hover:not(:disabled) { background: #166534; }
     .btn-reject { background: #fff; color: var(--danger); border: 1px solid #fca5a5; }
     .btn-reject:hover:not(:disabled) { background: var(--danger-bg); }
-    .btn-ghost { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
-    .btn-ghost:hover { background: #334155; }
-    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-ghost { background: #1e3a5f; color: #f8fafc; border: 1px solid #334155; }
+    .btn-ghost:hover:not(:disabled) { background: #2c4f7c; }
+    .btn-subtle { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-subtle:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-sm { padding: 4px 8px; font-size: 11.5px; }
 
-    main { max-width: 1340px; margin: 0 auto; padding: 20px 24px 48px; }
+    main { max-width: 1460px; margin: 0 auto; padding: 18px 20px 48px; }
     .banner {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      color: #1e3a8a;
-      padding: 10px 14px;
-      border-radius: var(--radius);
-      margin-bottom: 18px;
-      font-size: 13px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      padding: 9px 14px; border-radius: var(--radius); margin-bottom: 16px;
+      font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
+
+    /* 5 KPI Cards */
     .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-bottom: 18px;
     }
     .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--c1);
+      border-radius: var(--radius); padding: 13px 15px; box-shadow: var(--shadow);
     }
-    .kpi-card.alert { border-left: 4px solid #d97706; }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
-    .kpi-value { font-size: 26px; font-weight: 700; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
-    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .kpi-card.k-warn { border-top-color: #d97706; }
+    .kpi-card.k-purple { border-top-color: var(--c2); }
+    .kpi-card.k-green { border-top-color: var(--c3); }
+    .kpi-card.k-teal { border-top-color: var(--c4); }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+    .kpi-value { font-size: 24px; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); }
 
+    /* Approval Inbox Strip */
     section.panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 20px;
-      margin-bottom: 20px;
-      box-shadow: var(--shadow);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 15px 18px; margin-bottom: 18px; box-shadow: var(--shadow);
     }
     .panel-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 8px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
     }
-    .panel-head h2 { margin: 0; font-size: 16px; }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
-
+    .panel-head h2 { margin: 0; font-size: 15px; }
     .approval-card {
-      border: 1px solid #fcd34d;
-      background: #fffbeb;
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 12px;
+      border: 1px solid #fcd34d; background: #fffbeb; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 10px;
     }
-    .approval-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-    .approval-impact { font-weight: 600; margin: 6px 0; }
-    .approval-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; word-break: break-all; }
+    .approval-top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+    .approval-impact { font-weight: 700; margin: 4px 0; }
+    .approval-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; word-break: break-all; }
     .approval-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .approval-controls input[type="text"] {
-      flex: 1 1 240px;
-      padding: 7px 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 13px;
-      background: #fff;
+    input[type="text"], input[type="url"], input[type="number"], select, textarea {
+      padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; font-size: 12.5px; background: #fff;
     }
+    .approval-controls input[type="text"] { flex: 1 1 220px; }
 
+    /* 4-Column Stage Kanban */
+    .kanban-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .kanban-head h2 { margin: 0; font-size: 16px; color: var(--navy); }
+    .kanban {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; align-items: start;
+    }
+    @media (max-width: 1180px) { .kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .kanban { grid-template-columns: 1fr; } }
+    .kcol {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; box-shadow: var(--shadow);
+    }
+    .kcol-hdr {
+      padding: 11px 13px; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .kcol-hdr h3 { margin: 0; font-size: 13.5px; }
+    .kcol-hdr small { display: block; opacity: .85; font-size: 11px; font-weight: 400; }
+    .kcol.s1 .kcol-hdr { background: linear-gradient(135deg, #1d4ed8, #2563eb); }
+    .kcol.s2 .kcol-hdr { background: linear-gradient(135deg, #6d28d9, #7c3aed); }
+    .kcol.s3 .kcol-hdr { background: linear-gradient(135deg, #047857, #059669); }
+    .kcol.s4 .kcol-hdr { background: linear-gradient(135deg, #115e59, #0f766e); }
+    .kcol-body { padding: 11px; display: flex; flex-direction: column; gap: 10px; }
+    .kcard {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px;
+      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    }
+    .kcard-title { font-weight: 700; font-size: 13px; margin: 0 0 4px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .kcard-meta { font-size: 11.5px; color: var(--muted); margin: 3px 0; word-break: break-word; }
+    .kcard-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+    .kcard-links a {
+      font-size: 11.5px; font-weight: 700; color: var(--c1); text-decoration: none;
+      background: #eff6ff; padding: 3px 8px; border-radius: 6px;
+    }
+    .kcard-links a:hover { background: #dbeafe; }
+    .prog { height: 7px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 6px 0; }
+    .prog > span { display: block; height: 100%; background: var(--c2); }
+    .mini-form {
+      background: #fff; border: 1px dashed #94a3b8; border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .mini-form summary { cursor: pointer; font-weight: 700; font-size: 12px; color: var(--navy); }
+    .mini-form input, .mini-form select, .mini-form textarea { width: 100%; }
+
+    /* Bottom Detail Tabs */
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .tab-btn { background: #f1f5f9; color: #334155; padding: 6px 12px; border-radius: 8px; font-size: 12.5px; }
+    .tab-btn.active { background: var(--navy); color: #fff; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { background: #f8fafc; color: #475569; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.3px; }
-    tr:hover td { background: #f8fafc; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: #f8fafc; color: #475569; font-weight: 700; font-size: 11px; text-transform: uppercase; }
     .num { font-variant-numeric: tabular-nums; text-align: right; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
-    .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; }
+    .empty { color: var(--muted); font-style: italic; font-size: 12px; padding: 6px 0; }
 
     #toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
-      display: none;
-      z-index: 1000;
-      max-width: 420px;
+      position: fixed; bottom: 20px; right: 20px; background: var(--navy); color: #fff;
+      padding: 11px 15px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,.22);
+      display: none; z-index: 1000; max-width: 440px; font-size: 13px;
     }
     #toast.error { background: var(--danger); }
     #toast.ok { background: #166534; }
@@ -197,68 +201,62 @@
   <header>
     <div class="brand">
       <h1>THIETKEVIP AI AGENCY — Founder Control Center</h1>
-      <div class="sub">Dữ liệu vận hành trực tiếp từ Firestore Native (<span id="hdr-backend">đang tải…</span>) · Bảo vệ bởi Cloud Run IAM</div>
+      <div class="sub">Mô hình 4 Giai Đoạn Khép Kín · Dữ liệu sống từ Firestore Native (<span id="hdr-backend">đang tải…</span>) · Cloud Run IAM</div>
     </div>
     <div class="header-actions">
       <span class="pill pill-live" id="hdr-status">● LIVE</span>
-      <a class="nav-link" id="link-sheets" href="#" target="_blank" rel="noopener">Sheets CRM</a>
+      <a class="nav-link" id="link-sheets" href="#" target="_blank" rel="noopener">Sheets CRM_Dashboard</a>
       <a class="nav-link" id="link-drive" href="#" target="_blank" rel="noopener">Drive Agency</a>
       <a class="nav-link" id="link-budgets" href="#" target="_blank" rel="noopener">GCP Budgets</a>
-      <button class="btn-ghost btn-sm" id="btn-refresh">Làm mới</button>
+      <button class="btn-ghost btn-sm" id="btn-refresh">↻ Làm mới</button>
     </div>
   </header>
 
   <main>
     <div class="banner">
-      <span><strong>Nguyên tắc minh bạch (Master Plan §28):</strong> Mọi con số dưới đây được đọc trực tiếp từ Firestore thật — không có số liệu mẫu giả lập.</span>
+      <span><strong>Minh bạch dữ liệu (MP §28 & DEC-011):</strong> Mọi chỉ số đọc trực tiếp từ Firestore thật — tách rõ <strong>Thực tế</strong> và <strong>[SIMULATION]</strong>. Không tự gửi email hay deploy production.</span>
       <span class="mono" id="last-updated">Cập nhật: —</span>
     </div>
 
-    <!-- KPI Summary Row -->
+    <!-- 5 KPI Cards -->
     <div class="kpi-grid">
-      <div class="kpi-card alert">
-        <div class="kpi-label">Chờ Founder duyệt</div>
+      <div class="kpi-card k-warn">
+        <div class="kpi-label">⚡ Chờ Founder duyệt</div>
         <div class="kpi-value" id="kpi-pending">—</div>
-        <div class="kpi-sub">Approval Gate cứng (MP §9)</div>
+        <div class="kpi-sub">Approval Gates G1–G4 (MP §9)</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Leads đã thu thập</div>
+        <div class="kpi-label">GĐ1 · Leads & Redesign Demo</div>
         <div class="kpi-value" id="kpi-leads">—</div>
-        <div class="kpi-sub" id="kpi-leads-sub">Hạng A/B/C/D</div>
+        <div class="kpi-sub" id="kpi-leads-sub">Demo · Audits · Proposals</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Websites đã Audit</div>
-        <div class="kpi-value" id="kpi-audits">—</div>
-        <div class="kpi-sub">Đo thật HTML + Mobile PSI</div>
+      <div class="kpi-card k-purple">
+        <div class="kpi-label">GĐ2 · Dự án triển khai</div>
+        <div class="kpi-value" id="kpi-projects">—</div>
+        <div class="kpi-sub" id="kpi-projects-sub">Tách rõ thật vs mô phỏng</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Proposals đã tạo</div>
-        <div class="kpi-value" id="kpi-proposals">—</div>
-        <div class="kpi-sub" id="kpi-pipeline-sub">Giá trị đề xuất chờ duyệt</div>
+      <div class="kpi-card k-green">
+        <div class="kpi-label">GĐ3 · Bảo trì Website</div>
+        <div class="kpi-value" id="kpi-maint">—</div>
+        <div class="kpi-sub" id="kpi-maint-sub">HTTP · SSL · Form sống</div>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Doanh thu & Dự án sống</div>
-        <div class="kpi-value" id="kpi-revenue">0 ₫</div>
-        <div class="kpi-sub" id="kpi-projects-sub">0 khách · 0 dự án đang chạy</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Chi phí GCP & AI ghi nhận</div>
-        <div class="kpi-value" id="kpi-cost">0 ₫</div>
-        <div class="kpi-sub" id="kpi-tier-sub">Always Free</div>
+      <div class="kpi-card k-teal">
+        <div class="kpi-label">GĐ4 · Nâng cấp & Chi phí</div>
+        <div class="kpi-value" id="kpi-crs">—</div>
+        <div class="kpi-sub" id="kpi-cost-sub">Doanh thu thật: 0 ₫ · GCP: 0 ₫</div>
       </div>
     </div>
 
-    <!-- APPROVAL INBOX -->
+    <!-- Approval Inbox (Gates G1-G4) -->
     <section class="panel" id="sec-approvals">
       <div class="panel-head">
-        <h2>Approval Inbox — Hạng mục cần Founder phê duyệt</h2>
+        <h2>⚡ Approval Inbox — Cổng phê duyệt cứng của Founder (G1–G4)</h2>
         <span class="pill pill-warn" id="badge-pending">0 đang chờ</span>
       </div>
       <div id="approval-list"><div class="empty">Đang tải danh sách phê duyệt…</div></div>
-
-      <details style="margin-top: 12px;">
-        <summary style="cursor:pointer; color: var(--muted); font-weight: 600;">Lịch sử quyết định gần đây (<span id="decided-count">0</span>)</summary>
-        <div class="table-wrap" style="margin-top: 10px;">
+      <details style="margin-top:8px">
+        <summary style="cursor:pointer;color:var(--muted);font-weight:600;font-size:12px">Lịch sử quyết định gần đây (<span id="decided-count">0</span>)</summary>
+        <div class="table-wrap" style="margin-top:8px">
           <table>
             <thead><tr><th>Approval ID</th><th>Hành động</th><th>Quyết định</th><th>Người duyệt</th><th>Ghi chú</th><th>Thời gian</th></tr></thead>
             <tbody id="decided-body"></tbody>
@@ -267,118 +265,142 @@
       </details>
     </section>
 
-    <!-- PROPOSALS & AUDITS -->
-    <div class="two-col">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Báo giá đề xuất (WF04 Proposals)</h2>
-          <span class="pill pill-info" id="badge-proposals">0</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Doanh nghiệp</th><th>Gói</th><th class="num">Giá đề xuất</th><th>Tài liệu & Trạng thái</th></tr></thead>
-            <tbody id="proposals-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Báo cáo Audit Website (A03 / WF03)</h2>
-          <span class="pill pill-info" id="badge-audits">0</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Website</th><th>PSI Mobile</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-            <tbody id="audits-body"></tbody>
-          </table>
-        </div>
-      </section>
+    <!-- 4-COLUMN STAGE KANBAN -->
+    <div class="kanban-head">
+      <h2>Bảng vận hành 4 Giai đoạn khép kín (GĐ1 → GĐ2 → GĐ3 ⇄ GĐ4)</h2>
+      <span class="pill pill-info" id="badge-adk">ADK LLM: —</span>
     </div>
 
-    <!-- PRODUCTION PROJECTS & MAINTENANCE (WF05-WF10) -->
-    <div class="two-col">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Dự án Sản xuất (WF05–WF09)</h2>
-          <span class="pill pill-info" id="badge-projects">0 dự án</span>
+    <div class="kanban">
+      <!-- Column 1: Stage 1 -->
+      <div class="kcol s1">
+        <div class="kcol-hdr">
+          <div><h3>1. Tìm khách & Demo</h3><small>Audit → Redesign Demo → Báo cáo</small></div>
+          <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s1">0</span>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Dự án</th><th>Giai đoạn</th><th>Milestones</th><th>Tài liệu Drive/Docs</th></tr></thead>
-            <tbody id="projects-body"></tbody>
-          </table>
+        <div class="kcol-body">
+          <details class="mini-form">
+            <summary>➕ Thêm & Audit website mới</summary>
+            <input id="f-lead-name" placeholder="Tên doanh nghiệp" />
+            <input id="f-lead-url" type="url" placeholder="https://domain.vn" />
+            <select id="f-lead-niche">
+              <option value="san_xuat_b2b">Sản xuất / Cơ khí B2B</option>
+              <option value="xay_dung">Xây dựng / Vật liệu</option>
+              <option value="dien_mat_troi">Điện mặt trời</option>
+              <option value="dich_vu_b2b">Dịch vụ B2B</option>
+            </select>
+            <button class="btn-primary btn-sm" onclick="discoverLead()">Chạy Audit & Chấm điểm</button>
+          </details>
+          <div id="col-s1-cards"><div class="empty">Đang tải…</div></div>
         </div>
-      </section>
+      </div>
 
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Giám sát Bảo trì Website (WF10 Maintenance)</h2>
-          <span class="pill pill-info" id="badge-maint">0 checks</span>
+      <!-- Column 2: Stage 2 -->
+      <div class="kcol s2">
+        <div class="kcol-hdr">
+          <div><h3>2. Triển khai & Bàn giao</h3><small>Scope → UX/UI → Staging → QA → Go-live</small></div>
+          <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s2">0</span>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Website</th><th>HTTP / Độ trễ</th><th>SSL còn lại</th><th>Form</th><th>Trạng thái</th></tr></thead>
-            <tbody id="maint-body"></tbody>
-          </table>
+        <div class="kcol-body" id="col-s2-cards"><div class="empty">Đang tải…</div></div>
+      </div>
+
+      <!-- Column 3: Stage 3 -->
+      <div class="kcol s3">
+        <div class="kcol-hdr">
+          <div><h3>3. Quản lý & Bảo trì</h3><small>Uptime · SSL · Tốc độ · Form · Hỗ trợ</small></div>
+          <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s3">0</span>
         </div>
-      </section>
+        <div class="kcol-body" id="col-s3-cards"><div class="empty">Đang tải…</div></div>
+      </div>
+
+      <!-- Column 4: Stage 4 -->
+      <div class="kcol s4">
+        <div class="kcol-hdr">
+          <div><h3>4. Yêu cầu nâng cấp ↩</h3><small>Phân tích → Gate 4 → QA → về GĐ3</small></div>
+          <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s4">0</span>
+        </div>
+        <div class="kcol-body">
+          <details class="mini-form" id="cr-form-details">
+            <summary>🔧 Tạo yêu cầu nâng cấp mới</summary>
+            <select id="f-cr-project"></select>
+            <textarea id="f-cr-summary" rows="2" placeholder="Mô tả yêu cầu bảo trì / nâng cấp từ khách…"></textarea>
+            <select id="f-cr-cat">
+              <option value="feature_upgrade">Nâng cấp tính năng (500k/h)</option>
+              <option value="seo_perf">Tối ưu tốc độ / SEO (500k/h)</option>
+              <option value="content_edit">Chỉnh sửa nội dung</option>
+              <option value="bug_fix">Sửa lỗi</option>
+            </select>
+            <input id="f-cr-hours" type="number" step="0.5" min="0.5" max="40" value="2" placeholder="Giờ công ước lượng" />
+            <label style="font-size:11.5px;display:flex;align-items:center;gap:6px">
+              <input id="f-cr-care" type="checkbox" /> Trong gói bảo trì (0 ₫ nếu lỗi/nội dung ≤ 1.5h)
+            </label>
+            <button class="btn-primary btn-sm" onclick="createCR()">Tạo CR & Mở Gate 4</button>
+          </details>
+          <div id="col-s4-cards"><div class="empty">Đang tải…</div></div>
+        </div>
+      </div>
     </div>
 
-    <!-- LEADS CRM -->
+    <!-- Bottom Detail Tabs -->
     <section class="panel">
-      <div class="panel-head">
-        <h2>Phễu Leads B2B (Firestore Source of Truth — A02 / WF02)</h2>
-        <span class="pill pill-muted" id="badge-leads">0 leads</span>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-leads', this)">Phễu Leads B2B (<span id="badge-leads">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('tab-audits', this)">Audits & Proposals (<span id="badge-audits">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('tab-ops', this)">AI Agents & Tasks (<span id="badge-tasks">0</span>)</button>
+        <button class="tab-btn" onclick="switchTab('tab-events', this)">Nhật ký Firestore</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Doanh nghiệp & Domain</th>
-              <th>Ngành</th>
-              <th>Tỉnh/TP</th>
-              <th>Liên hệ DN công khai</th>
-              <th class="num">Điểm</th>
-              <th>Hạng</th>
-              <th>Trạng thái</th>
-              <th>Hành động kế tiếp</th>
-            </tr>
-          </thead>
-          <tbody id="leads-body"></tbody>
-        </table>
-      </div>
-    </section>
 
-    <!-- AI OPS & SYSTEM EVENTS -->
-    <div class="two-col">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>AI Operations & Agents</h2>
-          <span class="pill pill-muted" id="badge-tasks">0 tasks</span>
+      <div id="tab-leads" class="tab-pane active">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Doanh nghiệp & Domain</th><th>Ngành</th><th>Tỉnh/TP</th><th>Liên hệ công khai</th><th class="num">Điểm</th><th>Hạng</th><th>Trạng thái</th><th>Hành động kế tiếp</th></tr></thead>
+            <tbody id="leads-body"></tbody>
+          </table>
         </div>
-        <div id="agents-summary" style="margin-bottom: 12px;"></div>
+      </div>
+
+      <div id="tab-audits" class="tab-pane">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div>
+            <h3 style="margin:0 0 8px;font-size:14px">Báo giá đề xuất (WF04 Proposals)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Doanh nghiệp</th><th>Gói</th><th class="num">Giá đề xuất</th><th>Trạng thái</th></tr></thead>
+                <tbody id="proposals-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:14px">Báo cáo Audit Website (A03)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Website</th><th>PSI Mobile</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                <tbody id="audits-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-ops" class="tab-pane">
+        <div id="agents-summary" style="margin-bottom:10px"></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Task ID</th><th>Agent</th><th>Loại tác vụ</th><th>Trạng thái</th><th>Approval</th></tr></thead>
             <tbody id="tasks-body"></tbody>
           </table>
         </div>
-      </section>
+      </div>
 
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Nhật ký hệ thống (Firestore system_events)</h2>
-          <span class="pill pill-muted">25 sự kiện mới nhất</span>
-        </div>
+      <div id="tab-events" class="tab-pane">
         <div class="table-wrap">
           <table>
             <thead><tr><th>Thời gian</th><th>Sự kiện</th><th>Actor</th><th>Chi tiết</th></tr></thead>
             <tbody id="events-body"></tbody>
           </table>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 
   <div id="toast"></div>
@@ -391,73 +413,132 @@
 
     function showToast(msg, kind = 'ok') {
       const el = $('toast');
-      el.textContent = msg;
-      el.className = kind;
-      el.style.display = 'block';
+      el.textContent = msg; el.className = kind; el.style.display = 'block';
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4500);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4800);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      $(id).classList.add('active');
+      if (btn) btn.classList.add('active');
     }
 
     function statusPill(st) {
       const s = String(st || '').toLowerCase();
-      if (['approved', 'completed', 'qualified', 'ok', 'enabled'].includes(s)) return `<span class="pill pill-ok">${esc(st)}</span>`;
-      if (['pending', 'needs_review', 'blocked'].includes(s)) return `<span class="pill pill-warn">${esc(st)}</span>`;
-      if (['rejected', 'failed', 'cancelled', 'disqualified'].includes(s)) return `<span class="pill pill-danger">${esc(st)}</span>`;
+      if (['approved', 'approved_to_send', 'completed', 'done', 'qualified', 'ok', 'enabled', 'maintenance'].includes(s)) return `<span class="pill pill-ok">${esc(st)}</span>`;
+      if (['pending', 'needs_review', 'blocked', 'awaiting_founder_approval', 'awaiting_approval', 'warning'].includes(s)) return `<span class="pill pill-warn">${esc(st)}</span>`;
+      if (['in_progress', 'proposal', 'running', 'assigned'].includes(s)) return `<span class="pill pill-info">${esc(st)}</span>`;
+      if (['rejected', 'failed', 'cancelled', 'disqualified', 'incident'].includes(s)) return `<span class="pill pill-danger">${esc(st)}</span>`;
       return `<span class="pill pill-muted">${esc(st)}</span>`;
+    }
+
+    async function apiPost(url, body) {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      return data;
     }
 
     async function decideApproval(approvalId, decision) {
       const noteEl = document.getElementById(`note-${approvalId}`);
       const note = noteEl ? noteEl.value.trim() : '';
       const label = decision === 'approved' ? 'PHÊ DUYỆT' : 'TỪ CHỐI';
-      if (!confirm(`Xác nhận Founder ${label} yêu cầu ${approvalId}?\nLưu ý: Quyết định được ghi bất biến vào Firestore.`)) return;
+      if (!confirm(`Xác nhận Founder ${label} yêu cầu ${approvalId}?\n(Quyết định bất biến và tự động lan truyền trạng thái sang bản ghi liên kết.)`)) return;
       try {
-        const res = await fetch(`/approvals/${encodeURIComponent(approvalId)}/decide`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ actor: 'founder', decision, note }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        await apiPost(`/approvals/${encodeURIComponent(approvalId)}/decide`, { actor: 'founder', decision, note });
         showToast(`Đã ${label} ${approvalId} thành công.`, 'ok');
         await loadDashboard();
-      } catch (err) {
-        showToast(`Lỗi phê duyệt: ${err.message}`, 'error');
-      }
+      } catch (err) { showToast(`Lỗi phê duyệt: ${err.message}`, 'error'); }
     }
 
     async function approveAudit(auditId) {
-      if (!confirm(`Xác nhận Founder duyệt báo cáo Audit ${auditId} để mở khóa sinh Proposal WF04?`)) return;
+      if (!confirm(`Duyệt báo cáo Audit ${auditId} để mở khóa WF04?`)) return;
       try {
-        const res = await fetch(`/audits/${encodeURIComponent(auditId)}/approve`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ actor: 'founder', note: 'Approved via Founder Control Center' }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        await apiPost(`/audits/${encodeURIComponent(auditId)}/approve`, { actor: 'founder', note: 'Approved via Control Center' });
         showToast(`Đã duyệt Audit ${auditId}.`, 'ok');
         await loadDashboard();
-      } catch (err) {
-        showToast(`Lỗi duyệt Audit: ${err.message}`, 'error');
-      }
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
     async function generateProposal(auditId) {
-      if (!confirm(`Sinh bản nháp Proposal WF04 cho Audit ${auditId}?\n(Sẽ lưu Firestore + tạo Approval Gate chờ duyệt, KHÔNG tự gửi email).`)) return;
+      if (!confirm(`Sinh bản nháp Proposal WF04 cho Audit ${auditId}?`)) return;
       try {
-        const res = await fetch('/workflows/wf04/proposal', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ audit_id: auditId, publish_workspace: false }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-        showToast(data.deduplicated ? `Proposal cho ${auditId} đã tồn tại (chống trùng).` : `Đã tạo Proposal ${data.proposal.id} và khóa Approval Gate.`, 'ok');
+        const d = await apiPost('/workflows/wf04/proposal', { audit_id: auditId, publish_workspace: false });
+        showToast(d.deduplicated ? `Proposal cho ${auditId} đã tồn tại.` : `Đã tạo Proposal ${d.proposal.id} & khóa Gate.`, 'ok');
         await loadDashboard();
-      } catch (err) {
-        showToast(`Lỗi sinh Proposal: ${err.message}`, 'error');
-      }
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function discoverLead() {
+      const name = $('f-lead-name').value.trim();
+      const url = $('f-lead-url').value.trim();
+      const niche = $('f-lead-niche').value;
+      if (!name || !url) return showToast('Vui lòng nhập tên doanh nghiệp và URL http(s)://', 'error');
+      showToast('Đang chạy Audit & chấm điểm Lead (có thể mất 15–30s)…', 'ok');
+      try {
+        const d = await apiPost('/workflows/wf01/discover', {
+          legal_name: name, website: url, niche, province: 'VN', source_url: url, run_audit: true,
+        });
+        showToast(`Đã lưu ${d.lead.domain} (điểm ${d.lead.score}, hạng ${d.lead.lead_class}).`, 'ok');
+        $('f-lead-name').value = ''; $('f-lead-url').value = '';
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi Audit: ${err.message}`, 'error'); }
+    }
+
+    async function runMaintCheck(projectId, url) {
+      showToast(`Đang quét sống ${url}…`, 'ok');
+      try {
+        const d = await apiPost('/workflows/wf10/maintenance-check', { project_id: projectId, url });
+        showToast(`${url}: HTTP ${d.http_status} · ${d.latency_ms}ms · SSL ${d.ssl_days_remaining ?? '—'} ngày (${d.status})`, d.status === 'ok' ? 'ok' : 'error');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi quét bảo trì: ${err.message}`, 'error'); }
+    }
+
+    async function createCR() {
+      const project_id = $('f-cr-project').value;
+      const request_summary = $('f-cr-summary').value.trim();
+      const category = $('f-cr-cat').value;
+      const est_hours = parseFloat($('f-cr-hours').value) || 2;
+      const included_in_care_plan = $('f-cr-care').checked;
+      if (!project_id || request_summary.length < 5) return showToast('Chọn dự án và mô tả yêu cầu tối thiểu 5 ký tự.', 'error');
+      try {
+        const d = await apiPost('/stage4/change-requests', {
+          project_id, request_summary, category, est_hours, included_in_care_plan, requested_by: 'founder',
+        });
+        showToast(`Đã tạo ${d.change_request.id} · mở Gate 4 (${d.change_request.approval_id}).`, 'ok');
+        $('f-cr-summary').value = '';
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi tạo CR: ${err.message}`, 'error'); }
+    }
+
+    async function startCR(crId) {
+      try {
+        await apiPost(`/stage4/change-requests/${encodeURIComponent(crId)}/start`, { actor: 'A07', staging_note: 'Started from Control Center Kanban' });
+        showToast(`Đã bắt đầu triển khai ${crId}.`, 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function completeCR(crId) {
+      if (!confirm(`Xác nhận QA độc lập đạt chuẩn và bàn giao ${crId} → quay về GĐ3 Bảo trì?`)) return;
+      try {
+        await apiPost(`/stage4/change-requests/${encodeURIComponent(crId)}/complete`, {
+          qa_actor: 'A09', qa_passed: true, handover_note: 'QA đạt chuẩn, bàn giao từ Control Center → quay về GĐ3',
+        });
+        showToast(`Hoàn tất ${crId} — đã quay về GĐ3 Bảo trì!`, 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function openCRFormFor(projectId) {
+      const det = $('cr-form-details');
+      det.open = true;
+      $('f-cr-project').value = projectId;
+      $('f-cr-summary').focus();
     }
 
     function render(d) {
@@ -466,164 +547,206 @@
       $('link-sheets').href = d.workspace_links.crm_sheets;
       $('link-drive').href = d.workspace_links.drive_root;
       $('link-budgets').href = d.workspace_links.gcp_budgets;
+      $('badge-adk').textContent = d.ai_operations.adk_llm_enabled
+        ? `ADK LLM: ${d.ai_operations.adk_model} (LIVE)`
+        : 'ADK LLM: Off (Deterministic)';
+
+      const demos = d.business.demo_packs || [];
+      const leads = d.business.leads || [];
+      const props = d.business.proposals || [];
+      const projects = d.production.projects || [];
+      const maint = d.production.maintenance_checks || [];
+      const crs = d.production.change_requests || [];
+      const pending = d.ai_operations.pending_approvals || [];
 
       // KPIs
-      const pCount = d.ai_operations.pending_approvals_count;
-      $('kpi-pending').textContent = pCount;
-      $('badge-pending').textContent = `${pCount} đang chờ`;
-      $('kpi-leads').textContent = d.business.leads_total;
-      const bc = d.business.leads_by_class;
-      $('kpi-leads-sub').textContent = `Hạng A:${bc.A} · B:${bc.B} · C:${bc.C} · D:${bc.D}`;
-      $('kpi-audits').textContent = d.production.audits_recorded;
-      $('kpi-proposals').textContent = d.business.proposals_total;
-      $('kpi-pipeline-sub').textContent = `Đề xuất chờ duyệt: ${fmtVnd(d.financial.proposal_pipeline_vnd)}`;
-      $('kpi-revenue').textContent = fmtVnd(d.business.revenue_vnd);
-      $('kpi-projects-sub').textContent = `${d.business.customers_total} khách · ${d.business.active_projects} dự án thật · ${d.business.simulation_projects || 0} mô phỏng`;
-      $('kpi-cost').textContent = fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd);
-      $('kpi-tier-sub').textContent = d.financial.gcp_tier;
+      $('kpi-pending').textContent = pending.length;
+      $('badge-pending').textContent = `${pending.length} đang chờ`;
+      $('kpi-leads').textContent = `${leads.length} / ${demos.length}`;
+      $('kpi-leads-sub').textContent = `${leads.length} leads · ${demos.length} demo · ${d.production.audits_recorded} audits`;
+      $('kpi-projects').textContent = d.business.active_projects;
+      $('kpi-projects-sub').textContent = `Thật: ${d.business.active_projects} · Mô phỏng E2E: ${d.business.simulation_projects || 0}`;
+
+      // Latest maintenance per URL
+      const latestByUrl = new Map();
+      for (const m of maint) { if (!latestByUrl.has(m.url)) latestByUrl.set(m.url, m); }
+      const uniqueMaint = [...latestByUrl.values()];
+      const okMaint = uniqueMaint.filter((m) => m.status === 'ok').length;
+      const minSsl = uniqueMaint.map((m) => m.ssl_days_remaining).filter((x) => typeof x === 'number');
+      $('kpi-maint').textContent = `${okMaint}/${uniqueMaint.length}`;
+      $('kpi-maint-sub').textContent = minSsl.length ? `Ổn định · SSL thấp nhất: ${Math.min(...minSsl)} ngày` : 'Chưa có lượt quét';
+
+      const openCrs = crs.filter((c) => !['done', 'cancelled', 'rejected'].includes(c.status)).length;
+      $('kpi-crs').textContent = openCrs;
+      $('kpi-cost-sub').textContent = `Doanh thu thật: ${fmtVnd(d.business.revenue_vnd)} · Chi phí GCP: ${fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd)}`;
 
       // Approval Inbox
-      const pending = d.ai_operations.pending_approvals || [];
-      if (!pending.length) {
-        $('approval-list').innerHTML = '<div class="empty">Không có yêu cầu nào đang chờ Founder duyệt.</div>';
-      } else {
-        $('approval-list').innerHTML = pending.map((a) => {
-          const refHtml = /^https?:\/\//.test(a.target_ref || '')
-            ? `<a href="${esc(a.target_ref)}" target="_blank" rel="noopener">${esc(a.target_ref)}</a>`
-            : `<span class="mono">${esc(a.target_ref)}</span>`;
-          return `
-            <div class="approval-card">
-              <div class="approval-top">
-                <div><span class="mono" style="font-weight:700">${esc(a.approval_id)}</span> · <span class="pill pill-warn">${esc(a.action_type)}</span></div>
-                <div class="mono" style="color:var(--muted)">Yêu cầu bởi ${esc(a.requested_by)} · ${shortTime(a.created_at)}</div>
-              </div>
-              <div class="approval-impact">${esc(a.impact)}</div>
-              <div class="approval-meta">Đối tượng: ${refHtml} · Task: <span class="mono">${esc(a.task_id)}</span></div>
-              <div class="approval-controls">
-                <input type="text" id="note-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." />
-                <button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt (Approve)</button>
-                <button class="btn-reject" onclick="decideApproval('${esc(a.approval_id)}','rejected')">✕ Từ chối (Reject)</button>
-              </div>
-            </div>`;
-        }).join('');
-      }
+      $('approval-list').innerHTML = pending.length ? pending.map((a) => {
+        const refHtml = /^https?:\/\//.test(a.target_ref || '')
+          ? `<a href="${esc(a.target_ref)}" target="_blank" rel="noopener">${esc(a.target_ref)}</a>`
+          : `<span class="mono">${esc(a.target_ref)}</span>`;
+        return `<div class="approval-card">
+          <div class="approval-top">
+            <div><span class="mono" style="font-weight:700">${esc(a.approval_id)}</span> · <span class="pill pill-warn">${esc(a.action_type)}</span></div>
+            <div class="mono" style="color:var(--muted)">Yêu cầu: ${esc(a.requested_by)} · ${shortTime(a.created_at)}</div>
+          </div>
+          <div class="approval-impact">${esc(a.impact)}</div>
+          <div class="approval-meta">Đối tượng: ${refHtml} · Task: <span class="mono">${esc(a.task_id)}</span></div>
+          <div class="approval-controls">
+            <input type="text" id="note-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." />
+            <button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt</button>
+            <button class="btn-reject" onclick="decideApproval('${esc(a.approval_id)}','rejected')">✕ Từ chối</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="empty">✓ Không có Gate nào đang chờ Founder duyệt.</div>';
 
-      // Decided approvals
       const decided = d.ai_operations.decided_approvals || [];
       $('decided-count').textContent = decided.length;
       $('decided-body').innerHTML = decided.length
         ? decided.map((a) => `<tr><td class="mono">${esc(a.approval_id)}</td><td>${esc(a.action_type)}</td><td>${statusPill(a.status)}</td><td>${esc(a.decided_by || '—')}</td><td>${esc(a.note || '—')}</td><td class="mono">${shortTime(a.decided_at)}</td></tr>`).join('')
         : '<tr><td colspan="6" class="empty">Chưa có quyết định lịch sử.</td></tr>';
 
-      // Proposals
-      const props = d.business.proposals || [];
-      $('badge-proposals').textContent = `${props.length} đề xuất`;
-      $('proposals-body').innerHTML = props.length
-        ? props.map((p) => {
-            const link = p.doc_url ? `<a href="${esc(p.doc_url)}" target="_blank" rel="noopener">Mở Google Docs</a>` : '<span class="muted">Firestore only</span>';
-            return `<tr>
-              <td><strong>${esc(p.company_name)}</strong><div class="mono" style="color:var(--muted)">${esc(p.domain)} · ${esc(p.id)}</div></td>
-              <td><span class="pill pill-info">${esc(p.package_code)}</span></td>
-              <td class="num"><strong>${fmtVnd(p.total_vnd)}</strong></td>
-              <td>${statusPill(p.status)}<div style="margin-top:4px;font-size:12px">${link}</div></td>
-            </tr>`;
-          }).join('')
-        : '<tr><td colspan="4" class="empty">Chưa có báo giá nào.</td></tr>';
+      // KANBAN COL 1: Stage 1 (Demo Packs + Leads summary)
+      $('cnt-s1').textContent = demos.length + leads.length;
+      const demoCards = demos.map((x) => {
+        const psiBadge = (x.psi_old != null && x.psi_new != null)
+          ? `<span class="pill pill-ok">PSI ${x.psi_old} → ${x.psi_new}</span>` : '';
+        const cwv = (x.lcp_old != null && x.lcp_new != null)
+          ? `LCP ${x.lcp_old}s→${x.lcp_new}s · CLS ${x.cls_old ?? '—'}→${x.cls_new ?? '—'} · ${x.resolved_count || 0} lỗi xử lý`
+          : '';
+        return `<div class="kcard" style="border-left:3px solid var(--c1)">
+          <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)}</span>${psiBadge}</div>
+          <div class="kcard-meta">${esc(x.domain)} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
+          ${cwv ? `<div class="kcard-meta">${esc(cwv)}</div>` : ''}
+          <div style="margin-top:5px">${statusPill(x.status)}</div>
+          <div class="kcard-links">
+            ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo ↗</a>` : ''}
+            ${x.report_doc_url ? `<a href="${esc(x.report_doc_url)}" target="_blank" rel="noopener">Báo cáo Doc ↗</a>` : ''}
+          </div>
+        </div>`;
+      });
+      const leadCards = leads.slice(0, 5).map((l) => `<div class="kcard">
+        <div class="kcard-title"><span>${esc(l.domain)}</span><span class="pill pill-muted">${l.score ?? '—'}đ · ${esc(l.lead_class || '—')}</span></div>
+        <div class="kcard-meta">${esc(l.company_name)}</div>
+        <div style="margin-top:4px">${statusPill(l.status)} <span class="pill pill-muted">${esc(l.niche)}</span></div>
+      </div>`);
+      $('col-s1-cards').innerHTML = [...demoCards, ...leadCards].join('') || '<div class="empty">Chưa có Demo/Lead.</div>';
 
-      // Audits
+      // KANBAN COL 2: Stage 2 (Projects)
+      $('cnt-s2').textContent = projects.length;
+      $('col-s2-cards').innerHTML = projects.length ? projects.map((p) => {
+        const pct = p.milestones_total ? Math.round((p.milestones_done / p.milestones_total) * 100) : 0;
+        const simTag = p.is_simulation ? '<span class="pill pill-purple">SIMULATION</span>' : '<span class="pill pill-ok">LIVE</span>';
+        return `<div class="kcard" style="border-left:3px solid var(--c2)">
+          <div class="kcard-title"><span>${esc(p.domain)}</span>${simTag}</div>
+          <div class="kcard-meta">${esc(p.customer_name)} · ${esc(p.package_code)} (${fmtVnd(p.price_vnd)})</div>
+          <div class="prog"><span style="width:${pct}%"></span></div>
+          <div class="kcard-meta"><strong>${p.milestones_done}/${p.milestones_total} milestones</strong> (${pct}%) · QA ${p.qa_rounds} vòng</div>
+          <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
+            ${statusPill(p.stage)}
+            ${p.brief_approved ? '<span class="pill pill-ok">Brief ✓</span>' : ''}
+            ${p.design_frozen ? '<span class="pill pill-ok">Design ✓</span>' : ''}
+            ${p.qa_passed ? '<span class="pill pill-ok">QA ✓</span>' : ''}
+          </div>
+          <div class="kcard-links">
+            ${p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Drive ↗</a>` : ''}
+            ${p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">Handover ↗</a>` : ''}
+            <button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}')">+ Yêu cầu GĐ4</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="empty">Chưa có dự án triển khai.</div>';
+
+      // Populate CR Project select dropdown
+      const sel = $('f-cr-project');
+      const prevSel = sel.value;
+      sel.innerHTML = projects.length
+        ? projects.map((p) => `<option value="${esc(p.id)}">${esc(p.domain)} (${esc(p.id)}${p.is_simulation ? ' · SIM' : ''})</option>`).join('')
+        : '<option value="">Chưa có dự án</option>';
+      if (prevSel && [...sel.options].some((o) => o.value === prevSel)) sel.value = prevSel;
+
+      // KANBAN COL 3: Stage 3 (Maintenance)
+      $('cnt-s3').textContent = uniqueMaint.length;
+      $('col-s3-cards').innerHTML = uniqueMaint.length ? uniqueMaint.map((m) => `<div class="kcard" style="border-left:3px solid var(--c3)">
+        <div class="kcard-title"><span>${esc(m.url.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span>${statusPill(m.status)}</div>
+        <div class="kcard-meta">HTTP <strong>${esc(m.http_status ?? 'ERR')}</strong> · <strong>${esc(m.latency_ms ?? '—')} ms</strong> · Form ${m.form_ok ? '✓' : '✕'}</div>
+        <div class="kcard-meta">SSL còn: <strong>${m.ssl_days_remaining != null ? m.ssl_days_remaining + ' ngày' : '—'}</strong> · ${shortTime(m.checked_at)}</div>
+        <div class="kcard-links">
+          <button class="btn-approve btn-sm" onclick="runMaintCheck('${esc(m.project_id)}','${esc(m.url)}')">🔍 Quét ngay</button>
+          ${projects.some((p) => p.id === m.project_id) ? `<button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(m.project_id)}')">+ GĐ4 CR</button>` : ''}
+        </div>
+      </div>`).join('') : '<div class="empty">Chưa có lượt kiểm tra bảo trì.</div>';
+
+      // KANBAN COL 4: Stage 4 (Change Requests Loop)
+      $('cnt-s4').textContent = crs.length;
+      $('col-s4-cards').innerHTML = crs.length ? crs.map((c) => {
+        const priceStr = c.included_in_care_plan ? 'Trong gói (0 ₫)' : fmtVnd(c.quote_vnd);
+        const simBadge = c.is_simulation ? '<span class="pill pill-purple">SIM</span>' : '';
+        let actions = '';
+        if (c.status === 'awaiting_approval' && c.approval_id) {
+          actions = `<button class="btn-approve btn-sm" onclick="decideApproval('${esc(c.approval_id)}','approved')">✓ Duyệt G4</button>
+                     <button class="btn-reject btn-sm" onclick="decideApproval('${esc(c.approval_id)}','rejected')">✕ Từ chối</button>`;
+        } else if (c.status === 'approved') {
+          actions = `<button class="btn-primary btn-sm" onclick="startCR('${esc(c.id)}')">▶ Bắt đầu làm</button>`;
+        } else if (c.status === 'in_progress') {
+          actions = `<button class="btn-approve btn-sm" onclick="completeCR('${esc(c.id)}')">✓ QA Pass & Xong (↩ GĐ3)</button>`;
+        } else if (c.status === 'done') {
+          actions = '<span class="pill pill-ok">↩ Đã quay về GĐ3 Bảo trì</span>';
+        }
+        return `<div class="kcard" style="border-left:3px solid var(--c4)">
+          <div class="kcard-title"><span class="mono">${esc(c.id)}</span>${simBadge}</div>
+          <div style="font-weight:600;margin-bottom:4px">${esc(c.request_summary)}</div>
+          <div class="kcard-meta">${esc(c.domain)} · ${esc(c.category)} · ${c.est_hours}h · <strong>${priceStr}</strong></div>
+          <div style="margin-top:4px">${statusPill(c.status)}</div>
+          <div class="kcard-links">${actions}</div>
+        </div>`;
+      }).join('') : '<div class="empty">Chưa có yêu cầu nâng cấp GĐ4 nào.</div>';
+
+      // Bottom Detail Tables
+      $('badge-leads').textContent = leads.length;
+      $('leads-body').innerHTML = leads.length ? leads.map((l) => `<tr>
+        <td><strong>${esc(l.company_name)}</strong><div><a href="${esc(l.source_url)}" target="_blank" rel="noopener" class="mono">${esc(l.domain)}</a></div></td>
+        <td><span class="pill pill-muted">${esc(l.niche)}</span></td>
+        <td>${esc(l.province)}</td>
+        <td class="mono">${esc(l.primary_contact || '—')}</td>
+        <td class="num"><strong>${l.score ?? '—'}</strong></td>
+        <td>${statusPill(l.lead_class || '—')}</td>
+        <td>${statusPill(l.status)}</td>
+        <td style="font-size:12px">${esc(l.next_action)}</td>
+      </tr>`).join('') : '<tr><td colspan="8" class="empty">Chưa có lead.</td></tr>';
+
       const audits = d.production.audits || [];
       const propAuditIds = new Set(props.map((p) => p.audit_id));
-      $('badge-audits').textContent = `${audits.length} báo cáo`;
-      $('audits-body').innerHTML = audits.length
-        ? audits.map((a) => {
-            const psi = a.psi_scores
-              ? `P:${a.psi_scores.performance} · A:${a.psi_scores.accessibility} · SEO:${a.psi_scores.seo}`
-              : esc(a.psi_metrics || 'n/a');
-            let action = '';
-            if (a.status !== 'approved') {
-              action = `<button class="btn-primary btn-sm" onclick="approveAudit('${esc(a.audit_id)}')">Duyệt Audit</button>`;
-            } else if (!propAuditIds.has(a.audit_id)) {
-              action = `<button class="btn-ghost btn-sm" onclick="generateProposal('${esc(a.audit_id)}')">Sinh WF04</button>`;
-            } else {
-              action = '<span class="pill pill-ok">Đã có WF04</span>';
-            }
-            const docLink = a.report_doc_url ? ` · <a href="${esc(a.report_doc_url)}" target="_blank" rel="noopener">Docs</a>` : '';
-            return `<tr>
-              <td><strong>${esc(a.url)}</strong><div class="mono" style="color:var(--muted)">${esc(a.audit_id)} · ${esc(a.scope)}${docLink}</div></td>
-              <td class="mono">${psi}</td>
-              <td>${statusPill(a.status)}</td>
-              <td>${action}</td>
-            </tr>`;
-          }).join('')
-        : '<tr><td colspan="4" class="empty">Chưa có báo cáo audit.</td></tr>';
+      $('badge-audits').textContent = audits.length;
+      $('proposals-body').innerHTML = props.length ? props.map((p) => `<tr>
+        <td><strong>${esc(p.company_name)}</strong><div class="mono" style="color:var(--muted)">${esc(p.domain)} · ${esc(p.id)}</div></td>
+        <td><span class="pill pill-info">${esc(p.package_code)}</span></td>
+        <td class="num"><strong>${fmtVnd(p.total_vnd)}</strong></td>
+        <td>${statusPill(p.status)}${p.doc_url ? `<div><a href="${esc(p.doc_url)}" target="_blank" rel="noopener">Docs ↗</a></div>` : ''}</td>
+      </tr>`).join('') : '<tr><td colspan="4" class="empty">Chưa có proposal.</td></tr>';
 
-      // Projects (WF05-WF09)
-      const projects = d.production.projects || [];
-      $('badge-projects').textContent = `${projects.length} dự án`;
-      $('projects-body').innerHTML = projects.length
-        ? projects.map((p) => {
-            const simTag = p.is_simulation ? ' <span class="pill pill-warn">SIMULATION</span>' : '';
-            const links = [
-              p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Drive</a>` : '',
-              p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">Brief</a>` : '',
-              p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">UX/UI</a>` : '',
-              p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">Handover</a>` : '',
-            ].filter(Boolean).join(' · ') || '—';
-            return `<tr>
-              <td><strong>${esc(p.customer_name)}</strong>${simTag}<div class="mono" style="color:var(--muted)">${esc(p.id)} · ${esc(p.package_code)} · QA ${p.qa_rounds} vòng</div></td>
-              <td>${statusPill(p.stage)}</td>
-              <td class="mono"><strong>${p.milestones_done}/${p.milestones_total}</strong></td>
-              <td style="font-size:12px">${links}</td>
-            </tr>`;
-          }).join('')
-        : '<tr><td colspan="4" class="empty">Chưa có dự án nào.</td></tr>';
+      $('audits-body').innerHTML = audits.length ? audits.map((a) => {
+        const psi = a.psi_scores ? `P:${a.psi_scores.performance} · A:${a.psi_scores.accessibility} · SEO:${a.psi_scores.seo}` : esc(a.psi_metrics || 'n/a');
+        let act = a.status !== 'approved'
+          ? `<button class="btn-primary btn-sm" onclick="approveAudit('${esc(a.audit_id)}')">Duyệt Audit</button>`
+          : (!propAuditIds.has(a.audit_id) ? `<button class="btn-subtle btn-sm" onclick="generateProposal('${esc(a.audit_id)}')">Sinh WF04</button>` : '<span class="pill pill-ok">Đã có WF04</span>');
+        return `<tr><td><strong>${esc(a.url)}</strong><div class="mono" style="color:var(--muted)">${esc(a.audit_id)}</div></td><td class="mono">${psi}</td><td>${statusPill(a.status)}</td><td>${act}</td></tr>`;
+      }).join('') : '<tr><td colspan="4" class="empty">Chưa có audit.</td></tr>';
 
-      // Maintenance (WF10)
-      const maint = d.production.maintenance_checks || [];
-      $('badge-maint').textContent = `${maint.length} checks`;
-      $('maint-body').innerHTML = maint.length
-        ? maint.map((m) => `<tr>
-            <td><strong>${esc(m.url)}</strong><div class="mono" style="color:var(--muted)">${esc(m.project_id)} · ${shortTime(m.checked_at)}</div></td>
-            <td class="mono">${esc(m.http_status ?? 'ERR')} / ${esc(m.latency_ms ?? '—')}ms</td>
-            <td class="mono">${m.ssl_days_remaining != null ? m.ssl_days_remaining + ' ngày' : '—'}</td>
-            <td>${m.form_ok ? '✓' : '✕'}</td>
-            <td>${statusPill(m.status)}</td>
-          </tr>`).join('')
-        : '<tr><td colspan="5" class="empty">Chưa có kiểm tra bảo trì nào.</td></tr>';
-
-      // Leads
-      const leads = d.business.leads || [];
-      $('badge-leads').textContent = `${leads.length} leads`;
-      $('leads-body').innerHTML = leads.length
-        ? leads.map((l) => `<tr>
-            <td><strong>${esc(l.company_name)}</strong><div><a href="${esc(l.source_url)}" target="_blank" rel="noopener" class="mono">${esc(l.domain)}</a></div></td>
-            <td><span class="pill pill-muted">${esc(l.niche)}</span></td>
-            <td>${esc(l.province)}</td>
-            <td class="mono">${esc(l.primary_contact || '—')}</td>
-            <td class="num"><strong>${l.score ?? '—'}</strong></td>
-            <td>${statusPill(l.lead_class || '—')}</td>
-            <td>${statusPill(l.status)}</td>
-            <td style="font-size:12px">${esc(l.next_action)}</td>
-          </tr>`).join('')
-        : '<tr><td colspan="8" class="empty">Chưa có lead nào trong Firestore.</td></tr>';
-
-      // Agents & Tasks
       const agents = d.ai_operations.agents_registered || [];
       $('agents-summary').innerHTML = agents.length
         ? agents.map((ag) => `<span class="pill pill-ok" style="margin-right:6px">${esc(ag.agent_id)} ${esc(ag.name)} v${esc(ag.version)}</span>`).join('')
-        : '<span class="empty">Chưa có bản ghi agent trong Firestore.</span>';
+        : '<span class="empty">Chưa có agent đăng ký.</span>';
 
       const tasks = d.ai_operations.tasks || [];
-      $('badge-tasks').textContent = `${d.ai_operations.tasks_total} tasks`;
+      $('badge-tasks').textContent = d.ai_operations.tasks_total;
       $('tasks-body').innerHTML = tasks.length
         ? tasks.map((t) => `<tr><td class="mono">${esc(t.task_id)}</td><td>${esc(t.to_agent)}</td><td>${esc(t.task_type)}</td><td>${statusPill(t.status)}</td><td class="mono">${esc(t.approval_id || '—')}</td></tr>`).join('')
-        : '<tr><td colspan="5" class="empty">Chưa có tác vụ nào.</td></tr>';
+        : '<tr><td colspan="5" class="empty">Chưa có task.</td></tr>';
 
-      // System Events
       const events = d.ai_operations.recent_events || [];
       $('events-body').innerHTML = events.length
-        ? events.map((e) => `<tr><td class="mono">${shortTime(e.timestamp)}</td><td class="mono">${esc(e.type)}</td><td>${esc(e.actor)}</td><td style="font-size:12px">${esc(e.details)}</td></tr>`).join('')
-        : '<tr><td colspan="4" class="empty">Chưa có sự kiện nào.</td></tr>';
+        ? events.map((e) => `<tr><td class="mono">${shortTime(e.timestamp)}</td><td class="mono">${esc(e.type)}</td><td>${esc(e.actor)}</td><td>${esc(e.details)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="empty">Chưa có sự kiện.</td></tr>';
     }
 
     async function loadDashboard() {

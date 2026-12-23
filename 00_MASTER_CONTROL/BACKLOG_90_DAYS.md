@@ -30,9 +30,9 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-501 | 5 | 8 | WF05/WF06 onboarding & PM | AI | B-207 | Customer/Project/7 milestones + Drive 5 cấp + Brief Doc + CR Approval Gate pass | **Verified** |
 | B-502 | 5 | 11 | A08/A09 + WF09 | AI | B-402 | Independent A09 QA (block A07 `403`) + Defect Fail→Retest Pass + `prod_deploy` Gate pass | **Verified** |
 | B-503 | 5 | 12 | A10 + WF10 + Founder Control Center | AI | B-501 | Live HTTP/SSL/form checks (`MNT-*`) + Control Center `v0.5.0` live trên Cloud Run | **Verified** |
-| B-601 | 6 | 13 | Test toàn bộ agent/workflow, security, backup/restore | AI | all | 45/45 tests + IAM/403/SSRF + Approval propagation Verified; còn diễn tập Backup/Restore Firestore | **In progress** |
+| B-601 | 6 | 13 | Test toàn bộ agent/workflow, security, backup/restore | AI | all | 48/48 tests + IAM/403/SSRF + Approval propagation + Gate 4 Verified; còn diễn tập Backup/Restore Firestore | **In progress** |
 | B-602 | 6 | 13 | 3 audit đánh giá đa ngành + 1 mô phỏng end-to-end | AI/F | B-601 | 3 ngành B2B + `PRJ-SIM-9a85e38be5` (`10_REPORTS/E2E_SIMULATION_REPORT.md`) | **Verified** |
 | B-603 | 6 | 13 | 90-day / MVP review, quyết định vận hành thương mại | F | B-602 | `10_REPORTS/90_DAY_REVIEW.md` sẵn sàng chờ Founder sign-off | Needs review |
 | B-701 | 4-Stage | 1 | GĐ1 Redesign Demo Generator + Báo cáo so sánh đo thật (`WF11`) + sửa lan truyền Approval | AI | B-304 | `demo_service.py`, 8/8 unit tests + live pilot `cokhitantai.com` (`DEMO-d8976c90c907`, PSI `76→100`, Doc + Draft + Gate 1) | **Verified** |
-| B-702 | 4-Stage | 2 | Control Center UI 4 cột giai đoạn (Kanban GĐ1–GĐ4) | AI | B-701 | Hiển thị Demo Packs, Delivery, Maintenance, CR trên Cloud Run `v0.7.0` | Not started |
-| B-703 | 4-Stage | 2 | GĐ4 Change Request Loop (`WF12`) + Cloud Scheduler bảo trì (`WF10`) | AI | B-701 | `change_requests/` + Gate 4 `change_request_quote` + chạy CR mô phỏng trên `PRJ-SIM-9a85e38be5` | Not started |
+| B-702 | 4-Stage | 2 | Control Center UI 4 cột Kanban (`v0.7.0`) + Google Sheets `CRM_Dashboard` & Apps Script Sidebar | AI | B-701 | Kanban 4 cột live trên Cloud Run `v0.7.0` + `CRM_Dashboard` 7 tabs + Apps Script `THIETKEVIP_CRM_AppsScript` verified | **Verified** |
+| B-703 | 4-Stage | 2 | GĐ4 Change Request Loop (`WF12`) + đồng bộ đa tab Sheets tự động (`sync_crm.py`) | AI | B-701 | `change_request_service.py` + Gate 4 + `CR-5ec74e61c1` simulation (`returned_to_stage3: true`) + 5-tab Sheets sync pass; Scheduler OIDC trì hoãn tới khách thật | **Verified (Engine + Sim)** |

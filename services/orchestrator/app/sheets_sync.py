@@ -230,3 +230,205 @@ def pull_edits_from_gsheets_cli(
     parsed = json.loads(proc.stdout)
     rows = parsed if isinstance(parsed, list) else parsed.get("values", [])
     return apply_reverse_sheet_edits(store, rows)
+
+
+# ---------------------------------------------------------------------------
+# 4-Stage Full Tabs Sync (Leads_CRM, Demo_Packs, Maintenance, Change_Requests, Approval_Inbox)
+# ---------------------------------------------------------------------------
+DEMO_PACKS_HEADERS = [
+    "demo_id", "company_name", "domain", "niche", "psi_mobile_old_to_new",
+    "cwv_improvement", "findings_resolved", "demo_url", "report_doc_url",
+    "expires_at", "status", "approval_id", "gmail_draft_id",
+]
+
+MAINTENANCE_HEADERS = [
+    "check_id", "domain", "project_id", "http_status", "latency_ms",
+    "ssl_days_left", "ssl_expires_at", "form_ok", "status", "checked_at", "note",
+]
+
+CHANGE_REQUESTS_HEADERS = [
+    "cr_id", "project_id", "domain", "request_summary", "category",
+    "est_hours", "quote_vnd", "status", "approval_id", "completed_at",
+]
+
+
+def build_demo_packs_sheet_matrix(demo_packs: list[dict[str, Any]]) -> list[list[Any]]:
+    ordered = sorted(demo_packs, key=lambda d: str(d.get("created_at", "")), reverse=True)
+    rows: list[list[Any]] = [DEMO_PACKS_HEADERS]
+    for d in ordered:
+        comp = d.get("comparison") or {}
+        old_m = comp.get("old") or {}
+        new_m = comp.get("new") or {}
+        old_p = (old_m.get("scores") or {}).get("performance")
+        new_p = (new_m.get("scores") or {}).get("performance")
+        if isinstance(old_p, int) and isinstance(new_p, int):
+            delta = new_p - old_p
+            psi_str = f"{old_p} → {new_p} ({delta:+d})"
+        else:
+            psi_str = "n/a"
+        lcp_o, lcp_n = old_m.get("lcp_s"), new_m.get("lcp_s")
+        cls_o, cls_n = old_m.get("cls"), new_m.get("cls")
+        cwv_parts = []
+        if lcp_o is not None and lcp_n is not None:
+            cwv_parts.append(f"LCP {lcp_o}s→{lcp_n}s")
+        if cls_o is not None and cls_n is not None:
+            cwv_parts.append(f"CLS {cls_o}→{cls_n}")
+        cwv_str = " · ".join(cwv_parts) or "n/a"
+        resolved = len(comp.get("resolved_finding_ids") or [])
+        old_total = old_m.get("findings_total") or 0
+        fnd_str = f"{resolved}/{old_total} nhóm lỗi" if old_total else f"{resolved} nhóm lỗi"
+        prof = d.get("profile") or {}
+        name = (d.get("content") or {}).get("brand_name") or prof.get("site_name") or d.get("domain", "")
+        rows.append([
+            d.get("id", ""),
+            name,
+            d.get("domain", ""),
+            d.get("niche") or "",
+            psi_str,
+            cwv_str,
+            fnd_str,
+            d.get("demo_url", ""),
+            d.get("report_doc_url", ""),
+            str(d.get("expires_at") or "")[:10],
+            d.get("status", ""),
+            d.get("approval_id") or "",
+            d.get("email_draft_id") or "",
+        ])
+    return rows
+
+
+def build_maintenance_sheet_matrix(checks: list[Any]) -> list[list[Any]]:
+    ordered = sorted(checks, key=lambda m: str(m.checked_at), reverse=True)
+    # Keep latest check per domain first (plus full unique history up to 50)
+    rows: list[list[Any]] = [MAINTENANCE_HEADERS]
+    for m in ordered[:50]:
+        domain = str(m.url).replace("https://", "").replace("http://", "").split("/")[0]
+        note = "; ".join(m.findings) if m.findings else (
+            "Hoạt động ổn định (nội bộ)" if m.project_id == "PRJ-000-INTERNAL" else "Hoạt động ổn định"
+        )
+        rows.append([
+            m.id,
+            domain,
+            m.project_id,
+            m.http_status if m.http_status is not None else "ERR",
+            m.latency_ms if m.latency_ms is not None else "",
+            m.ssl_days_remaining if m.ssl_days_remaining is not None else "",
+            str(m.ssl_expires_at or "")[:10],
+            "OK" if m.form_ok else "MISSING",
+            m.status,
+            str(m.checked_at)[:10],
+            note,
+        ])
+    return rows
+
+
+def build_change_requests_sheet_matrix(crs: list[Any]) -> list[list[Any]]:
+    ordered = sorted(crs, key=lambda x: str(x.created_at), reverse=True)
+    rows: list[list[Any]] = [CHANGE_REQUESTS_HEADERS]
+    for c in ordered:
+        summary = f"[SIM] {c.request_summary}" if c.is_simulation and not c.request_summary.startswith("[SIM]") else c.request_summary
+        quote = f"{c.quote_vnd} (SIM)" if c.is_simulation else (0 if c.included_in_care_plan else c.quote_vnd)
+        rows.append([
+            c.id,
+            c.project_id,
+            c.domain,
+            summary,
+            c.category.value if hasattr(c.category, "value") else str(c.category),
+            c.est_hours,
+            quote,
+            c.status.value if hasattr(c.status, "value") else str(c.status),
+            c.approval_id or "",
+            str(c.completed_at or "")[:10],
+        ])
+    return rows
+
+
+def merge_approval_inbox_rows(existing_rows: list[list[str]], approvals: list[Any]) -> list[list[str]]:
+    """Preserve non-APR milestone rows (BLK-*, DEC-*) while syncing Firestore APR-* status & appending new APR-*."""
+    header = existing_rows[0] if existing_rows else [
+        "approval_id", "action_type", "target_ref", "impact", "requested_by", "created_at", "status"
+    ]
+    by_id = {a.approval_id: a for a in approvals}
+    merged: list[list[str]] = [header]
+    seen_ids: set[str] = set()
+    for row in existing_rows[1:]:
+        if not row or not str(row[0]).strip():
+            continue
+        aid = str(row[0]).strip()
+        seen_ids.add(aid)
+        padded = list(row) + [""] * max(0, 7 - len(row))
+        if aid in by_id:
+            a = by_id[aid]
+            padded[6] = a.status.value if hasattr(a.status, "value") else str(a.status)
+        merged.append(padded[:7])
+    for a in sorted(approvals, key=lambda x: str(x.created_at)):
+        if a.approval_id in seen_ids:
+            continue
+        merged.append([
+            a.approval_id,
+            a.action_type,
+            a.target_ref,
+            a.impact,
+            a.requested_by,
+            str(a.created_at)[:10],
+            a.status.value if hasattr(a.status, "value") else str(a.status),
+        ])
+    return merged
+
+
+def sync_all_4stage_tabs_to_gsheets_cli(
+    store: StateStore,
+    spreadsheet_id: str,
+    gsheets_bin: str = "gsheets",
+    include_self_audit: bool = True,
+) -> dict[str, Any]:
+    """Push Leads_CRM, Demo_Packs, Maintenance, Change_Requests & Approval_Inbox in one atomic batch."""
+    resolved_bin = shutil.which(gsheets_bin)
+    if not resolved_bin:
+        raise RuntimeError("gsheets CLI is not available in this runtime (run scripts/sync_crm.py locally)")
+
+    leads_rows = build_leads_sheet_matrix(store.all_leads(), include_self_audit=include_self_audit)
+    demo_rows = build_demo_packs_sheet_matrix(store.all_demo_packs())
+    maint_rows = build_maintenance_sheet_matrix(store.all_maintenance_checks())
+    cr_rows = build_change_requests_sheet_matrix(store.all_change_requests())
+
+    # Read current Approval_Inbox so BLK-* / DEC-* rows are preserved non-destructively
+    ap_read = subprocess.run(
+        [resolved_bin, "readonly", "read", spreadsheet_id, "Approval_Inbox!A1:G200", "--json"],
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    existing_ap = json.loads(ap_read.stdout) if ap_read.returncode == 0 and ap_read.stdout.strip().startswith("[") else []
+    ap_rows = merge_approval_inbox_rows(existing_ap, store.all_approvals())
+
+    ops = [
+        {"op": "write", "range": f"Leads_CRM!A1:M{len(leads_rows)}", "data": leads_rows},
+        {"op": "write", "range": f"Demo_Packs!A1:M{len(demo_rows)}", "data": demo_rows},
+        {"op": "write", "range": f"Maintenance!A1:K{len(maint_rows)}", "data": maint_rows},
+        {"op": "write", "range": f"Change_Requests!A1:J{len(cr_rows)}", "data": cr_rows},
+        {"op": "write", "range": f"Approval_Inbox!A1:G{len(ap_rows)}", "data": ap_rows},
+    ]
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp:
+        json.dump(ops, tmp, ensure_ascii=False)
+        tmp_path = Path(tmp.name)
+    try:
+        proc = subprocess.run(
+            [resolved_bin, "mutate", "batch", spreadsheet_id, "-f", str(tmp_path)],
+            capture_output=True, text=True, timeout=90, check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"gsheets batch failed ({proc.returncode}): {proc.stderr or proc.stdout}")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    return {
+        "spreadsheet_id": spreadsheet_id,
+        "tabs_synced": {
+            "Leads_CRM": len(leads_rows) - 1,
+            "Demo_Packs": len(demo_rows) - 1,
+            "Maintenance": len(maint_rows) - 1,
+            "Change_Requests": len(cr_rows) - 1,
+            "Approval_Inbox": len(ap_rows) - 1,
+        },
+        "synced_at": utc_now_iso(),
+    }
+

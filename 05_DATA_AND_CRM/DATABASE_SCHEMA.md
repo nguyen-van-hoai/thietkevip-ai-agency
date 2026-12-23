@@ -12,6 +12,7 @@ Trạng thái: **Verified (live trên Firestore Native `thietkevip`, `asia-south
 | leads | `lead_{company_id}` | 1 lead / công ty |
 | audit_reports | `sha256(final_url + date)[:16]` (đã dùng trong audit engine) | Retry cùng ngày không trùng |
 | demo_packs | `DEMO-{sha256("stage1:" + domain + ":v" + version)[:12]}` | 1 bản demo / domain / version (GĐ1) |
+| change_requests | `CR-{sha256("wf12:" + project_id + ":" + summary + ":" + date)[:10]}` | Chống trùng yêu cầu GĐ4 cùng ngày |
 | tasks | idempotency key từ workflow | |
 | khác | ULID | Sắp theo thời gian |
 
@@ -35,6 +36,7 @@ Trạng thái: **Verified (live trên Firestore Native `thietkevip`, `asia-south
 | project_milestones | project_id, name, due, approval_id | pending, done, overdue | Theo project |
 | communications | to_contact_id, channel, template_id, body_ref, approval_id, sent_at | draft, approved, sent, failed | 2 năm |
 | maintenance_checks | project_id, url, http_status, ssl_expiry, form_ok, backup_ok, report_ref | ok, warning, incident | 1 năm |
+| change_requests | stage (4), project_id, domain, request_summary, category, est_hours, included_in_care_plan, quote_vnd, proposed_solution, approval_id, qa_actor, returned_to_stage3, completed_at | awaiting_approval, approved, in_progress, done, rejected, cancelled | 5 năm (theo lịch sử bảo trì/nâng cấp) |
 | expenses | category, amount_vnd, period, project_id? | recorded | 10 năm |
 | kpi_snapshots | period, metrics{} (chỉ số thật) | — | Vô thời hạn |
 | system_events | type, severity, actor, target_ref, details | — | 1 năm (bảo mật: 3 năm) |

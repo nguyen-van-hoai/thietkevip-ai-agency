@@ -262,6 +262,17 @@ class OrchestratorEngine:
                         self.store.put_demo_pack(pack["id"], pack)
                         lead_id = pack.get("lead_id")
                         break
+            elif apr.action_type == "change_request_quote":
+                getter = getattr(self.store, "all_change_requests", None)
+                for cr in (getter() if getter else []):
+                    if cr.approval_id == apr.approval_id:
+                        from .change_request_service import CRStatus
+
+                        cr.status = CRStatus.APPROVED if approved else CRStatus.REJECTED
+                        cr.updated_at = now
+                        cr.version += 1
+                        self.store.put_change_request(cr)
+                        break
             if lead_id and approved:
                 lead = self.store.get_lead(lead_id)
                 if lead is not None:

@@ -58,6 +58,10 @@ def main() -> None:
     demos_r = httpx.get(f"{SERVICE_URL}/stage1/demo-packs", headers=headers, timeout=60)
     assert demos_r.status_code == 200 and demos_r.json()["count"] >= 1, f"/stage1/demo-packs failed: {demos_r.status_code}"
 
+    crs_r = httpx.get(f"{SERVICE_URL}/stage4/change-requests", headers=headers, timeout=60)
+    assert crs_r.status_code == 200 and crs_r.json()["count"] >= 1, f"/stage4/change-requests failed: {crs_r.status_code}"
+    assert "4 Giai đoạn khép kín" in ui.text, "Expected v0.7.0 4-column Kanban UI"
+
     print(
         json.dumps(
             {
@@ -77,6 +81,7 @@ def main() -> None:
                     "pending_approval_ids": [a["approval_id"] for a in full["ai_operations"]["pending_approvals"]],
                     "audits_recorded": full["production"]["audits_recorded"],
                     "maintenance_checks_count": len(full["production"]["maintenance_checks"]),
+                    "change_requests_count": len(full["production"].get("change_requests", [])),
                     "agents_registered": [a.get("agent_id") for a in full["ai_operations"]["agents_registered"]],
                     "recent_events_count": len(full["ai_operations"]["recent_events"]),
                 },

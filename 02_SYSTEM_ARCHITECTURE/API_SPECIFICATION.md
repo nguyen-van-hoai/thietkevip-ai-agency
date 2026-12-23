@@ -1,4 +1,4 @@
-﻿# API Specification – Orchestrator & Control Center (v0.6.1)
+﻿# API Specification – Orchestrator & Control Center (v0.7.0)
 
 - Trạng thái: **Verified (Live trên Cloud Run `asia-southeast1` + local)** · Cập nhật: 2026-12-23
 - Base URL local: `http://127.0.0.1:8080` · Cloud Run (Phase 2): private HTTPS yêu cầu xác thực (`--no-allow-unauthenticated`).
@@ -58,7 +58,7 @@ Lấy danh sách Approval Inbox cho Founder (`?status=pending`).
 Chỉ chấp nhận `actor == "founder"` (trả `403 Forbidden` nếu agent cố tự duyệt!).
 - Request: `{ "actor": "founder", "decision": "approved|rejected", "note": "Lý do" }`
 - Hiệu ứng:
-  - `approved`: cập nhật approval bất biến, mở khoá task liên kết từ `blocked` → `assigned`, đồng thời tự động lan truyền trạng thái sang bản ghi nghiệp vụ liên kết (`final_quote` → `proposals.status = approved` & `lead.status = proposal`; `send_redesign_demo` → `demo_packs.status = approved_to_send` & `lead.status = proposal`).
+  - `approved`: cập nhật approval bất biến, mở khoá task liên kết từ `blocked` → `assigned`, đồng thời tự động lan truyền trạng thái sang bản ghi nghiệp vụ liên kết (`final_quote` → `proposals.status = approved` & `lead.status = proposal`; `send_redesign_demo` → `demo_packs.status = approved_to_send` & `lead.status = proposal`; `change_request_quote` → `change_requests.status = approved`).
   - `rejected`: đặt task liên kết sang `cancelled`, cập nhật bản ghi nghiệp vụ liên kết sang `rejected`.
 
 ### `POST /workflows/wf03/audit`
@@ -138,3 +138,14 @@ Trả về dữ liệu trực tiếp cho cả 4 khối Master Plan §28 (`busine
 - `POST /adk/reason`: Chạy suy luận LLM tự do qua Google ADK (`a00_orchestrator → a03_website_audit → audit_website_tool`, mặc định `gemini-3.5-flash-lite`). Trả `503` nếu chưa cấu hình `GEMINI_API_KEY`.
 - `GET /stage1/demo-packs` & `GET /stage1/demo-packs/{pack_id}`: Đọc danh sách và chi tiết gói **Redesign Demo + Báo cáo so sánh Cũ vs Mới** lưu trong Firestore `demo_packs/` (chỉ số đo thật bởi cùng Audit Engine + PSI, link Firebase Hosting preview channel `noindex` hết hạn 30 ngày, Google Doc + Gmail Draft và Gate 1 `send_redesign_demo`).
 - Script thực thi pilot/CLI: `services/orchestrator/scripts/run_stage1_demo.py <url> --niche <niche> [--lead-id ...] [--firestore] [--publish-workspace]`.
+
+---
+
+## 7. Stage 4 Change Request Loop (`WF12`), Multi-Tab Sync & Kanban Control Center (`v0.7.0`)
+
+- `POST /stage4/change-requests`: Tạo yêu cầu nâng cấp/bảo trì GĐ4 trên 1 dự án đã tồn tại, tự tính báo giá (`0 ₫` trong gói bảo trì cho lỗi/sửa nhỏ ≤ 1.5h hoặc `500.000 ₫/giờ`), đề xuất phương án thực hiện và khóa cứng **Gate 4 (`change_request_quote`)**. Idempotent theo `project_id + summary + date`.
+- `GET /stage4/change-requests`: Liệt kê CR theo `project_id`, `status`.
+- `POST /stage4/change-requests/{cr_id}/start`: Bắt đầu triển khai (chặn `403` nếu Gate 4 chưa được Founder duyệt).
+- `POST /stage4/change-requests/{cr_id}/complete`: Xác nhận QA độc lập (`A09` hoặc `founder`, chặn `A07` bằng `403`), chốt `status = done` và đưa dự án quay về giai đoạn GĐ3 `maintenance`.
+- `POST /crm/sync-all?spreadsheet_id=<ID>`: Đồng bộ toàn bộ 5 tab (`Leads_CRM`, `Demo_Packs`, `Maintenance`, `Change_Requests`, `Approval_Inbox` bảo toàn các dòng `BLK-*`/`DEC-*`) lên `THIETKEVIP_CRM_Dashboard`.
+- `GET /` (`v0.7.0`): Nâng cấp **Founder Control Center** thành bảng **Kanban 4 cột giai đoạn** kèm nút quét bảo trì sống, form tạo Lead/Audit và form tạo/duyệt/hoàn tất CR GĐ4. Song song có Google Apps Script Sidebar (`07_GOOGLE_WORKSPACE/apps_script/`) ngay trong `THIETKEVIP_CRM_Dashboard`.

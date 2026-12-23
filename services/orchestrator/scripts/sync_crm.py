@@ -14,7 +14,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.sheets_sync import pull_edits_from_gsheets_cli, sync_leads_to_gsheets_cli
+from app.sheets_sync import (
+    pull_edits_from_gsheets_cli,
+    sync_all_4stage_tabs_to_gsheets_cli,
+    sync_leads_to_gsheets_cli,
+)
 from app.store import FirestoreStore
 
 DEFAULT_PROJECT = "thietkevip"
@@ -22,10 +26,10 @@ DEFAULT_SPREADSHEET_ID = "1je6IHnzXD0Yuqs1_zW2H99x1DgDgq4LTUOAirRkPsDw"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync THIETKEVIP Firestore CRM with Google Sheets")
+    parser = argparse.ArgumentParser(description="Sync THIETKEVIP Firestore CRM (4 stages) with Google Sheets")
     parser.add_argument("--project", default=DEFAULT_PROJECT)
     parser.add_argument("--spreadsheet-id", default=DEFAULT_SPREADSHEET_ID)
-    parser.add_argument("--mode", choices=["bidirectional", "push", "pull"], default="bidirectional")
+    parser.add_argument("--mode", choices=["bidirectional", "push", "push-leads", "pull"], default="bidirectional")
     args = parser.parse_args()
 
     store = FirestoreStore(project=args.project)
@@ -33,6 +37,8 @@ def main() -> None:
     if args.mode in ("bidirectional", "pull"):
         out["pull"] = pull_edits_from_gsheets_cli(store=store, spreadsheet_id=args.spreadsheet_id)
     if args.mode in ("bidirectional", "push"):
+        out["push_all"] = sync_all_4stage_tabs_to_gsheets_cli(store=store, spreadsheet_id=args.spreadsheet_id)
+    elif args.mode == "push-leads":
         out["push"] = sync_leads_to_gsheets_cli(store=store, spreadsheet_id=args.spreadsheet_id)
     print(json.dumps(out, ensure_ascii=False, indent=2))
 

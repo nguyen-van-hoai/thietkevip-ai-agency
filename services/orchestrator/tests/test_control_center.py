@@ -15,6 +15,8 @@ def test_cc_01_root_serves_control_center_html():
     assert "Founder Control Center" in res.text
     assert "/dashboard/full" in res.text
     assert "/approvals/" in res.text
+    assert "/stage4/change-requests" in res.text
+    assert "4 Giai đoạn khép kín" in res.text
 
 
 def test_cc_02_dashboard_full_reflects_live_data_and_approval_flow():
