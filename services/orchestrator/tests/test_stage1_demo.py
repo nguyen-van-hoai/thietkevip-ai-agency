@@ -122,8 +122,8 @@ def test_compare_audits_and_report_use_only_measured_numbers():
     assert cmp["severity_points_new"] == 0
     p = parse_site_profile(SAMPLE, "https://abc.vn/")
     md = render_comparison_markdown(p, build_redesign_content(p, llm=lambda _: "x"), cmp, "https://demo.web.app/", "manufacturing")
-    assert "| performance | 55 | 98 | 43 |" in md
-    assert "Hạn chế của website hiện tại" in md and "Lợi ích kinh doanh" in md and "Mức độ phù hợp" in md
+    assert "| Hiệu năng di động (Performance) | 55 | 98 | +43 điểm ✓ |" in md
+    assert "Chẩn đoán Hạn chế Hiện tại" in md and "Lợi ích Kinh doanh" in md and "Mức độ Phù hợp" in md
 
 
 def test_demo_pack_gate1_and_approval_propagation(tmp_path: Path):
@@ -481,6 +481,29 @@ def test_crm_lead_update_activity_log_and_build_demo_from_lead(tmp_path: Path, m
     assert dash["version"] == "0.12.0"
     assert "pipeline_value_vnd" in dash["business"]
     assert dash["business"]["leads"][0]["contact_person"] == "Anh Hùng – Giám đốc"
+
+
+def test_executive_comparison_report_ux_ui_template():
+    from app.comparison_templates import build_comparison_report_gdocs_batch
+    from app.demo_service import compare_audits, fallback_redesign_content, render_comparison_markdown
+
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    content = fallback_redesign_content(p, "manufacturing")
+    comp = compare_audits(OLD_AUDIT, NEW_AUDIT)
+    demo_url = "https://thietkevip--d-test.web.app/"
+
+    md = render_comparison_markdown(p, content, comp, demo_url, "manufacturing")
+    assert "BÁO CÁO PHÂN TÍCH UX/UI & SO SÁNH BẢN REDESIGN DEMO" in md
+    assert "Hiệu năng di động (Performance)" in md
+    assert "Định vị 5 giây đầu (Hero)" in md
+    assert "noindex" in md
+
+    batch = build_comparison_report_gdocs_batch(p, content, comp, demo_url, "Sản xuất / Cơ khí / Công nghiệp", "Phòng mua hàng, kỹ sư, chủ doanh nghiệp B2B")
+    assert batch[0]["op"] == "set-default-style"
+    assert batch[1]["op"] == "delete-bullets"
+    assert sum(1 for o in batch if o["op"] == "insert-table") == 4
+    assert sum(1 for o in batch if o["op"] == "horizontal-rule") == 2
+
 
 
 

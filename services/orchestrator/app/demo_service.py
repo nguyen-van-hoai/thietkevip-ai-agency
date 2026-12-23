@@ -27,6 +27,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, validate_public_url
+from .comparison_templates import build_comparison_report_gdocs_batch, render_comparison_report_markdown
 from .engine import PermissionDeniedError, StateConflictError
 from .models import (
     AgentId,
@@ -1027,74 +1028,19 @@ def render_comparison_markdown(
     comparison: dict[str, Any],
     demo_url: str,
     niche: str | None = None,
+    *,
+    has_source_images: bool = False,
 ) -> str:
     bp = _niche_blueprint(niche)
-    o, n = comparison["old"], comparison["new"]
-    rows = "\n".join(
-        f"| {r['metric']} | {_fmt(r['old'])} | {_fmt(r['new'])} | {_fmt(r['delta'])} |" for r in comparison["score_rows"]
+    return render_comparison_report_markdown(
+        profile,
+        content,
+        comparison,
+        demo_url,
+        bp["label"],
+        bp["buyer"],
+        has_source_images=has_source_images,
     )
-    old_issues = "\n".join(f"- **[{f['severity']}] {f['issue']}** (`{f['id']}`)" for f in o["findings"]) or "- Không ghi nhận lỗi tự động."
-    resolved = comparison["resolved_finding_ids"]
-    benefits = "\n".join(f"- {BENEFIT_BY_FINDING[i]}" for i in resolved if i in BENEFIT_BY_FINDING) or "- (Chưa có lợi ích đo được tự động.)"
-    remaining = ", ".join(f"`{i}`" for i in comparison["remaining_finding_ids"]) or "không"
-    introduced = ", ".join(f"`{i}`" for i in comparison["new_finding_ids"]) or "không"
-    services = "\n".join(f"- {s.get('title')}" for s in content.get("services") or [])
-    fit = "\n".join(f"- {x}" for x in content.get("industry_fit_notes") or [])
-    placeholders = json.dumps(content, ensure_ascii=False).count(PLACEHOLDER)
-    display_name = content.get("brand_name") or profile.get("site_name") or profile.get("domain")
-    return f"""# Báo cáo so sánh: Website hiện tại vs Bản Redesign Demo – {display_name}
-
-- **Website hiện tại:** {profile.get('final_url')}
-- **Bản demo đề xuất:** {demo_url}
-- **Ngày đo:** {utc_now_iso()[:10]} · Công cụ: THIETKEVIP Audit Engine + Google PageSpeed Insights (Mobile) · Loại bằng chứng: `{comparison['evidence_type']}`
-- **Ngành:** {bp['label']} · Khách mua chính: {bp['buyer']}
-
-> Mọi chỉ số dưới đây được đo thật bằng cùng một công cụ trên cả hai phiên bản. Bản demo là trang chủ tĩnh dựng từ nội dung công khai; phiên bản chính thức sẽ bổ sung hình ảnh thật, trang con và kết nối form.
-
-## 1. Bảng điểm (Mobile)
-
-| Chỉ số | Hiện tại | Demo mới | Chênh lệch |
-|---|---|---|---|
-{rows}
-| Số lỗi phát hiện | {o['findings_total']} | {n['findings_total']} | {n['findings_total'] - o['findings_total']} |
-| Điểm rủi ro (càng thấp càng tốt) | {comparison['severity_points_old']} | {comparison['severity_points_new']} | {comparison['severity_points_new'] - comparison['severity_points_old']} |
-
-## 2. Hạn chế của website hiện tại
-
-{old_issues}
-
-## 3. Cải tiến trong bản redesign
-
-- Đã khắc phục **{len(resolved)}** nhóm lỗi: {", ".join(f"`{i}`" for i in resolved) or "không"}.
-- Còn lại cần xử lý ở bản chính thức: {remaining}. Lỗi mới phát sinh ở demo: {introduced}.
-- Cấu trúc trang mới: Hero rõ giá trị → Lý do chọn → Sản phẩm/Dịch vụ → Quy trình → Giới thiệu → FAQ → Form báo giá; thanh gọi/Zalo cố định trên di động.
-- Dữ liệu có cấu trúc (JSON-LD Organization), 1 thẻ H1, meta description, `lang="vi"`, viewport chuẩn.
-
-**Danh mục sản phẩm/dịch vụ trình bày lại:**
-{services}
-
-## 4. Lợi ích kinh doanh
-
-{benefits}
-
-## 5. Mức độ phù hợp với hoạt động kinh doanh
-
-{fit}
-
-## 6. Giới hạn & minh bạch
-
-- Bản demo chưa dùng hình ảnh/logo gốc (tránh vấn đề bản quyền); bản chính thức sẽ dùng tư liệu do doanh nghiệp cung cấp.
-- Có **{placeholders}** vị trí `{PLACEHOLDER}` – thông tin chưa có trên website hiện tại, cần doanh nghiệp bổ sung (không tự bịa).
-- Link demo `noindex`, riêng tư và tự hết hạn; sẽ gỡ ngay nếu doanh nghiệp yêu cầu. Vì demo chủ đích chặn Google index nên điểm **SEO của bản demo bị thấp hơn thực tế** (không tính lỗi `SEO-NOINDEX` vào điểm rủi ro); bản chính thức sẽ mở index.
-
-## 7. Bước tiếp theo đề xuất
-
-1. Trao đổi 20 phút để thống nhất phạm vi (số trang, nội dung, tính năng).
-2. Báo giá chính thức → triển khai website trên nền demo đã duyệt → kiểm thử → bàn giao.
-3. Gói quản lý & bảo trì hàng tháng sau bàn giao.
-
-*THIETKEVIP AI AGENCY · https://thietkevip.com · Hotline/Zalo: 0908 253 547*
-"""
 
 
 # ---------------------------------------------------------------------------
@@ -1878,7 +1824,11 @@ class DemoService:
             raise KeyError(f"Demo pack {pack_id} not found")
         comparison = compare_audits(old_audit, new_audit)
         profile = {**pack["profile"], "final_url": pack["source_url"], "domain": pack["domain"]}
-        report_md = render_comparison_markdown(profile, pack["content"], comparison, demo_url, pack.get("niche"))
+        has_src_imgs = bool(pack.get("include_source_images") and pack.get("source_images_count"))
+        bp = _niche_blueprint(pack.get("niche"))
+        report_md = render_comparison_markdown(
+            profile, pack["content"], comparison, demo_url, pack.get("niche"), has_source_images=has_src_imgs
+        )
         outreach_md = render_demo_outreach_draft_markdown(
             profile, comparison, demo_url, brand_name=str(pack["content"].get("brand_name") or "")
         )
@@ -1887,13 +1837,26 @@ class DemoService:
         email_draft_id = ""
         email_draft_to = ""
         if workspace_publisher is not None:
-            ws = workspace_publisher(
-                title=f"DEMO_COMPARISON_{pack['domain']}_v{pack.get('version', 1)}",
-                proposal_markdown=report_md,
-                email_to=draft_recipient_email,
-                email_subject=f"[THIETKEVIP Demo Draft] Ban Redesign Demo & Bao cao so sanh website {pack['domain']}",
-                email_markdown=outreach_md,
-            )
+            from .workspace_bridge import publish_workspace_artifacts
+
+            ws_kwargs: dict[str, Any] = {
+                "title": f"DEMO_COMPARISON_{pack['domain']}_v{pack.get('version', 1)}",
+                "proposal_markdown": report_md,
+                "email_to": draft_recipient_email,
+                "email_subject": f"[THIETKEVIP Demo Draft] Ban Redesign Demo & Bao cao so sanh website {pack['domain']}",
+                "email_markdown": outreach_md,
+            }
+            if workspace_publisher is publish_workspace_artifacts:
+                ws_kwargs["doc_batch_ops"] = build_comparison_report_gdocs_batch(
+                    profile,
+                    pack["content"],
+                    comparison,
+                    demo_url,
+                    bp["label"],
+                    bp["buyer"],
+                    has_source_images=has_src_imgs,
+                )
+            ws = workspace_publisher(**ws_kwargs)
             doc_id = ws.get("doc_id", "")
             report_doc_url = ws.get("doc_url", "") or report_doc_url
             email_draft_id = ws.get("draft_id", "")

@@ -188,8 +188,14 @@ def publish_workspace_artifacts(
     email_subject: str,
     email_markdown: str,
     folder_id: str = PROPOSALS_DRIVE_FOLDER_ID,
+    doc_batch_ops: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    doc = create_proposal_google_doc(title=title, markdown_body=proposal_markdown, folder_id=folder_id)
+    doc = create_proposal_google_doc(
+        title=title,
+        markdown_body=proposal_markdown,
+        folder_id=folder_id,
+        batch_ops=doc_batch_ops,
+    )
     email_with_link = email_markdown.replace("{{PROPOSAL_DOC_URL}}", doc["doc_url"])
     draft = create_proposal_gmail_draft(to_email=email_to, subject=email_subject, markdown_body=email_with_link)
     return {"doc_id": doc["doc_id"], "doc_url": doc["doc_url"], "draft_id": draft["draft_id"], "draft_to": draft["to"]}
