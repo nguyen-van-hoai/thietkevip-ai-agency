@@ -278,7 +278,7 @@ def build_redesign_content(
             prev_brief = f"\nBản demo trước đó (hero): {previous_content.get('hero_title', '')}\n"
         revision_block = (
             "\nYÊU CẦU THIẾT KẾ LẠI SAU KHI FOUNDER REVIEW (BẮT BUỘC ÁP DỤNG, NHƯNG VẪN KHÔNG ĐƯỢC BỊA SỐ LIỆU):\n"
-            f"- {feedback.strip()}\n"
+            f"{feedback.strip()[:12000]}\n"
             + (f"- CTA chính ưu tiên: {cta_override.strip()}\n" if cta_override.strip() else "")
             + prev_brief
         )
@@ -718,10 +718,10 @@ Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
 
 class DemoRedesignRequest(BaseModel):
-    feedback: str = Field(min_length=5, max_length=1500)
+    feedback: str = Field(min_length=5, max_length=20000)
     color_override: str = Field(default="", max_length=16)
     layout_style: Literal["b2b_classic", "modern_minimal", "industrial_bold"] = "b2b_classic"
-    cta_override: str = Field(default="", max_length=50)
+    cta_override: str = Field(default="", max_length=120)
     refetch_source: bool = True
 
     @field_validator("color_override")
@@ -823,6 +823,7 @@ class DemoService:
         now = utc_now_iso()
 
         # 1) Supersede old pending Gate 1 cleanly (immutable audit trail)
+        brief_one_line = " ".join(req.feedback.split())
         old_apr_id = old_pack.get("approval_id")
         if old_apr_id:
             old_apr = self.store.get_approval(old_apr_id)
@@ -832,7 +833,7 @@ class DemoService:
                     ApprovalDecisionRequest(
                         actor="founder",
                         decision=ApprovalStatus.REJECTED,
-                        note=f"Yêu cầu thiết kế lại sang {new_pid} (v{next_ver}): {req.feedback[:180]}",
+                        note=f"Yêu cầu thiết kế lại sang {new_pid} (v{next_ver}): {brief_one_line[:180]}",
                     ),
                 )
 
@@ -840,7 +841,7 @@ class DemoService:
         old_pack = self.store.get_demo_pack(pack_id) or old_pack
         old_pack["status"] = "revision_requested"
         old_pack["superseded_by"] = new_pid
-        old_pack["revision_note"] = req.feedback.strip()
+        old_pack["revision_note"] = brief_one_line[:300]
         old_pack["updated_at"] = now
         self.store.put_demo_pack(pack_id, old_pack)
 
@@ -900,7 +901,7 @@ class DemoService:
                 acceptance_criteria=["founder_feedback_addressed", "metrics_measured_not_fabricated", "demo_noindex_private"],
                 idempotency_key=f"stage1:{new_pid}",
                 requires_approval_action="send_redesign_demo",
-                approval_impact=f"[Bản v{next_ver} · {req.layout_style}] Thiết kế lại demo cho {domain} theo góp ý Founder: {req.feedback[:140]}",
+                approval_impact=f"[Bản v{next_ver} · {req.layout_style}] Thiết kế lại demo cho {domain} theo góp ý Founder: {brief_one_line[:140]}",
             )
         )
 

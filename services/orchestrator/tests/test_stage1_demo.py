@@ -239,9 +239,11 @@ def test_stage1_demo_redesign_revision_and_live_preview(tmp_path: Path, monkeypa
     assert "Gửi bản vẽ CNC ngay" in prev.text
     assert "#0b1320" in prev.text  # industrial_bold CSS
 
-    # Second redesign creates v3 without colliding with v2
+    # Second redesign with a long multi-line brief (>3000 chars) creates v3 cleanly without 422
+    long_brief = "1. Mục tiêu & đánh giá hiện trạng\n" + ("• Cải thiện UX/UI mobile, nhấn mạnh dịch vụ cốt lõi, tăng chuyển đổi B2B.\n" * 60)
+    assert len(long_brief) > 3000
     r3 = client.post(f"/stage1/demo-packs/{v2['id']}/redesign", json={
-        "feedback": "Đổi sang phong cách tối giản nền sáng",
+        "feedback": long_brief,
         "layout_style": "modern_minimal",
         "refetch_source": False,
     })

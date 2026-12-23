@@ -438,8 +438,8 @@
         <div class="kcard-meta" id="rd-target-info" style="font-size:12.5px;color:var(--navy);font-weight:600"></div>
         <input type="hidden" id="rd-pack-id" />
         <div>
-          <label for="rd-feedback">Góp ý / yêu cầu chỉnh sửa sau khi review *</label>
-          <textarea id="rd-feedback" rows="3" placeholder="VD: Nhấn mạnh năng lực chế tạo băng tải Inox và hệ thống M&E, tiêu đề hero gọn hơn, bổ sung câu hỏi FAQ về tiến độ gia công…"></textarea>
+          <label for="rd-feedback">Góp ý / yêu cầu chỉnh sửa sau khi review * <span id="rd-char-count" style="font-weight:400;color:var(--muted)">(tối đa 20.000 ký tự)</span></label>
+          <textarea id="rd-feedback" rows="6" oninput="document.getElementById('rd-char-count').textContent='('+this.value.length.toLocaleString('vi-VN')+' / 20.000 ký tự)'" placeholder="Dán toàn bộ brief hoặc góp ý chỉnh sửa: mục tiêu, bố cục, nội dung cần nhấn mạnh, FAQ…"></textarea>
         </div>
         <div class="modal-grid">
           <div>
@@ -464,7 +464,7 @@
         </div>
         <div>
           <label for="rd-cta">Nút kêu gọi hành động (CTA) chính (tùy chọn)</label>
-          <input id="rd-cta" type="text" maxlength="50" placeholder="VD: Gửi bản vẽ nhận báo giá nhanh" />
+          <input id="rd-cta" type="text" maxlength="120" placeholder="VD: Gửi bản vẽ nhận báo giá nhanh" />
         </div>
         <div class="kcard-meta" style="background:#eff6ff;padding:8px 10px;border-radius:8px;color:#1e3a8a">
           Hệ thống sẽ tự động đóng cổng duyệt bản cũ (ghi rõ lý do), dùng <strong>Gemini</strong> sinh bản Demo phiên bản mới (v+1) không bịa số liệu, mở trang xem trước ngay và tạo cổng duyệt mới.
@@ -606,8 +606,22 @@
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        if (typeof data.detail === 'string') msg = data.detail;
+        else if (Array.isArray(data.detail)) {
+          msg = data.detail.map((d) => {
+            const loc = Array.isArray(d.loc) ? d.loc.slice(1).join('.') : '';
+            return loc ? `${loc}: ${d.msg}` : (d.msg || JSON.stringify(d));
+          }).join(' | ');
+        } else if (data.detail) {
+          msg = JSON.stringify(data.detail);
+        }
+        throw new Error(msg);
+      }
       return data;
     }
 
