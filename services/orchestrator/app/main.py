@@ -92,7 +92,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.9.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.10.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,7 +115,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.9.0",
+            "version": "0.10.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -602,7 +602,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.9.0",
+            "version": "0.10.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -631,6 +631,8 @@ def create_app(
                         "design_mode": d.get("design_mode", "template"),
                         "model_used": d.get("model_used") or d.get("content_source") or "",
                         "has_reference_image": bool(d.get("has_reference_image")),
+                        "is_google_sites_template": bool(d.get("is_google_sites_template")),
+                        "reference_url": d.get("reference_url", ""),
                         "source_images_count": d.get("source_images_count", 0),
                         "layout_style": d.get("layout_style", "b2b_classic"),
                         "color_override": d.get("color_override", ""),

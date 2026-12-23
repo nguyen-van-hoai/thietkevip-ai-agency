@@ -2,8 +2,8 @@
 
 - Project: THIETKEVIP AI AGENCY
 - Operating Model: **Mô hình 4 giai đoạn khép kín (`DEC-011`)** — GĐ1 Tìm khách, Audit & Redesign Demo → GĐ2 Triển khai & Bàn giao → GĐ3 Quản lý & Bảo trì → GĐ4 Nâng cấp vòng lặp
-- Current Phase: **4-Stage Closed-Loop Complete (`v0.7.0`) — Web Kanban + Apps Script + Stage 1–4 Verified**
-- Current Milestone: M6.3 – 4-Column Kanban Control Center (`v0.7.0`), Stage 4 CR Closed-Loop Simulation (`CR-5ec74e61c1`), Multi-Tab Sheets Sync & Google Apps Script Sidebar Verified
+- Current Phase: **4-Stage Closed-Loop Complete (`v0.10.0`) — Web Kanban + Multimodal/Google Sites Redesign + Apps Script**
+- Current Milestone: M6.4 – 4-Column Kanban Control Center, Stage 4 CR Loop, Multi-Tab Sheets Sync, Apps Script Sidebar & Google Sites Full-Page Embed Integration (`v0.10.0`)
 - Last Updated: 2026-12-23
 - Overall Status: **Verified (4-Stage Production MVP + Sheets CRM_Dashboard + Apps Script) / Pending Founder Business Sign-off & WP Staging**
 
@@ -19,8 +19,8 @@
   - **Founder Control Center Kanban 4 cột (`app/static/index.html`, Cloud Run `v0.7.0`):** Hiển thị trực tiếp 4 cột giai đoạn (`GĐ1 Demo/Lead → GĐ2 Triển khai → GĐ3 Bảo trì ⇄ GĐ4 Nâng cấp`), nút quét bảo trì sống 1 chạm, form tạo CR GĐ4, nút duyệt Gate G1–G4 và các nút chuyển bước triển khai/QA/bàn giao.
   - **Vòng lặp GĐ4 Change Request (`WF12`, `app/change_request_service.py`):** Collection Firestore `change_requests/`, tính báo giá tự động (`0 ₫` trong gói cho lỗi/sửa nhỏ ≤ 1.5h hoặc `500.000 ₫/giờ`), khóa cứng Gate 4 (`change_request_quote`), chặn tự QA (`A07 → 403`), sau khi `A09`/Founder duyệt QA tự đưa dự án quay về GĐ3 `maintenance`. Đã chạy mô phỏng sống **`CR-5ec74e61c1`** trên `PRJ-SIM-9a85e38be5` (`gate4_blocked: true`, `self_qa_blocked: true`, `returned_to_stage3: true`).
   - **Google Sheets `CRM_Dashboard` + Google Apps Script Sidebar + Đồng bộ đa tab tự động (`sheets_sync.py`):** Dựng tab tổng quan `CRM_Dashboard` (vị trí đầu tiên, 100% công thức động + biểu đồ 4 giai đoạn + PDF verified), gắn bộ Apps Script `THIETKEVIP_CRM_AppsScript` (`07_GOOGLE_WORKSPACE/apps_script/`) có menu **`🚀 THIETKEVIP Agency`** & Sidebar 4 tab đã xác minh sống, và mở rộng `sync_crm.py` / `POST /crm/sync-all` đẩy tự động cả 5 tab (`Leads_CRM`, `Demo_Packs`, `Maintenance`, `Change_Requests`, `Approval_Inbox`).
-  - **Chức năng Thiết kế lại bản Demo đa phương thức (`v0.9.0`, Verified 2026-12-23):** Modal **`🔄 Thiết kế lại Demo`** hỗ trợ dán trực tiếp ảnh giao diện mẫu (**`Ctrl+V`** / tải ảnh PNG/JPG/WebP), kiểm tra link tham khảo công khai (cảnh báo ngay nếu là link `/edit` riêng tư), tự trích xuất ảnh sản phẩm/đối tác công khai từ chính website gốc (`cokhitantai.com` có 21 ảnh thật), gọi **Gemini đa phương thức** với chuỗi dự phòng `gemini-3.5-flash → gemini-2.5-flash → gemini-3.5-flash-lite` để sinh **HTML5 + CSS tùy biến hoàn toàn** (có sanitizer lọc script nguy hiểm + giữ nguyên `noindex` & banner công bố).
-  - **Kiểm thử tự động:** **50/50 tests pass** (`10` Node + `40` Python).
+  - **Chức năng Thiết kế lại bản Demo đa phương thức + Tích hợp Google Sites (`v0.10.0`, Verified 2026-12-23):** Modal **`🔄 Thiết kế lại Demo`** hỗ trợ dán ảnh mẫu (**`Ctrl+V`**), tự trích xuất & cache ảnh thật từ web gốc (21 ảnh thật trên `cokhitantai.com`), và **tự động giải mã `data-code` của Google Sites `Full-page embed` (`sites.google.com/view/...`)** lấy đầy đủ Google Fonts, Tailwind config, `.bg-tech-grid`, Lucide icons và cấu trúc Hero/Section để AI sinh HTML5 + Tailwind tùy biến theo đúng hệ thiết kế mẫu (kèm nút **📋 Copy HTML Google Sites** để dán ngược vào Google Sites). Đã xác minh trực quan sống bản **`DEMO-adce926101ff` (`v7`)** clone đúng hệ thiết kế `fomecodemo` với 14/14 ảnh thật từ `cokhitantai.com`, 20 icon Lucide và 0 rò rỉ thương hiệu mẫu.
+  - **Kiểm thử tự động:** **51/51 tests pass** (`10` Node + `41` Python).
 - [x] **100% Agent Specs (11/11):** A00–A10 đã hoàn tất đầy đủ 14 mục theo Master Plan §11 trong `03_AI_AGENTS/`.
 - [x] **Môi trường & Google Workspace B-207 (Verified):** Git `2.56.1`, Python `3.13.17`, Node `v26.15.0`, và 5/5 dịch vụ Workspace (Drive, Sheets CRM, Docs Audit, Gmail draft, Calendar `Asia/Ho_Chi_Minh`).
 - [x] **GCP & Firebase Project `thietkevip` (`493249363486`, Billing linked, Always Free prioritized) – Verified:**
@@ -29,8 +29,8 @@
   - **Pub/Sub & IAM Least Privilege:** 3 topics (`tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`); 3 Service Accounts không có Editor/Owner; `secretAccessor` gắn riêng từng secret.
   - **Secret Manager:** `psi-api-key` (v1) + `gemini-api-key` (**v2** Free Tier từ project không gắn billing `tkv-gemini-free-2026`, chỉ dùng cho dữ liệu công khai theo `RISK-011`).
   - **Google ADK LLM Reasoning (`v0.6.0`, Verified 2026-12-22):** `POST /adk/reason` (`a00_orchestrator → a03_website_audit → audit_website_tool`, `gemini-3.5-flash-lite`) đã kiểm chứng sống cả local lẫn Cloud Run.
-  - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, `v0.9.0`, revision `tkv-orchestrator-00014-z6q`):** `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`, private IAM (`403` unauth), `min=0`, `max=3`, `512Mi`, `1 vCPU`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, mount `PSI_API_KEY` + `GEMINI_API_KEY`.
-- [x] **Founder Control Center Web UI & Automated Tests:** Giao diện `/`, `/dashboard/full`, API `/stage1/demo-packs`, **45/45 automated tests pass** (`10` Node + `35` Python).
+  - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, `v0.10.0`, revision `tkv-orchestrator-00017-dts`):** `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`, private IAM (`403` unauth), `min=0`, `max=3`, `512Mi`, `1 vCPU`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, mount `PSI_API_KEY` + `GEMINI_API_KEY`.
+- [x] **Founder Control Center Web UI & Automated Tests:** Giao diện `/`, `/dashboard/full`, API `/stage1/demo-packs` (+ `/redesign` & `/preview`), **51/51 automated tests pass** (`10` Node + `41` Python).
 - [x] **GĐ2–GĐ3 Delivery, QA, Maintenance (`WF05–WF10`) & E2E Simulation (Verified 2026-12-22):** `PRJ-SIM-9a85e38be5` (`7/7` milestones, Drive 5 cấp, 3 Docs, Gmail draft, QA Round 1 Fail → Round 2 Pass, `prod_deploy` gate, WF10 live HTTP/SSL check).
 - [x] **WF04 Proposal Pilot (Verified & Approved):** `PROP-34bc41225e04` (`cokhitantai.com`, `RDS-1`, 15.000.000 ₫) đã được Founder duyệt qua Control Center (`APR-34bc41225e04`, 2026-12-22T09:25Z); Gmail draft `r-4842552334680251895` chưa gửi ra ngoài.
 

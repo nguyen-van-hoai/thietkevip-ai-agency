@@ -95,12 +95,12 @@ def run_node_audit(
 _AUDIT_UA = "ThietKeVIP-AuditBot/0.1 (+https://thietkevip.com)"
 
 
-def _robots_allows(url: str) -> tuple[bool, str]:
+def _robots_allows(url: str, timeout: float = 5.0) -> tuple[bool, str]:
     parsed = urlparse(url)
     origin = f"{parsed.scheme}://{parsed.netloc}"
     path = parsed.path or "/"
     try:
-        r = httpx.get(f"{origin}/robots.txt", headers={"user-agent": _AUDIT_UA}, timeout=10.0, follow_redirects=True)
+        r = httpx.get(f"{origin}/robots.txt", headers={"user-agent": _AUDIT_UA}, timeout=timeout, follow_redirects=True)
         if r.status_code >= 400:
             return True, f"robots.txt HTTP {r.status_code}"
         applies = False

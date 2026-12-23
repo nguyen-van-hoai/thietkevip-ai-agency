@@ -460,8 +460,8 @@
           </div>
         </div>
         <div>
-          <label for="rd-ref-url">Link website mẫu công khai (tùy chọn — không dùng link Google Sites <code>/edit</code> riêng tư)</label>
-          <input id="rd-ref-url" type="url" oninput="checkRefUrlHint(this.value)" placeholder="https://sites.google.com/view/... hoặc website mẫu công khai" />
+          <label for="rd-ref-url">Link Google Sites / Website mẫu công khai (<strong>hỗ trợ đọc trực tiếp Google Sites Full-page embed!</strong>)</label>
+          <input id="rd-ref-url" type="url" oninput="checkRefUrlHint(this.value)" placeholder="https://sites.google.com/view/fomecodemo/full-page-embed" />
           <div id="rd-ref-warn" class="kcard-meta" style="display:none;color:var(--warn);font-weight:600"></div>
         </div>
         <div class="modal-grid">
@@ -814,6 +814,18 @@
       }
     }
 
+    async function copyGoogleSitesHtml(previewPath, label) {
+      try {
+        const res = await fetch(previewPath, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const html = await res.text();
+        await navigator.clipboard.writeText(html);
+        showToast(`Đã copy mã HTML (${label})! Vào Google Sites → Chèn → Nhúng → Mã nhúng (Full-page embed) rồi bấm Ctrl+V.`, 'ok');
+      } catch (err) {
+        showToast(`Không copy được HTML: ${err.message}`, 'error');
+      }
+    }
+
     function openRedesignModal(packId, label, currentLayout, currentColor) {
       $('rd-pack-id').value = packId;
       $('rd-target-info').textContent = `Thiết kế lại từ: ${label} (${packId})`;
@@ -957,15 +969,17 @@
           ? `<span class="pill pill-purple">✨ AI HTML (${esc(x.model_used || 'Gemini')})</span>`
           : (x.model_used === 'deterministic_fallback' ? '<span class="pill pill-danger">⚠ Fallback (AI bận)</span>' : '');
         const imgBadge = x.has_reference_image ? '<span class="pill pill-info">🖼 Theo ảnh mẫu</span>' : '';
+        const gsBadge = x.is_google_sites_template ? '<span class="pill pill-ok">🌐 Google Sites mẫu</span>' : '';
         return `<div class="kcard" style="border-left:3px solid var(--c1)">
           <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)} <small style="color:var(--muted)">v${x.version || 1}</small></span>${psiBadge}</div>
           <div class="kcard-meta">${esc(x.domain)} · ${esc(layoutLabel(x.layout_style))} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
           ${cwv ? `<div class="kcard-meta">${esc(cwv)}</div>` : ''}
           ${revNote}
-          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${aiBadge}${imgBadge}</div>
+          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${aiBadge}${gsBadge}${imgBadge}</div>
           <div class="kcard-links">
             ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo Firebase ↗</a>` : ''}
             ${x.preview_path ? `<a href="${esc(x.preview_path)}" target="_blank" rel="noopener">👁 Xem trước v${x.version || 1} ↗</a>` : ''}
+            ${x.preview_path ? `<button class="btn-subtle btn-sm" onclick="copyGoogleSitesHtml('${esc(x.preview_path)}','v${x.version || 1}')">📋 Copy HTML Google Sites</button>` : ''}
             ${x.report_doc_url ? `<a href="${esc(x.report_doc_url)}" target="_blank" rel="noopener">Báo cáo Doc ↗</a>` : ''}
             <button class="btn-subtle btn-sm" onclick="openRedesignModal('${esc(x.id)}','${esc(x.company_name || x.domain)} · v${x.version || 1}','${esc(x.layout_style || 'b2b_classic')}','${esc(x.color_override || '')}')">🔄 Thiết kế lại</button>
           </div>

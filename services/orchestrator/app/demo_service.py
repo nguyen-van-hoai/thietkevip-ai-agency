@@ -38,7 +38,7 @@ from .models import (
 
 PLACEHOLDER = "[Cần khách cung cấp]"
 DEFAULT_DEMO_MODEL = "gemini-3.5-flash-lite"
-REDESIGN_HTML_MODELS = ("gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
+REDESIGN_HTML_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash")
 DEMO_TTL_DAYS = 30
 MAX_REF_IMAGE_BYTES = 4_500_000
 
@@ -134,7 +134,7 @@ def parse_site_profile(page_html: str, final_url: str) -> dict[str, Any]:
         fname = urlparse(full_u).path.rsplit("/", 1)[-1]
         hint = re.sub(r"[_\-%0-9]+", " ", re.sub(r"\.[a-z]+$", "", fname, flags=re.I)).strip()
         images.append({"url": full_u, "alt": alt, "hint": (alt or hint or fname)[:80]})
-        if len(images) >= 16:
+        if len(images) >= 24:
             break
 
     theme = meta("theme-color")
@@ -183,16 +183,32 @@ def _encode_url(u: str) -> str:
         return u
 
 
-def extract_site_profile(url: str, fetcher: Callable[[str], tuple[str, str]] | None = None) -> dict[str, Any]:
+def extract_site_profile(
+    url: str,
+    fetcher: Callable[[str], tuple[str, str]] | None = None,
+    timeout: float = 15.0,
+) -> dict[str, Any]:
     clean_url = validate_public_url(url)
     if fetcher is None:
-        allowed, note = _robots_allows(clean_url)
+        allowed, note = _robots_allows(clean_url, timeout=min(timeout, 5.0))
         if not allowed:
             raise AuditExecutionError(f"Blocked by robots.txt: {note}")
+        req_headers = {
+            "user-agent": _AUDIT_UA,
+            "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "accept-language": "vi-VN,vi;q=0.9,en;q=0.8",
+        }
         try:
-            resp = httpx.get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=25.0, follow_redirects=True)
+            resp = httpx.get(clean_url, headers=req_headers, timeout=timeout, follow_redirects=True)
         except Exception as exc:
-            raise AuditExecutionError(f"Fetch failed: {exc}") from exc
+            if clean_url.startswith("https://") and not isinstance(exc, httpx.TimeoutException):
+                try:
+                    alt_url = validate_public_url("http://" + clean_url[len("https://"):])
+                    resp = httpx.get(alt_url, headers=req_headers, timeout=timeout, follow_redirects=True)
+                except Exception:
+                    raise AuditExecutionError(f"Fetch failed: {exc}") from exc
+            else:
+                raise AuditExecutionError(f"Fetch failed: {exc}") from exc
         final_url = validate_public_url(str(resp.url))
         page_html = resp.text
     else:
@@ -392,9 +408,9 @@ def apply_grounding_guard(content: dict[str, Any], profile: dict[str, Any], fall
 def _strip_code_fence(text: str) -> str:
     t = (text or "").strip()
     if t.startswith("```"):
-        t = re.sub(r"^```(?:json)?\s*", "", t)
+        t = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", t)
         t = re.sub(r"\s*```$", "", t)
-    return t
+    return t.strip()
 
 
 def _gemini_json_call(prompt: str) -> str:
@@ -420,7 +436,7 @@ def _gemini_generate_with_fallback(
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured")
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=60_000))
 
     dedup_models: list[str] = []
     for m in models:
@@ -468,8 +484,71 @@ def detect_private_editor_url(text: str) -> str | None:
     return None
 
 
+def extract_google_sites_embed(page_html: str) -> str | None:
+    """Extract embedded HTML from Google Sites `Full-page embed` / `Embed code` (`data-code="..."`)."""
+    codes = re.findall(r'data-code="([^"]+)"', page_html or "")
+    if not codes:
+        return None
+    best = max((html_lib.unescape(c) for c in codes), key=len)
+    if "<html" in best.lower() or "<section" in best.lower() or "<style" in best.lower():
+        return best
+    return None
+
+
+def _strip_ref_img_urls(snippet: str) -> str:
+    return re.sub(
+        r'(src=["\'])https?://[^"\']+(["\'])',
+        r"\1[THAY_BANG_ANH_THAT_CUA_DOANH_NGHIEP]\2",
+        snippet or "",
+        flags=re.I,
+    )
+
+
+def extract_design_blueprint(ref_html: str, ref_url: str, is_google_sites_embed: bool = False) -> dict[str, Any]:
+    """Extract visual design system (Google Fonts, Tailwind config, custom CSS, Header & Section layout samples)."""
+    font_links = [
+        m.group(0)
+        for m in re.finditer(r'<link\b[^>]+href=["\']https://fonts\.googleapis\.com/css2\?[^"\']+["\'][^>]*>', ref_html, re.I)
+    ][:3]
+    uses_tailwind = bool(re.search(r"cdn\.tailwindcss\.com", ref_html, re.I))
+    tw_cfg_m = re.search(r"(tailwind\.config\s*=\s*\{[\s\S]{10,2500}?\}\s*;?)", ref_html, re.I)
+    tailwind_config = tw_cfg_m.group(1).strip() if tw_cfg_m else ""
+    styles = re.findall(r"<style\b[^>]*>([\s\S]*?)</style>", ref_html, re.I)
+    custom_css = "\n".join(styles).strip()[:4000]
+
+    hdr_m = re.search(r"<header\b[^>]*>[\s\S]*?</header>", ref_html, re.I)
+    header_sample = _strip_ref_img_urls(hdr_m.group(0)[:2200]) if hdr_m else ""
+
+    # Capture homepage section markup (including sections rendered inside SPA renderHome() templates)
+    sections_raw: list[str] = []
+    home_idx = ref_html.find("function renderHome")
+    scan_zone = ref_html[home_idx : home_idx + 28000] if home_idx >= 0 else ref_html
+    for sm in re.finditer(r"<section\b[^>]*>[\s\S]*?</section>", scan_zone, re.I):
+        sections_raw.append(_strip_ref_img_urls(sm.group(0)[:2200]))
+        if sum(len(x) for x in sections_raw) >= 11000 or len(sections_raw) >= 7:
+            break
+
+    ftr_m = re.search(r"<footer\b[^>]*>[\s\S]*?</footer>", ref_html, re.I)
+    footer_sample = _strip_ref_img_urls(ftr_m.group(0)[:1800]) if ftr_m else ""
+
+    prof = parse_site_profile(ref_html, ref_url)
+    return {
+        "is_google_sites_embed": is_google_sites_embed,
+        "title": prof.get("title"),
+        "brand_colors": prof.get("brand_colors"),
+        "google_fonts_links": font_links,
+        "uses_tailwind": uses_tailwind,
+        "tailwind_config": tailwind_config,
+        "custom_css": custom_css,
+        "header_sample": header_sample,
+        "sections_sample": sections_raw,
+        "footer_sample": footer_sample,
+        "headings": (prof.get("headings") or [])[:15],
+    }
+
+
 def inspect_reference_url(ref_url: str, fetcher: Callable[[str], tuple[str, str]] | None = None) -> dict[str, Any]:
-    """Safely fetch a PUBLIC inspiration URL to extract layout/palette cues; flag private /edit links clearly."""
+    """Safely fetch a PUBLIC inspiration URL (including Google Sites Full-page embed `data-code`) to extract its design system."""
     url = (ref_url or "").strip()
     if not url:
         return {"provided": False}
@@ -486,19 +565,24 @@ def inspect_reference_url(ref_url: str, fetcher: Callable[[str], tuple[str, str]
             ),
         }
     try:
-        prof = extract_site_profile(url, fetcher=fetcher)
+        clean_url = validate_public_url(url)
+        if fetcher is None:
+            resp = httpx.get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=25.0, follow_redirects=True)
+            final_url = validate_public_url(str(resp.url))
+            raw_html = resp.text
+        else:
+            raw_html, final_url = fetcher(clean_url)
+
+        embedded = extract_google_sites_embed(raw_html)
+        design_html = embedded or raw_html
+        bp = extract_design_blueprint(design_html, final_url, is_google_sites_embed=bool(embedded))
         return {
             "provided": True,
-            "url": prof["final_url"],
+            "url": final_url,
             "accessible": True,
             "is_private_editor": False,
-            "blueprint": {
-                "title": prof.get("title"),
-                "nav": prof.get("nav"),
-                "h1": prof.get("h1"),
-                "headings": (prof.get("headings") or [])[:15],
-                "brand_colors": prof.get("brand_colors"),
-            },
+            "is_google_sites_embed": bool(embedded),
+            "blueprint": bp,
         }
     except Exception as exc:
         return {
@@ -532,18 +616,43 @@ def decode_reference_image(data_b64: str) -> tuple[bytes, str] | None:
     return decoded, mime
 
 
+_UNSAFE_TW_TOKENS = ("fetch(", "xmlhttprequest", "eval(", "function(", "=>", "document.", "window.", "cookie", "localstorage", "import(", "<script")
+
+
+def _is_safe_allowed_script(script_tag: str) -> bool:
+    s = script_tag.strip()
+    if re.search(r'type=["\']application/ld\+json["\']', s, re.I):
+        return True
+    if re.fullmatch(r'<script\s+src=["\']https://cdn\.tailwindcss\.com(?:\?[^"\']*)?["\']\s*>\s*</script>', s, re.I):
+        return True
+    if re.fullmatch(r'<script\s+src=["\']https://unpkg\.com/lucide(?:@[\w.-]+)?(?:/dist/umd/lucide\.min\.js)?["\']\s*>\s*</script>', s, re.I):
+        return True
+    m = re.fullmatch(r"<script\b[^>]*>([\s\S]*?)</script>", s, re.I)
+    if m and not re.search(r"\bsrc=", s, re.I):
+        body = m.group(1).strip()
+        low = body.lower()
+        if body.startswith("tailwind.config") and not any(tok in low for tok in _UNSAFE_TW_TOKENS):
+            return True
+        if re.fullmatch(r"(?:if\s*\(\s*window\.lucide\s*\)\s*)?lucide\.createIcons\(\s*\)\s*;?", body):
+            return True
+    return False
+
+
 def sanitize_and_guard_demo_html(raw_html: str, brand_name: str, domain: str, expires_at: str) -> str:
-    """Ensure AI-generated HTML is self-contained, safe, noindex, mobile-ready, and carries demo disclosure."""
+    """Ensure AI-generated HTML is safe (allows only JSON-LD, Tailwind CDN/theme, and Lucide icons), noindex, mobile-ready, and carries demo disclosure."""
     doc = _strip_code_fence(raw_html).strip()
+    m_start = re.search(r"<!doctype\s+html|<html\b", doc, re.I)
+    if m_start and m_start.start() > 0:
+        doc = doc[m_start.start() :]
     if "<html" not in doc.lower() or "</html" not in doc.lower():
         raise ValueError("AI HTML output is incomplete")
 
-    # Strip all <script> blocks EXCEPT application/ld+json
-    def _keep_jsonld(m: re.Match[str]) -> str:
-        tag = m.group(0)
-        return tag if re.search(r'type=["\']application/ld\+json["\']', tag, re.I) else ""
-
-    doc = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", _keep_jsonld, doc, flags=re.I)
+    doc = re.sub(
+        r"<script\b[^>]*>[\s\S]*?</script>",
+        lambda m: m.group(0) if _is_safe_allowed_script(m.group(0)) else "",
+        doc,
+        flags=re.I,
+    )
     doc = re.sub(r"javascript\s*:", "#", doc, flags=re.I)
 
     # Guarantee viewport & noindex inside <head>
@@ -554,6 +663,16 @@ def sanitize_and_guard_demo_html(raw_html: str, brand_name: str, domain: str, ex
         head_inject += '<meta name="robots" content="noindex, nofollow, noarchive">\n'
     if head_inject and re.search(r"<head\b[^>]*>", doc, re.I):
         doc = re.sub(r"(<head\b[^>]*>)", r"\1\n" + head_inject, doc, count=1, flags=re.I)
+
+    # Auto-load Lucide icon runtime if markup uses data-lucide="..."
+    if re.search(r'\bdata-lucide=["\']', doc, re.I):
+        lucide_inject = ""
+        if "unpkg.com/lucide" not in doc.lower():
+            lucide_inject += '<script src="https://unpkg.com/lucide@latest"></script>\n'
+        if "lucide.createicons(" not in doc.lower():
+            lucide_inject += "<script>if(window.lucide)lucide.createIcons();</script>\n"
+        if lucide_inject and re.search(r"</body>", doc, re.I):
+            doc = re.sub(r"(</body>)", lucide_inject + r"\1", doc, count=1, flags=re.I)
 
     # Guarantee top demo disclosure banner right after <body>
     e_name = html_lib.escape(brand_name or domain, quote=True)
@@ -591,15 +710,19 @@ def generate_bespoke_demo_html(
         k: profile.get(k)
         for k in ("site_name", "domain", "final_url", "title", "description", "h1", "headings", "paragraphs", "nav", "phones", "emails", "zalo", "address")
     }
-    imgs = (profile.get("images") or [])[:14] if include_source_images else []
+    imgs = (profile.get("images") or [])[:20] if include_source_images else []
     img_block = (
-        "HÌNH ẢNH CÔNG KHAI CÓ THẬT TỪ CHÍNH WEBSITE GỐC (chỉ dùng các URL này cho <img>, KHÔNG bịa URL ảnh ngoài; "
-        "luôn thêm loading=\"lazy\" và onerror=\"this.style.display='none'\", đặt object-fit:cover đẹp mắt):\n"
+        "HÌNH ẢNH CÔNG KHAI CÓ THẬT TỪ CHÍNH WEBSITE GỐC (MỌI thẻ <img> BẮT BUỘC CHỈ dùng URL trong danh sách dưới đây — "
+        "TUYỆT ĐỐI KHÔNG dùng images.unsplash.com, pexels hay bất kỳ URL ảnh ngoài nào khác! "
+        "Dùng các ảnh slide/máy móc/sản phẩm cho Hero và lưới Sản phẩm với `aspect-[4/3] object-cover`, "
+        "và dùng các ảnh logo thương hiệu/đối tác nếu có cho dải Đối tác với `h-10 object-contain`. "
+        "Luôn thêm loading=\"lazy\" và onerror=\"this.style.display='none'\"):\n"
         + json.dumps(imgs, ensure_ascii=False)
         if imgs
-        else "KHÔNG có ảnh URL ngoài — hãy tạo điểm nhấn thị giác bằng bố cục đẹp, gradient, card hiện đại và inline SVG minh họa kỹ thuật sắc nét."
+        else "KHÔNG có ảnh URL ngoài — TUYỆT ĐỐI KHÔNG dùng images.unsplash.com hay bịa URL ảnh. Hãy tạo điểm nhấn thị giác bằng bố cục đẹp, gradient, card hiện đại, icon `data-lucide` và inline SVG minh họa kỹ thuật sắc nét."
     )
     ref_block = ""
+    uses_tw_ref = False
     if ref_image is not None:
         ref_block += (
             "\nẢNH GIAO DIỆN MẪU ĐÍNH KÈM: Hãy quan sát kỹ bố cục, cấu trúc Hero, bảng màu, tỷ lệ chữ, cách chia cột/card, "
@@ -607,7 +730,31 @@ def generate_bespoke_demo_html(
             "nhưng thay toàn bộ nội dung & hình ảnh bằng dữ liệu thật của doanh nghiệp bên dưới.\n"
         )
     if ref_info and ref_info.get("accessible") and ref_info.get("blueprint"):
-        ref_block += f"\nCẤU TRÚC WEBSITE THAM KHẢO ({ref_info.get('url')}):\n{json.dumps(ref_info['blueprint'], ensure_ascii=False)}\n"
+        rbp = ref_info["blueprint"]
+        uses_tw_ref = bool(rbp.get("uses_tailwind"))
+        ref_block += (
+            f"\nHỆ THỐNG THIẾT KẾ MẪU TRÍCH XUẤT TỪ {'GOOGLE SITES FULL-PAGE EMBED' if rbp.get('is_google_sites_embed') else 'WEBSITE MẪU'} "
+            f"({ref_info.get('url')}):\n"
+            "BẮT BUỘC SAO CHÉP CHÍNH XÁC HỆ THỐNG THIẾT KẾ NÀY (font Google Fonts, bảng màu Tailwind/CSS, nền lưới `.bg-tech-grid`, "
+            "Header sticky trắng, Hero nền tối chia 12 cột có chấm lưới nền + khối thẻ hình ảnh sản phẩm bên phải, thanh chứng thực, "
+            "section Quy trình trên nền lưới xanh nhạt, lưới Sản phẩm có ảnh thật, dải Đối tác, Giới thiệu, FAQ `<details>`, Form báo giá và Footer nền tối).\n"
+            "TUYỆT ĐỐI KHÔNG GIỮ LẠI BẤT KỲ TÊN CÔNG TY, LOGO, SỐ NĂM, DIỆN TÍCH HAY CHỨNG CHỈ NÀO CỦA WEBSITE MẪU!\n"
+            f"- Google Fonts: {json.dumps(rbp.get('google_fonts_links') or [], ensure_ascii=False)}\n"
+            f"- Dùng Tailwind CDN: {uses_tw_ref}\n"
+            f"- Tailwind config mẫu:\n{rbp.get('tailwind_config') or '(không có)'}\n"
+            f"- Custom CSS mẫu:\n{(rbp.get('custom_css') or '')[:3000]}\n"
+            f"- Header HTML mẫu:\n{(rbp.get('header_sample') or '')[:1800]}\n"
+            f"- Các Section HTML mẫu (tham khảo chính xác bố cục & class CSS, nhưng viết TĨNH trực tiếp trong <body>, KHÔNG dùng JS render):\n"
+            + "\n---\n".join((rbp.get("sections_sample") or [])[:6])[:9500]
+            + f"\n- Footer HTML mẫu:\n{(rbp.get('footer_sample') or '')[:1200]}\n"
+        )
+
+    css_rule = (
+        "2. ĐƯỢC PHÉP dùng đúng `<link>` Google Fonts của mẫu + `<script src=\"https://cdn.tailwindcss.com\"></script>` + "
+        "`<script>tailwind.config = {...};</script>` (chỉ cấu hình theme, KHÔNG viết JS logic hay `renderHome()` — toàn bộ các `<section>` phải viết HTML tĩnh trực tiếp trong `<body>` để tải tức thì và tương thích 100% với Google Sites Full-page embed!) + icon `<i data-lucide=\"...\">` (kèm `<script src=\"https://unpkg.com/lucide@latest\"></script>` và `<script>lucide.createIcons();</script>` cuối `<body>`) + `<style>` chứa `.bg-tech-grid`, `.font-tech` và hiệu ứng CSS của mẫu."
+        if uses_tw_ref
+        else "2. Tự chứa 100% CSS trong `<style>` (được phép tải Google Fonts `Be Vietnam Pro` nếu phù hợp), KHÔNG tải framework JS bên ngoài."
+    )
 
     prompt = f"""Bạn là Senior UI/UX Designer & Frontend Architect cho agency thiết kế website B2B cao cấp tại Việt Nam (THIETKEVIP).
 Hãy thiết kế MỘT trang landing page HTML5 + CSS hoàn chỉnh, đẹp mắt, sinh động, hiện đại, chuẩn chuyển đổi B2B cho doanh nghiệp: **{brand_name}** ({profile.get('final_url')}).
@@ -618,20 +765,20 @@ YÊU CẦU THIẾT KẾ LẠI TỪ FOUNDER (ƯU TIÊN CAO NHẤT — BẮT BUỘ
 THÔNG SỐ BỔ SUNG:
 - Ngành: {bp['label']} · Khách mua: {bp['buyer']}
 - Phong cách chọn: {layout_style}
-- Tông màu ưu tiên: {color_override or 'Theo ảnh mẫu (nếu có) hoặc tông màu chuyên nghiệp hợp ngành'}
+- Tông màu ưu tiên: {color_override or 'Giữ chính xác bảng màu của trang mẫu / ảnh mẫu nếu có'}
 - CTA chính ưu tiên: {cta_override or bp['cta']}
 {ref_block}
 {img_block}
 
-DỮ LIỆU CÔNG KHAI THẬT CỦA DOANH NGHIỆP (NGUỒN DUY NHẤT):
+DỮ LIỆU CÔNG KHAI THẬT CỦA DOANH NGHIỆP ĐÍCH (NGUỒN NỘI DUNG DUY NHẤT):
 {json.dumps(source_data, ensure_ascii=False)[:8500]}
 
 QUY TẮC BẮT BUỘC:
 1. Trả về DUY NHẤT mã HTML hoàn chỉnh bắt đầu bằng `<!doctype html>` và kết thúc bằng `</html>` (KHÔNG giải thích ngoài mã HTML).
-2. Tự chứa 100% CSS trong `<style>`, KHÔNG tải CDN CSS/JS bên ngoài (để tốc độ Mobile PageSpeed 95–100). Dùng font `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
-3. Thiết kế ĐẸP, SINH ĐỘNG, HIỆN ĐẠI: header gọn cố định, Hero nổi bật có hình ảnh/visual mạnh (nếu có ảnh thật hãy đưa ảnh sản phẩm/nhà xưởng vào Hero & lưới Sản phẩm/Dịch vụ; nếu có logo đối tác trong danh sách ảnh gốc thì làm dải "Khách hàng / Đối tác tiêu biểu"), thẻ dịch vụ có bóng đổ tinh tế, quy trình làm việc rõ ràng, FAQ dạng `<details>`, form nhận báo giá đầy đủ (`onsubmit="alert('Đây là bản demo – form sẽ kết nối email/CRM khi triển khai chính thức.');return false"`), và thanh gọi/Zalo/Báo giá cố định trên mobile (`@media (max-width:760px)`).
-4. TRUNG THỰC TUYỆT ĐỐI: KHÔNG bịa số năm kinh nghiệm, số dự án, chứng chỉ ISO, giải thưởng hay đánh giá khách hàng nếu không có trong NGUỒN. Chỗ thiếu dữ liệu ghi `{PLACEHOLDER}`.
-5. Bắt buộc có `<html lang="vi">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="robots" content="noindex, nofollow, noarchive">`, đúng 1 thẻ `<h1>`, và 1 block `<script type="application/ld+json">` chuẩn Organization. KHÔNG viết `<script>` JS khác.
+{css_rule}
+3. Thiết kế ĐẸP, SINH ĐỘNG, CHUYÊN NGHIỆP như bản mẫu: Header sticky (thêm `whitespace-nowrap` cho các link menu để không xuống dòng trên desktop), Hero nổi bật có ảnh sản phẩm/máy móc thật bên phải (dùng URL ảnh thật trong danh sách), lưới Sản phẩm/Dịch vụ có ảnh thật (`aspect-[4/3] object-cover`), dải Đối tác dùng logo thật (nếu có trong danh sách ảnh gốc), Quy trình làm việc trực quan, Giới thiệu, FAQ `<details>`, Form nhận báo giá (`onsubmit="alert('Đây là bản demo – form sẽ kết nối email/CRM khi triển khai chính thức.');return false"`), Footer nền tối và thanh gọi/Zalo/Báo giá cố định trên mobile.
+4. TRUNG THỰC TUYỆT ĐỐI: KHÔNG chép bất kỳ dữ liệu nào của công ty mẫu (FOMECO, 17ha, 1974, IATF...) và KHÔNG bịa số năm kinh nghiệm, số dự án, chứng chỉ ISO hay giải thưởng nếu không có trong dữ liệu doanh nghiệp đích. Chỗ thiếu dữ liệu ghi `{PLACEHOLDER}`.
+5. Bắt buộc có `<html lang="vi">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="robots" content="noindex, nofollow, noarchive">`, đúng 1 thẻ `<h1>`, và 1 block `<script type="application/ld+json">` chuẩn Organization. KHÔNG viết `<script>` JS ứng dụng khác.
 """
     parts: list[Any] = [prompt]
     if ref_image is not None:
@@ -1014,6 +1161,24 @@ class DemoRedesignRequest(BaseModel):
         return s
 
 
+_STORED_PROFILE_KEYS = (
+    "site_name",
+    "title",
+    "description",
+    "phones",
+    "emails",
+    "zalo",
+    "address",
+    "brand_colors",
+    "word_count",
+    "logo_url",
+    "images",
+    "headings",
+    "paragraphs",
+    "nav",
+)
+
+
 class DemoService:
     def __init__(self, store: Any, orchestrator: Any, out_root: Path | None = None) -> None:
         self.store = store
@@ -1070,7 +1235,7 @@ class DemoService:
             "content": content,
             "html_content": page,
             "preview_path": f"/stage1/demo-packs/{pid}/preview",
-            "profile": {k: profile.get(k) for k in ("site_name", "title", "description", "phones", "emails", "address", "brand_colors", "word_count")},
+            "profile": {k: profile.get(k) for k in _STORED_PROFILE_KEYS if profile.get(k) is not None},
             "old_audit_id": (old_audit or {}).get("audit_id"),
             "local_path": local_path,
             "demo_url": "",
@@ -1119,19 +1284,35 @@ class DemoService:
         new_pid = demo_pack_id(domain, next_ver)
         now = utc_now_iso()
 
-        # 1) Build rich grounded profile (re-fetch public site to capture images + headings + copy)
-        cached_prof = {
+        # 1) Build rich grounded profile (re-fetch public site to capture images + headings + copy; fallback to best cached data)
+        cached_prof: dict[str, Any] = {
             **(old_pack.get("profile") or {}),
             "domain": domain,
             "final_url": old_pack.get("source_url") or f"https://{domain}",
         }
+        # Inherit cached images / phones / headings from any prior pack of the same domain if missing on old_pack
+        for prior in sorted(same_domain, key=lambda x: int(x.get("version") or 1), reverse=True):
+            pp = prior.get("profile") or {}
+            for field in ("images", "phones", "emails", "headings", "paragraphs", "nav", "logo_url", "zalo", "address"):
+                if not cached_prof.get(field) and pp.get(field):
+                    cached_prof[field] = pp[field]
+
         profile = cached_prof
         if req.refetch_source:
             try:
-                profile = extract_site_profile(cached_prof["final_url"], fetcher=fetcher)
-                if not profile.get("site_name") and cached_prof.get("site_name"):
-                    profile["site_name"] = cached_prof["site_name"]
-            except Exception:
+                fetch_timeout = 6.0 if cached_prof.get("images") else 15.0
+                fetched = extract_site_profile(cached_prof["final_url"], fetcher=fetcher, timeout=fetch_timeout)
+                if not fetched.get("site_name") and cached_prof.get("site_name"):
+                    fetched["site_name"] = cached_prof["site_name"]
+                for field in ("images", "phones", "emails", "headings", "paragraphs", "address"):
+                    if not fetched.get(field) and cached_prof.get(field):
+                        fetched[field] = cached_prof[field]
+                profile = fetched
+            except Exception as exc:
+                warnings.append(
+                    f"Không tải lại trực tiếp được {cached_prof['final_url']} từ server ({type(exc).__name__}); "
+                    f"đang dùng dữ liệu đã lưu ({len(cached_prof.get('images') or [])} ảnh gốc)."
+                )
                 profile = cached_prof
 
         # 2) Generate redesigned HTML (bespoke multimodal AI HTML/CSS OR template mode)
@@ -1243,6 +1424,7 @@ class DemoService:
             "design_mode": design_mode_used,
             "model_used": model_used,
             "has_reference_image": ref_image is not None,
+            "is_google_sites_template": bool(ref_info.get("is_google_sites_embed")),
             "reference_url": ref_info.get("url", "") if ref_info.get("accessible") else "",
             "include_source_images": req.include_source_images,
             "source_images_count": len(profile.get("images") or []),
@@ -1256,7 +1438,7 @@ class DemoService:
             "content": content,
             "html_content": page,
             "preview_path": preview_path,
-            "profile": {k: profile.get(k) for k in ("site_name", "title", "description", "phones", "emails", "address", "brand_colors", "word_count")},
+            "profile": {k: profile.get(k) for k in _STORED_PROFILE_KEYS if profile.get(k) is not None},
             "old_audit_id": old_pack.get("old_audit_id"),
             "local_path": local_path,
             "demo_url": "",

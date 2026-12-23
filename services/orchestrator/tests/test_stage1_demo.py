@@ -305,15 +305,62 @@ def test_stage1_private_google_sites_edit_blocked_without_screenshot_and_bespoke
     assert len(captured_parts) == 2  # prompt + multimodal image Part!
     saved = store.get_demo_pack(res["pack"]["id"])
     html_out = saved["html_content"]
+    assert html_out.lower().startswith("<!doctype html>")
     assert "evil()" not in html_out
     assert 'application/ld+json' in html_out
     assert 'name="robots" content="noindex' in html_out
     assert "BẢN DEMO ĐỀ XUẤT" in html_out
     assert "Bản Thiết Kế Tùy Biến" in html_out
+    assert len(saved["profile"]["images"]) == 1
 
     # Direct sanitizer check
     safe = sanitize_and_guard_demo_html("<html><head></head><body><a href='javascript:alert(1)'>x</a></body></html>", "ABC", "abc.vn", "2027-01-01")
     assert "javascript:" not in safe and "BẢN DEMO ĐỀ XUẤT" in safe
+
+
+def test_google_sites_full_page_embed_extraction_and_tailwind_sanitizer():
+    import html as html_lib
+    from app.demo_service import inspect_reference_url, sanitize_and_guard_demo_html
+
+    inner = """<!DOCTYPE html><html lang="vi"><head>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { theme: { extend: { colors: { deepnavy: '#00284D', brandred: '#D71920' } } } };</script>
+    <style>.bg-tech-grid { background-color: #EDF4FB; }</style>
+    </head><body><header class="sticky top-0">Logo</header>
+    <section class="bg-deepnavy text-white"><i data-lucide="shield-check"></i><img src="https://images.unsplash.com/photo-123" alt="Ref"><h1>Mẫu Công Nghiệp</h1></section>
+    <footer class="bg-deepnavy">Footer</footer></body></html>"""
+    google_sites_shell = f'<html><body><div data-code="{html_lib.escape(inner, quote=True)}"></div></body></html>'
+
+    info = inspect_reference_url(
+        "https://sites.google.com/view/sampledemo/full-page-embed",
+        fetcher=lambda u: (google_sites_shell, u),
+    )
+    assert info["accessible"] is True
+    assert info["is_google_sites_embed"] is True
+    bp = info["blueprint"]
+    assert bp["uses_tailwind"] is True
+    assert "#00284D" in bp["tailwind_config"]
+    assert ".bg-tech-grid" in bp["custom_css"]
+    assert len(bp["google_fonts_links"]) == 1
+    assert len(bp["sections_sample"]) == 1
+    assert "images.unsplash.com" not in bp["sections_sample"][0]
+    assert "[THAY_BANG_ANH_THAT_CUA_DOANH_NGHIEP]" in bp["sections_sample"][0]
+
+    # Sanitizer strips ```html fence, keeps safe Tailwind CDN + pure tailwind.config, auto-injects Lucide for data-lucide, strips malicious JS
+    mixed = "```html\n" + inner.replace(
+        "</body>",
+        "<script>tailwind.config = { x: fetch('https://evil.test') };</script><script>alert(1)</script></body>",
+    ) + "\n```"
+    cleaned = sanitize_and_guard_demo_html(mixed, "Cơ Khí ABC", "abc.vn", "2027-01-22")
+    assert cleaned.lower().startswith("<!doctype html>")
+    assert 'https://cdn.tailwindcss.com' in cleaned
+    assert "#00284D" in cleaned
+    assert "https://unpkg.com/lucide@latest" in cleaned
+    assert "lucide.createIcons()" in cleaned
+    assert "evil.test" not in cleaned and "alert(1)" not in cleaned
+    assert "BẢN DEMO ĐỀ XUẤT" in cleaned
+
 
 
 
