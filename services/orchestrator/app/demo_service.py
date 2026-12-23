@@ -1147,6 +1147,25 @@ class DemoApproveVersionRequest(BaseModel):
     note: str = Field(default="", max_length=1000)
 
 
+class BuildDemoFromLeadRequest(BaseModel):
+    lead_id: str = Field(min_length=4, max_length=80)
+    design_mode: Literal["ai_custom", "template"] = "ai_custom"
+    layout_style: Literal["b2b_classic", "modern_minimal", "industrial_bold"] = "b2b_classic"
+    color_override: str = Field(default="", max_length=16)
+    cta_override: str = Field(default="", max_length=120)
+    reference_url: str = Field(default="", max_length=1000)
+    feedback: str = Field(default="", max_length=20000)
+    include_source_images: bool = True
+
+    @field_validator("color_override")
+    @classmethod
+    def valid_hex_or_empty(cls, v: str) -> str:
+        s = (v or "").strip()
+        if s and not re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+            raise ValueError("color_override phải là mã hex dạng #RRGGBB hoặc để trống")
+        return s
+
+
 class DemoRedesignRequest(BaseModel):
     feedback: str = Field(min_length=5, max_length=20000)
     design_mode: Literal["ai_custom", "template"] = "ai_custom"
@@ -1254,6 +1273,236 @@ class DemoService:
         self.store.put_demo_pack(pid, pack)
         self.store.append_event({"timestamp": pack["created_at"], "type": "demo.built", "severity": "info", "actor": "A06", "target_ref": pid, "details": f"{profile['domain']} v{version} ({layout_style})"})
         return {"deduplicated": False, "pack": pack}
+
+    def _sync_lead_after_demo(
+        self,
+        lead_id: str | None,
+        *,
+        domain: str,
+        next_action: str,
+        profile: dict[str, Any] | None = None,
+        activity_note: str = "",
+    ) -> None:
+        if not lead_id:
+            return
+        lead = self.store.get_lead(lead_id)
+        if lead is None:
+            return
+        now = utc_now_iso()
+        if next_action:
+            lead.next_action = next_action
+        if profile and not lead.primary_contact:
+            parts: list[str] = []
+            emails = profile.get("emails") or []
+            phones = profile.get("phones") or []
+            if emails:
+                parts.append(str(emails[0]))
+            if phones:
+                parts.append(str(phones[0]))
+            if parts:
+                lead.primary_contact = " | ".join(parts)
+        if activity_note:
+            entry = {"timestamp": now, "actor": "A06", "channel": "demo", "note": activity_note}
+            lead.activity_log = ([entry] + list(lead.activity_log or []))[:50]
+        lead.updated_at = now
+        lead.version += 1
+        self.store.put_lead(lead)
+
+    def build_from_lead(
+        self,
+        req: BuildDemoFromLeadRequest,
+        llm: Callable[[str], str] | None = None,
+        fetcher: Callable[[str], tuple[str, str]] | None = None,
+        html_llm: Callable[[list[Any]], tuple[str, str]] | None = None,
+    ) -> dict[str, Any]:
+        """Build a brand-new Stage 1 Demo directly from an existing Lead in Firestore & open Gate 1."""
+        lead = self.store.get_lead(req.lead_id)
+        if lead is None:
+            raise KeyError(f"Lead {req.lead_id} not found")
+        domain = lead.domain
+        source_url = lead.source_url if lead.source_url.startswith(("http://", "https://")) else f"https://{domain}"
+        same_domain = [p for p in self.store.all_demo_packs() if p.get("domain") == domain]
+        next_ver = max([int(p.get("version") or 1) for p in same_domain], default=0) + 1
+        pid = demo_pack_id(domain, next_ver)
+        now = utc_now_iso()
+        expires = (datetime.now(timezone.utc) + timedelta(days=DEMO_TTL_DAYS)).isoformat()
+
+        warnings: list[str] = []
+        ref_info = inspect_reference_url(req.reference_url.strip(), fetcher=fetcher) if req.reference_url.strip() else {"provided": False}
+        if ref_info.get("is_private_editor"):
+            raise ValueError(ref_info["warning"])
+        if ref_info.get("warning"):
+            warnings.append(ref_info["warning"])
+
+        try:
+            profile = extract_site_profile(source_url, fetcher=fetcher, timeout=15.0)
+        except Exception as exc:
+            warnings.append(f"Không quét trực tiếp được {source_url} ({type(exc).__name__}); dựng demo từ hồ sơ Lead.")
+            profile = {
+                "final_url": source_url,
+                "domain": domain,
+                "site_name": lead.company_name,
+                "title": lead.company_name,
+                "description": "",
+                "h1": [lead.company_name],
+                "headings": [],
+                "paragraphs": [],
+                "nav": [],
+                "phones": [],
+                "emails": [],
+                "zalo": "",
+                "address": lead.province,
+                "logo_url": "",
+                "images": [],
+                "brand_colors": [],
+                "word_count": 0,
+            }
+        if not profile.get("site_name"):
+            profile["site_name"] = lead.company_name
+
+        niche_val = lead.niche.value if hasattr(lead.niche, "value") else str(lead.niche)
+        brief = req.feedback.strip() or f"Thiết kế bản Redesign Demo B2B chuẩn chuyển đổi, tối ưu di động và rõ lợi ích kinh doanh cho {lead.company_name}."
+        has_gemini = bool((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip())
+        design_mode_used = req.design_mode
+        content = fallback_redesign_content(profile, niche_val)
+        content["brand_name"] = lead.company_name
+
+        if req.design_mode == "ai_custom" and (html_llm is not None or has_gemini):
+            page, model_used = generate_bespoke_demo_html(
+                profile,
+                niche_val,
+                brief,
+                expires,
+                layout_style=req.layout_style,
+                color_override=req.color_override,
+                cta_override=req.cta_override,
+                include_source_images=req.include_source_images,
+                ref_info=ref_info,
+                html_llm=html_llm,
+            )
+            title_m = re.search(r"<h1\b[^>]*>([\s\S]*?)</h1>", page, re.I)
+            content["source"] = f"gemini_html:{model_used}"
+            if title_m:
+                content["hero_title"] = _clean(title_m.group(1))[:140]
+        else:
+            design_mode_used = "template"
+            content = build_redesign_content(profile, niche=niche_val, llm=llm, feedback=brief, cta_override=req.cta_override)
+            content["brand_name"] = content.get("brand_name") or lead.company_name
+            page = render_demo_html(content, profile, expires, color_override=req.color_override, layout_style=req.layout_style)
+            model_used = content.get("source", "template")
+
+        preview_path = f"/stage1/demo-packs/{pid}/preview"
+        local_path = ""
+        try:
+            out_dir = self.out_root / pid
+            out_dir.mkdir(parents=True, exist_ok=True)
+            html_file = out_dir / "index.html"
+            html_file.write_text(page, encoding="utf-8")
+            local_path = str(html_file)
+        except OSError:
+            local_path = ""
+
+        # Supersede any prior pending Gate 1 on same domain cleanly
+        for other in same_domain:
+            o_apr_id = other.get("approval_id")
+            if o_apr_id:
+                o_apr = self.store.get_approval(o_apr_id)
+                if o_apr is not None and o_apr.status == ApprovalStatus.PENDING:
+                    self.orchestrator.decide_approval(
+                        o_apr_id,
+                        ApprovalDecisionRequest(
+                            actor="founder",
+                            decision=ApprovalStatus.REJECTED,
+                            note=f"Tạo bản demo mới {pid} (v{next_ver})",
+                        ),
+                    )
+                    other["status"] = "superseded"
+                    other["superseded_by"] = pid
+                    other["updated_at"] = now
+                    self.store.put_demo_pack(other["id"], other)
+
+        task, _ = self.orchestrator.create_task(
+            TaskCreateRequest(
+                project_id=lead.id,
+                from_agent=AgentId.A06,
+                to_agent=AgentId.A10,
+                task_type="send_redesign_demo",
+                priority=Priority.HIGH,
+                input_reference=preview_path,
+                expected_output=f"founder_approved_demo_v{next_ver}",
+                acceptance_criteria=["metrics_measured_not_fabricated", "demo_noindex_private"],
+                idempotency_key=f"stage1:{pid}",
+                requires_approval_action="send_redesign_demo",
+                approval_impact=f"[Bản v{next_ver} · {design_mode_used}] Dựng Demo mới từ Lead cho {lead.company_name} ({domain})",
+            )
+        )
+        old_audit = self.store.get_audit(lead.latest_audit_id) if lead.latest_audit_id else None
+        stub_comp = compare_audits(old_audit, None)
+        outreach_md = render_demo_outreach_draft_markdown(profile, stub_comp, preview_path, brand_name=lead.company_name)
+
+        pack = {
+            "id": pid,
+            "schema": "demo_pack/v1",
+            "stage": 1,
+            "domain": domain,
+            "source_url": profile["final_url"],
+            "lead_id": lead.id,
+            "niche": niche_val,
+            "version": next_ver,
+            "design_mode": design_mode_used,
+            "model_used": model_used,
+            "has_reference_image": False,
+            "is_google_sites_template": bool(ref_info.get("is_google_sites_embed")),
+            "reference_url": ref_info.get("url", "") if ref_info.get("accessible") else "",
+            "include_source_images": req.include_source_images,
+            "source_images_count": len(profile.get("images") or []),
+            "layout_style": req.layout_style,
+            "color_override": req.color_override,
+            "cta_override": req.cta_override,
+            "revision_feedback": req.feedback.strip(),
+            "warnings": warnings,
+            "channel_id": f"d-{pid[5:13].lower()}-{secrets.token_hex(3)}",
+            "content_source": content.get("source"),
+            "content": content,
+            "html_content": page,
+            "email_markdown": outreach_md.replace("{{PROPOSAL_DOC_URL}}", "(Chưa xuất Google Doc so sánh — chạy --publish-pack khi cần)"),
+            "preview_path": preview_path,
+            "profile": {k: profile.get(k) for k in _STORED_PROFILE_KEYS if profile.get(k) is not None},
+            "old_audit_id": lead.latest_audit_id,
+            "local_path": local_path,
+            "demo_url": "",
+            "report_doc_url": "",
+            "expires_at": expires,
+            "approval_id": task.approval_id,
+            "task_id": task.task_id,
+            "status": "awaiting_founder_approval",
+            "created_by": "A06",
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.store.put_demo_pack(pid, pack)
+        self._sync_lead_after_demo(
+            lead.id,
+            domain=domain,
+            next_action=f"Duyệt Gate 1 ({task.approval_id}) cho bản Demo v{next_ver} ({domain})",
+            profile=profile,
+            activity_note=f"Tạo bản Demo v{next_ver} ({pid}, {model_used})",
+        )
+        self.store.append_event({
+            "timestamp": now,
+            "type": "demo.built",
+            "severity": "info",
+            "actor": "A06",
+            "target_ref": pid,
+            "details": f"{domain} v{next_ver} from lead {lead.id} ({design_mode_used}, model={model_used})",
+        })
+        return {
+            "pack": {k: v for k, v in pack.items() if k != "html_content"},
+            "preview_path": preview_path,
+            "approval_id": task.approval_id,
+            "model_used": model_used,
+            "warnings": warnings,
+        }
 
     def request_redesign(
         self,
@@ -1417,6 +1666,13 @@ class DemoService:
             )
         )
 
+        outreach_md = old_pack.get("email_markdown") or render_demo_outreach_draft_markdown(
+            profile,
+            old_pack.get("comparison") or compare_audits(None, None),
+            old_pack.get("demo_url") or preview_path,
+            brand_name=str(content.get("brand_name") or profile.get("site_name") or domain),
+        ).replace("{{PROPOSAL_DOC_URL}}", old_pack.get("report_doc_url") or preview_path)
+
         new_pack = {
             "id": new_pid,
             "schema": "demo_pack/v1",
@@ -1443,12 +1699,13 @@ class DemoService:
             "content_source": content.get("source"),
             "content": content,
             "html_content": page,
+            "email_markdown": outreach_md,
             "preview_path": preview_path,
             "profile": {k: profile.get(k) for k in _STORED_PROFILE_KEYS if profile.get(k) is not None},
             "old_audit_id": old_pack.get("old_audit_id"),
             "local_path": local_path,
             "demo_url": "",
-            "report_doc_url": "",
+            "report_doc_url": old_pack.get("report_doc_url", ""),
             "expires_at": expires,
             "approval_id": task.approval_id,
             "task_id": task.task_id,
@@ -1458,6 +1715,13 @@ class DemoService:
             "updated_at": now,
         }
         self.store.put_demo_pack(new_pid, new_pack)
+        self._sync_lead_after_demo(
+            old_pack.get("lead_id"),
+            domain=domain,
+            next_action=f"Duyệt Gate 1 ({task.approval_id}) cho bản Demo v{next_ver} ({domain})",
+            profile=profile,
+            activity_note=f"Thiết kế lại Demo sang v{next_ver} ({new_pid}, {model_used})",
+        )
         self.store.append_event({
             "timestamp": now,
             "type": "demo.redesign_created",
@@ -1575,6 +1839,13 @@ class DemoService:
         updated["superseded_by"] = ""
         updated["updated_at"] = now
         self.store.put_demo_pack(pack_id, updated)
+        self._sync_lead_after_demo(
+            updated.get("lead_id"),
+            domain=domain,
+            next_action=f"Đã duyệt bản Demo v{target_ver} — gửi khách & hẹn trao đổi 20 phút",
+            profile=updated.get("profile"),
+            activity_note=f"Founder phê duyệt bản Demo v{target_ver} ({pack_id})",
+        )
         self.store.append_event({
             "timestamp": now,
             "type": "demo.version_approved",

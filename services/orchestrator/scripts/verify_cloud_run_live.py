@@ -35,7 +35,7 @@ def main() -> None:
     headers = {"Authorization": f"Bearer {get_id_token()}"}
 
     ui = httpx.get(f"{SERVICE_URL}/", headers=headers, timeout=60)
-    assert ui.status_code == 200 and "Founder Control Center" in ui.text, f"UI check failed: {ui.status_code}"
+    assert ui.status_code == 200 and "THIETKEVIP AI AGENCY" in ui.text, f"UI check failed: {ui.status_code}"
 
     h = httpx.get(f"{SERVICE_URL}/health", headers=headers, timeout=60)
     assert h.status_code == 200, f"/health failed: {h.status_code} {h.text}"

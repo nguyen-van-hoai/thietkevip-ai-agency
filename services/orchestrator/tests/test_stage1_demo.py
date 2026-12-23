@@ -414,6 +414,76 @@ def test_stage1_select_specific_version_to_approve(tmp_path: Path, monkeypatch):
     assert sum(1 for x in store.all_demo_packs() if x.get("status") == "approved_to_send") == 1
 
 
+def test_crm_lead_update_activity_log_and_build_demo_from_lead(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.crm_models import LeadIngestRequest, LeadNiche
+    from app.demo_service import BuildDemoFromLeadRequest
+    from app.main import create_app
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    store = StateStore()
+    app = create_app(store=store)
+    app.state.demos.out_root = tmp_path
+    ing = app.state.sales.ingest_lead(
+        LeadIngestRequest(
+            legal_name="Công ty TNHH Cơ khí ABC",
+            website="https://abc.vn",
+            niche=LeadNiche.SAN_XUAT_B2B,
+            province="Bình Dương",
+            source_url="https://abc.vn",
+        )
+    )
+    lead_id = ing["lead"]["id"]
+    client = TestClient(app)
+
+    # Invalid follow_up_date rejected (422)
+    assert client.patch(f"/leads/{lead_id}", json={"follow_up_date": "23/12/2026"}).status_code == 422
+
+    # Founder updates contact, follow-up date, estimated value & logs a call
+    r_upd = client.patch(
+        f"/leads/{lead_id}",
+        json={
+            "status": "contacted",
+            "contact_person": "Anh Hùng – Giám đốc",
+            "primary_contact": "sales@abc.vn | 0908111222",
+            "follow_up_date": "2026-12-26",
+            "estimated_value_vnd": 15000000,
+            "notes": "Cần redesign website catalog CNC",
+            "log_channel": "call",
+            "log_note": "Đã gọi giới thiệu và xin gửi bản Demo",
+        },
+    )
+    assert r_upd.status_code == 200
+    ld = r_upd.json()
+    assert ld["status"] == "contacted"
+    assert ld["contact_person"] == "Anh Hùng – Giám đốc"
+    assert ld["estimated_value_vnd"] == 15000000
+    assert len(ld["activity_log"]) == 1 and ld["activity_log"][0]["channel"] == "call"
+
+    # Build Stage 1 Demo directly from Lead (auto-opens Gate 1 + updates lead.next_action & activity_log)
+    res = app.state.demos.build_from_lead(
+        BuildDemoFromLeadRequest(lead_id=lead_id, design_mode="template"),
+        llm=lambda _: "x",
+        fetcher=lambda u: (SAMPLE, u),
+    )
+    assert res["pack"]["version"] == 1
+    assert res["pack"]["lead_id"] == lead_id
+    assert res["pack"]["status"] == "awaiting_founder_approval"
+    assert "Từ chối" in res["pack"]["email_markdown"]
+    updated_lead = store.get_lead(lead_id)
+    assert res["approval_id"] in updated_lead.next_action
+    assert len(updated_lead.activity_log) == 2
+
+    # Dashboard returns new CRM fields & pipeline_value_vnd
+    dash = client.get("/dashboard/full").json()
+    assert dash["version"] == "0.12.0"
+    assert "pipeline_value_vnd" in dash["business"]
+    assert dash["business"]["leads"][0]["contact_person"] == "Anh Hùng – Giám đốc"
+
+
+
 
 
 

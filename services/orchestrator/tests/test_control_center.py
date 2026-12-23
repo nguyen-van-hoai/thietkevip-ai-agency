@@ -12,7 +12,7 @@ def test_cc_01_root_serves_control_center_html():
     res = client.get("/")
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
-    assert "Founder Control Center" in res.text
+    assert "THIETKEVIP AI AGENCY" in res.text
     assert "/dashboard/full" in res.text
     assert "/approvals/" in res.text
     assert "/stage4/change-requests" in res.text

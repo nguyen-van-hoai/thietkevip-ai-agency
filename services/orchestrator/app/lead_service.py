@@ -16,6 +16,7 @@ from .crm_models import (
     LeadNiche,
     LeadRecord,
     LeadStatus,
+    LeadUpdateRequest,
     QualifyLeadRequest,
     classify_contact_personal,
     company_id_for_domain,
@@ -217,13 +218,13 @@ class SalesEngineService:
             lead.status = LeadStatus.DISQUALIFIED if lead_class == LeadClass.D else LeadStatus.QUALIFIED
 
         if lead_class == LeadClass.A:
-            lead.next_action = "Priority A: Review audit & draft personalized outreach (Founder approval required)"
+            lead.next_action = "Ưu tiên A: Rà soát audit & tạo bản Demo đề xuất"
         elif lead_class == LeadClass.B:
-            lead.next_action = "Priority B: Full multi-page audit & prepare Founder review"
+            lead.next_action = "Ưu tiên B: Audit chi tiết & chuẩn bị bản Demo"
         elif lead_class == LeadClass.C:
-            lead.next_action = "Priority C: Keep in nurture queue"
+            lead.next_action = "Ưu tiên C: Theo dõi & chăm sóc định kỳ"
         else:
-            lead.next_action = "Do not prioritize (<40)"
+            lead.next_action = "Không ưu tiên (<40 điểm)"
 
         lead.updated_at = utc_now_iso()
         lead.version += 1
@@ -277,6 +278,72 @@ class SalesEngineService:
             "lead": qualified["lead"],
             "audit_summary": qualified["audit_summary"],
         }
+
+    def update_lead(self, lead_id: str, req: LeadUpdateRequest) -> LeadRecord:
+        lead = self.store.get_lead(lead_id)
+        if lead is None:
+            raise NotFoundError(f"Lead {lead_id} not found")
+        now = utc_now_iso()
+        changed: list[str] = []
+
+        if req.status is not None and req.status != lead.status:
+            changed.append(f"status:{lead.status.value}->{req.status.value}")
+            lead.status = req.status
+        if req.niche is not None and req.niche != lead.niche:
+            changed.append(f"niche:{req.niche.value}")
+            lead.niche = req.niche
+        if req.province is not None:
+            p = req.province.strip()
+            if p and p != lead.province:
+                changed.append(f"province:{p}")
+                lead.province = p
+        if req.primary_contact is not None:
+            pc = req.primary_contact.strip()
+            if pc != lead.primary_contact:
+                changed.append("primary_contact")
+                lead.primary_contact = pc
+        if req.contact_person is not None:
+            cp = req.contact_person.strip()
+            if cp != lead.contact_person:
+                changed.append("contact_person")
+                lead.contact_person = cp
+        if req.next_action is not None:
+            na = req.next_action.strip()
+            if na != lead.next_action:
+                changed.append("next_action")
+                lead.next_action = na
+        if req.follow_up_date is not None and req.follow_up_date != lead.follow_up_date:
+            changed.append(f"follow_up:{req.follow_up_date or 'cleared'}")
+            lead.follow_up_date = req.follow_up_date
+        if req.estimated_value_vnd is not None and req.estimated_value_vnd != lead.estimated_value_vnd:
+            changed.append(f"est_vnd:{req.estimated_value_vnd}")
+            lead.estimated_value_vnd = req.estimated_value_vnd
+        if req.notes is not None and req.notes.strip() != lead.notes:
+            changed.append("notes")
+            lead.notes = req.notes.strip()
+
+        if req.log_note and req.log_note.strip():
+            entry = {
+                "timestamp": now,
+                "actor": req.actor,
+                "channel": req.log_channel,
+                "note": req.log_note.strip(),
+            }
+            lead.activity_log = ([entry] + list(lead.activity_log or []))[:50]
+            changed.append(f"log:{req.log_channel}")
+
+        lead.updated_at = now
+        lead.version += 1
+        self.store.put_lead(lead)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "lead.updated",
+            "severity": "info",
+            "actor": req.actor,
+            "target_ref": lead.id,
+            "details": f"{lead.domain}: {', '.join(changed) or 'no_change'}",
+        })
+        return lead
 
     def list_leads(
         self,

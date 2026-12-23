@@ -11,13 +11,14 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
-from .audit_bridge import AuditExecutionError, AuditInputError, run_node_audit, validate_public_url
+from .audit_bridge import AuditExecutionError, AuditInputError, run_audit_auto, validate_public_url
 from .crm_models import (
     DiscoverWebsiteLeadRequest,
     LeadClass,
     LeadIngestRequest,
     LeadNiche,
     LeadStatus,
+    LeadUpdateRequest,
     QualifyLeadRequest,
 )
 from .delivery_service import (
@@ -37,7 +38,7 @@ from .change_request_service import (
     Stage4CRCreateRequest,
     Stage4CRStartRequest,
 )
-from .demo_service import DemoApproveVersionRequest, DemoRedesignRequest, DemoService, render_demo_html
+from .demo_service import BuildDemoFromLeadRequest, DemoApproveVersionRequest, DemoRedesignRequest, DemoService, render_demo_html
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
 from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
@@ -84,7 +85,7 @@ def create_app(
             state_file = os.getenv("TKV_STATE_FILE")
             store = StateStore(Path(state_file) if state_file else None)
     engine = OrchestratorEngine(store)
-    runner = audit_runner or run_node_audit
+    runner = audit_runner or run_audit_auto
     sales = SalesEngineService(store=store, audit_runner=runner)
     proposals = ProposalService(store=store, orchestrator=engine, workspace_publisher=workspace_publisher)
     delivery = DeliveryService(store=store, orchestrator=engine)
@@ -92,7 +93,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.11.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.12.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,7 +116,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.11.0",
+            "version": "0.12.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -273,6 +274,15 @@ def create_app(
         items = sales.list_leads(niche=niche, lead_class=lead_class, status=status)
         return {"count": len(items), "leads": [x.model_dump() for x in items]}
 
+    @app.patch("/leads/{lead_id}")
+    def update_lead(lead_id: str, req: LeadUpdateRequest) -> dict[str, Any]:
+        try:
+            return sales.update_lead(lead_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
     @app.post("/leads/{lead_id}/qualify")
     def qualify_lead(lead_id: str, req: QualifyLeadRequest) -> dict[str, Any]:
         try:
@@ -392,6 +402,17 @@ def create_app(
                 "Referrer-Policy": "no-referrer",
             },
         )
+
+    @app.post("/stage1/demo-packs/build-from-lead")
+    def build_demo_from_lead(req: BuildDemoFromLeadRequest) -> dict[str, Any]:
+        try:
+            return demos.build_from_lead(req)
+        except KeyError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
 
     @app.post("/stage1/demo-packs/{pack_id}/redesign")
     def redesign_demo_pack(pack_id: str, req: DemoRedesignRequest) -> dict[str, Any]:
@@ -617,7 +638,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.11.0",
+            "version": "0.12.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -635,6 +656,7 @@ def create_app(
                 "customers_total": len(live_customers),
                 "active_projects": len(live_projs),
                 "simulation_projects": len(sim_projs),
+                "pipeline_value_vnd": pipeline_vnd,
                 "revenue_vnd": 0,
                 "outstanding_payments_vnd": 0,
                 "leads": [l.model_dump() for l in leads],
@@ -660,6 +682,7 @@ def create_app(
                         "preview_path": d.get("preview_path") or f"/stage1/demo-packs/{d.get('id')}/preview",
                         "report_doc_url": d.get("report_doc_url", ""),
                         "email_draft_id": d.get("email_draft_id", ""),
+                        "email_markdown": d.get("email_markdown", ""),
                         "approval_id": d.get("approval_id"),
                         "status": d.get("status"),
                         "expires_at": d.get("expires_at"),
@@ -732,7 +755,9 @@ def create_app(
                         "drive_folder_url": p.drive_folder_url,
                         "brief_doc_url": p.brief_doc_url,
                         "ux_ui_doc_url": p.ux_ui_doc_url,
+                        "staging_url": p.staging_url,
                         "handover_doc_url": p.handover_doc_url,
+                        "prod_deploy_approval_id": p.prod_deploy_approval_id,
                         "qa_rounds": len(p.qa_reports),
                     }
                     for p in all_projs

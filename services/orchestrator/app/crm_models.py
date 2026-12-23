@@ -253,7 +253,12 @@ class LeadRecord(BaseModel):
     latest_audit_url: str = ""
     source_url: str
     collected_at: str
-    next_action: str = "Run WF02 qualification"
+    next_action: str = "Chạy kiểm toán & chấm điểm WF02"
+    contact_person: str = ""
+    follow_up_date: str = ""
+    estimated_value_vnd: int = 0
+    notes: str = ""
+    activity_log: list[dict[str, Any]] = Field(default_factory=list)
     signals: LeadSignals = Field(default_factory=LeadSignals)
     source: str = "A02"
     created_by: str = "A02"
@@ -278,6 +283,32 @@ class DiscoverWebsiteLeadRequest(BaseModel):
     signals: LeadSignals = Field(default_factory=LeadSignals)
     run_audit: bool = True
     strategy: str = Field(default="mobile", pattern="^(mobile|desktop)$")
+
+
+class LeadUpdateRequest(BaseModel):
+    """Founder CRM update: status, contact info, follow-up date, notes & interaction log."""
+    status: LeadStatus | None = None
+    niche: LeadNiche | None = None
+    province: str | None = Field(default=None, max_length=80)
+    primary_contact: str | None = Field(default=None, max_length=240)
+    contact_person: str | None = Field(default=None, max_length=120)
+    next_action: str | None = Field(default=None, max_length=300)
+    follow_up_date: str | None = Field(default=None, max_length=20)
+    estimated_value_vnd: int | None = Field(default=None, ge=0, le=2_000_000_000)
+    notes: str | None = Field(default=None, max_length=4000)
+    log_note: str | None = Field(default=None, max_length=1000)
+    log_channel: str = Field(default="note", pattern="^(call|zalo|email|meeting|demo|note)$")
+    actor: str = Field(default="founder", min_length=1, max_length=64)
+
+    @field_validator("follow_up_date")
+    @classmethod
+    def valid_follow_up_date(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        s = v.strip()
+        if s and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+            raise ValueError("Ngày hẹn follow-up phải đúng định dạng YYYY-MM-DD hoặc để trống")
+        return s
 
 
 class ReverseSheetRowEdit(BaseModel):
