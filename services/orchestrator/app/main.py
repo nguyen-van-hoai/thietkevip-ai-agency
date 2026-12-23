@@ -37,7 +37,7 @@ from .change_request_service import (
     Stage4CRCreateRequest,
     Stage4CRStartRequest,
 )
-from .demo_service import DemoService
+from .demo_service import DemoRedesignRequest, DemoService, render_demo_html
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
 from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
@@ -92,7 +92,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.7.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.8.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,7 +115,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.7.0",
+            "version": "0.8.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -347,18 +347,56 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Proposal {proposal_id} not found")
         return prop.model_dump()
 
-    # --- Stage 1 (4-stage model): Redesign Demo Packs & Comparison Reports ---
+    # --- Stage 1 (4-stage model): Redesign Demo Packs, Live Preview & Revision ---
     @app.get("/stage1/demo-packs")
     def list_demo_packs() -> dict[str, Any]:
         items = sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
-        return {"count": len(items), "demo_packs": items}
+        return {"count": len(items), "demo_packs": [{k: v for k, v in it.items() if k != "html_content"} for it in items]}
 
     @app.get("/stage1/demo-packs/{pack_id}")
     def get_demo_pack(pack_id: str) -> dict[str, Any]:
         pack = store.get_demo_pack(pack_id)
         if pack is None:
             raise HTTPException(status_code=404, detail=f"Demo pack {pack_id} not found")
-        return pack
+        return {k: v for k, v in pack.items() if k != "html_content"}
+
+    @app.get("/stage1/demo-packs/{pack_id}/preview", response_class=HTMLResponse)
+    def preview_demo_pack(pack_id: str) -> HTMLResponse:
+        pack = store.get_demo_pack(pack_id)
+        if pack is None:
+            raise HTTPException(status_code=404, detail=f"Demo pack {pack_id} not found")
+        html_doc = pack.get("html_content")
+        if not html_doc:
+            lp = pack.get("local_path")
+            if lp and Path(lp).exists():
+                html_doc = Path(lp).read_text(encoding="utf-8")
+            elif pack.get("content") and pack.get("profile"):
+                prof = {**pack["profile"], "domain": pack["domain"], "final_url": pack.get("source_url") or f"https://{pack['domain']}"}
+                html_doc = render_demo_html(
+                    pack["content"],
+                    prof,
+                    str(pack.get("expires_at") or utc_now_iso()),
+                    color_override=str(pack.get("color_override") or ""),
+                    layout_style=str(pack.get("layout_style") or "b2b_classic"),
+                )
+        if not html_doc:
+            raise HTTPException(status_code=404, detail=f"No preview HTML available for {pack_id}")
+        return HTMLResponse(
+            content=html_doc,
+            headers={
+                "X-Robots-Tag": "noindex, nofollow, noarchive",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @app.post("/stage1/demo-packs/{pack_id}/redesign")
+    def redesign_demo_pack(pack_id: str, req: DemoRedesignRequest) -> dict[str, Any]:
+        try:
+            return demos.request_redesign(pack_id, req)
+        except KeyError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
 
     # --- Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance ---
     @app.post("/workflows/wf05/onboard")
@@ -562,7 +600,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.7.0",
+            "version": "0.8.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -586,10 +624,17 @@ def create_app(
                 "demo_packs": [
                     {
                         "id": d.get("id"),
+                        "version": d.get("version", 1),
+                        "parent_pack_id": d.get("parent_pack_id"),
+                        "layout_style": d.get("layout_style", "b2b_classic"),
+                        "color_override": d.get("color_override", ""),
+                        "revision_feedback": d.get("revision_feedback", ""),
+                        "revision_note": d.get("revision_note", ""),
                         "company_name": (d.get("content") or {}).get("brand_name") or (d.get("profile") or {}).get("site_name") or d.get("domain"),
                         "domain": d.get("domain"),
                         "niche": d.get("niche"),
                         "demo_url": d.get("demo_url", ""),
+                        "preview_path": d.get("preview_path") or f"/stage1/demo-packs/{d.get('id')}/preview",
                         "report_doc_url": d.get("report_doc_url", ""),
                         "email_draft_id": d.get("email_draft_id", ""),
                         "approval_id": d.get("approval_id"),

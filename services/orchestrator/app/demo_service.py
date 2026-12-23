@@ -18,13 +18,21 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from pydantic import BaseModel, Field, field_validator
 
 from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, validate_public_url
-from .models import AgentId, Priority, TaskCreateRequest, utc_now_iso
+from .models import (
+    AgentId,
+    ApprovalDecisionRequest,
+    ApprovalStatus,
+    Priority,
+    TaskCreateRequest,
+    utc_now_iso,
+)
 
 PLACEHOLDER = "[Cần khách cung cấp]"
 DEFAULT_DEMO_MODEL = "gemini-3.5-flash-lite"
@@ -248,9 +256,14 @@ def build_redesign_content(
     profile: dict[str, Any],
     niche: str | None = None,
     llm: Callable[[str], str] | None = None,
+    feedback: str = "",
+    cta_override: str = "",
+    previous_content: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate grounded Vietnamese redesign copy. Uses Gemini when a key exists, else fallback."""
     fallback = fallback_redesign_content(profile, niche)
+    if cta_override.strip():
+        fallback["primary_cta"] = cta_override.strip()[:40]
     if llm is None:
         key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
         if not key:
@@ -258,6 +271,17 @@ def build_redesign_content(
         llm = _gemini_json_call
     bp = _niche_blueprint(niche)
     source = {k: profile.get(k) for k in ("site_name", "title", "description", "h1", "headings", "paragraphs", "nav", "address")}
+    revision_block = ""
+    if feedback.strip():
+        prev_brief = ""
+        if previous_content:
+            prev_brief = f"\nBản demo trước đó (hero): {previous_content.get('hero_title', '')}\n"
+        revision_block = (
+            "\nYÊU CẦU THIẾT KẾ LẠI SAU KHI FOUNDER REVIEW (BẮT BUỘC ÁP DỤNG, NHƯNG VẪN KHÔNG ĐƯỢC BỊA SỐ LIỆU):\n"
+            f"- {feedback.strip()}\n"
+            + (f"- CTA chính ưu tiên: {cta_override.strip()}\n" if cta_override.strip() else "")
+            + prev_brief
+        )
     prompt = (
         "Bạn là chuyên gia UX writing cho website doanh nghiệp B2B Việt Nam.\n"
         f"Ngành: {bp['label']}. Khách mua chính: {bp['buyer']}. Cấu trúc gợi ý: {', '.join(bp['sections'])}.\n"
@@ -268,7 +292,8 @@ def build_redesign_content(
         f"2. Thiếu thông tin thì ghi đúng chuỗi '{PLACEHOLDER}'.\n"
         "3. services: 3-6 mục lấy từ sản phẩm/dịch vụ trong nguồn. process: 4 bước. faq: 3-4 câu, câu trả lời chưa rõ thì dùng placeholder.\n"
         "4. Trả về DUY NHẤT một JSON object đúng schema sau:\n"
-        f"{json.dumps(_CONTENT_SCHEMA_HINT, ensure_ascii=False)}\n\n"
+        f"{json.dumps(_CONTENT_SCHEMA_HINT, ensure_ascii=False)}\n"
+        f"{revision_block}\n"
         f"NGUỒN (nội dung công khai từ {profile.get('final_url')}):\n{json.dumps(source, ensure_ascii=False)[:9000]}"
     )
     try:
@@ -276,6 +301,8 @@ def build_redesign_content(
         if not isinstance(data, dict) or not data.get("hero_title") or not data.get("services"):
             raise ValueError("LLM output missing required fields")
         merged = {**fallback, **{k: v for k, v in data.items() if k in _CONTENT_SCHEMA_HINT and v}}
+        if cta_override.strip():
+            merged["primary_cta"] = cta_override.strip()[:40]
         merged["source"] = "gemini"
         return apply_grounding_guard(merged, profile, fallback)
     except Exception as exc:  # never block the pipeline on LLM failure
@@ -357,9 +384,36 @@ def _safe_color(colors: list[str]) -> str:
     return "#0b5394"
 
 
-def render_demo_html(content: dict[str, Any], profile: dict[str, Any], expires_at: str) -> str:
+LAYOUT_EXTRA_CSS: dict[str, str] = {
+    "b2b_classic": "",
+    "modern_minimal": (
+        ".hero{background:#f8fafc;color:var(--ink);border-bottom:1px solid #e2e8f0;padding:84px 0 72px}"
+        ".hero h1{border-left:5px solid var(--b);padding-left:18px;letter-spacing:-.02em}"
+        ".hero p{color:var(--mut);opacity:1}.hero .btn{background:var(--b);color:#fff;border-radius:999px}"
+        ".hero .btn.o{background:transparent;color:var(--b);border-color:var(--b);border-radius:999px}"
+        ".btn{border-radius:999px}.card,.vp{border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.04)}"
+    ),
+    "industrial_bold": (
+        "header{background:#0b1320;border-bottom:3px solid var(--b)}"
+        "header .logo,header nav a{color:#f8fafc}"
+        ".hero{background:linear-gradient(125deg,#0b1320 0%,#16243b 65%,var(--b) 100%);padding:80px 0 70px}"
+        ".hero .btn{background:var(--b);color:#fff}.card{border-left:4px solid var(--b);border-radius:6px}"
+        ".vp{background:#0f1d31;color:#f8fafc;border:0;border-top:4px solid var(--b)}.vp p{color:#cbd5e1}"
+    ),
+}
+
+
+def render_demo_html(
+    content: dict[str, Any],
+    profile: dict[str, Any],
+    expires_at: str,
+    color_override: str = "",
+    layout_style: str = "b2b_classic",
+) -> str:
     e = lambda s: html_lib.escape(str(s or ""), quote=True)  # noqa: E731
-    brand = _safe_color(profile.get("brand_colors") or [])
+    palette = ([color_override] if color_override else []) + list(profile.get("brand_colors") or [])
+    brand = _safe_color(palette)
+    extra_css = LAYOUT_EXTRA_CSS.get(layout_style, "")
     name = content.get("brand_name") or profile.get("site_name")
     phone = (profile.get("phones") or [""])[0]
     zalo = profile.get("zalo") or (f"https://zalo.me/{phone.lstrip('+')}" if phone else "")
@@ -426,6 +480,7 @@ form{{display:grid;gap:12px}}label{{font-size:14px;font-weight:600}}input,textar
 footer{{background:#0d1b2a;color:#c9d3dc;padding:28px 0 90px;font-size:14px}}
 .mbar{{position:fixed;bottom:0;left:0;right:0;display:none;gap:8px;padding:10px;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);z-index:9}}.mbar a{{flex:1;text-align:center}}
 @media(max-width:760px){{nav{{display:none}}.mbar{{display:flex}}section{{padding:44px 0}}}}
+{extra_css}
 </style></head>
 <body>
 <div class="demo">BẢN DEMO ĐỀ XUẤT do THIETKEVIP thực hiện từ nội dung công khai – không phải website chính thức của {e(name)}. Link riêng tư, hết hạn {e(expires_at[:10])}.</div>
@@ -662,6 +717,22 @@ Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 """
 
 
+class DemoRedesignRequest(BaseModel):
+    feedback: str = Field(min_length=5, max_length=1500)
+    color_override: str = Field(default="", max_length=16)
+    layout_style: Literal["b2b_classic", "modern_minimal", "industrial_bold"] = "b2b_classic"
+    cta_override: str = Field(default="", max_length=50)
+    refetch_source: bool = True
+
+    @field_validator("color_override")
+    @classmethod
+    def valid_hex_or_empty(cls, v: str) -> str:
+        s = (v or "").strip()
+        if s and not re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+            raise ValueError("color_override phải là mã hex dạng #RRGGBB hoặc để trống")
+        return s
+
+
 class DemoService:
     def __init__(self, store: Any, orchestrator: Any, out_root: Path | None = None) -> None:
         self.store = store
@@ -677,18 +748,30 @@ class DemoService:
         old_audit: dict[str, Any] | None = None,
         profile: dict[str, Any] | None = None,
         llm: Callable[[str], str] | None = None,
+        color_override: str = "",
+        layout_style: str = "b2b_classic",
+        feedback: str = "",
+        cta_override: str = "",
     ) -> dict[str, Any]:
         profile = profile or extract_site_profile(url)
         pid = demo_pack_id(profile["domain"], version)
         existing = self.store.get_demo_pack(pid)
         if existing and existing.get("status") not in ("built", None):
             return {"deduplicated": True, "pack": existing}
-        content = build_redesign_content(profile, niche=niche, llm=llm)
+        content = build_redesign_content(
+            profile, niche=niche, llm=llm, feedback=feedback, cta_override=cta_override
+        )
         expires = (datetime.now(timezone.utc) + timedelta(days=DEMO_TTL_DAYS)).isoformat()
-        page = render_demo_html(content, profile, expires)
-        out_dir = self.out_root / pid
-        out_dir.mkdir(parents=True, exist_ok=True)
-        (out_dir / "index.html").write_text(page, encoding="utf-8")
+        page = render_demo_html(content, profile, expires, color_override=color_override, layout_style=layout_style)
+        local_path = ""
+        try:
+            out_dir = self.out_root / pid
+            out_dir.mkdir(parents=True, exist_ok=True)
+            html_file = out_dir / "index.html"
+            html_file.write_text(page, encoding="utf-8")
+            local_path = str(html_file)
+        except OSError:
+            local_path = ""
         pack = {
             "id": pid,
             "schema": "demo_pack/v1",
@@ -698,12 +781,17 @@ class DemoService:
             "lead_id": lead_id,
             "niche": niche,
             "version": version,
+            "layout_style": layout_style,
+            "color_override": color_override,
+            "revision_feedback": feedback,
             "channel_id": f"d-{pid[5:13].lower()}-{secrets.token_hex(3)}",
             "content_source": content.get("source"),
             "content": content,
+            "html_content": page,
+            "preview_path": f"/stage1/demo-packs/{pid}/preview",
             "profile": {k: profile.get(k) for k in ("site_name", "title", "description", "phones", "emails", "address", "brand_colors", "word_count")},
             "old_audit_id": (old_audit or {}).get("audit_id"),
-            "local_path": str(out_dir / "index.html"),
+            "local_path": local_path,
             "demo_url": "",
             "expires_at": expires,
             "status": "built",
@@ -712,8 +800,157 @@ class DemoService:
             "updated_at": utc_now_iso(),
         }
         self.store.put_demo_pack(pid, pack)
-        self.store.append_event({"timestamp": pack["created_at"], "type": "demo.built", "severity": "info", "actor": "A06", "target_ref": pid, "details": profile["domain"]})
+        self.store.append_event({"timestamp": pack["created_at"], "type": "demo.built", "severity": "info", "actor": "A06", "target_ref": pid, "details": f"{profile['domain']} v{version} ({layout_style})"})
         return {"deduplicated": False, "pack": pack}
+
+    def request_redesign(
+        self,
+        pack_id: str,
+        req: DemoRedesignRequest,
+        llm: Callable[[str], str] | None = None,
+        fetcher: Callable[[str], tuple[str, str]] | None = None,
+    ) -> dict[str, Any]:
+        """After Founder reviews a demo, supersede v(N) and generate a grounded redesigned v(N+1) with a new Gate 1."""
+        old_pack = self.store.get_demo_pack(pack_id)
+        if old_pack is None:
+            raise KeyError(f"Demo pack {pack_id} not found")
+
+        domain = old_pack["domain"]
+        same_domain = [p for p in self.store.all_demo_packs() if p.get("domain") == domain]
+        max_ver = max([int(p.get("version") or 1) for p in same_domain] + [int(old_pack.get("version") or 1)])
+        next_ver = max_ver + 1
+        new_pid = demo_pack_id(domain, next_ver)
+        now = utc_now_iso()
+
+        # 1) Supersede old pending Gate 1 cleanly (immutable audit trail)
+        old_apr_id = old_pack.get("approval_id")
+        if old_apr_id:
+            old_apr = self.store.get_approval(old_apr_id)
+            if old_apr is not None and old_apr.status == ApprovalStatus.PENDING:
+                self.orchestrator.decide_approval(
+                    old_apr_id,
+                    ApprovalDecisionRequest(
+                        actor="founder",
+                        decision=ApprovalStatus.REJECTED,
+                        note=f"Yêu cầu thiết kế lại sang {new_pid} (v{next_ver}): {req.feedback[:180]}",
+                    ),
+                )
+
+        # Reload old_pack after approval propagation so revision_requested takes precedence
+        old_pack = self.store.get_demo_pack(pack_id) or old_pack
+        old_pack["status"] = "revision_requested"
+        old_pack["superseded_by"] = new_pid
+        old_pack["revision_note"] = req.feedback.strip()
+        old_pack["updated_at"] = now
+        self.store.put_demo_pack(pack_id, old_pack)
+
+        # 2) Build rich grounded profile (re-fetch public site if enabled, fallback to cached profile)
+        cached_prof = {
+            **(old_pack.get("profile") or {}),
+            "domain": domain,
+            "final_url": old_pack.get("source_url") or f"https://{domain}",
+        }
+        profile = cached_prof
+        if req.refetch_source:
+            try:
+                profile = extract_site_profile(cached_prof["final_url"], fetcher=fetcher)
+                if not profile.get("site_name") and cached_prof.get("site_name"):
+                    profile["site_name"] = cached_prof["site_name"]
+            except Exception:
+                profile = cached_prof
+
+        # 3) Generate grounded v(N+1) copy & redesigned HTML
+        content = build_redesign_content(
+            profile,
+            niche=old_pack.get("niche"),
+            llm=llm,
+            feedback=req.feedback,
+            cta_override=req.cta_override,
+            previous_content=old_pack.get("content"),
+        )
+        expires = (datetime.now(timezone.utc) + timedelta(days=DEMO_TTL_DAYS)).isoformat()
+        page = render_demo_html(
+            content,
+            profile,
+            expires,
+            color_override=req.color_override,
+            layout_style=req.layout_style,
+        )
+        preview_path = f"/stage1/demo-packs/{new_pid}/preview"
+        local_path = ""
+        try:
+            out_dir = self.out_root / new_pid
+            out_dir.mkdir(parents=True, exist_ok=True)
+            html_file = out_dir / "index.html"
+            html_file.write_text(page, encoding="utf-8")
+            local_path = str(html_file)
+        except OSError:
+            local_path = ""
+
+        # 4) Open fresh Gate 1 for Founder to review the redesigned version
+        task, _ = self.orchestrator.create_task(
+            TaskCreateRequest(
+                project_id=old_pack.get("lead_id"),
+                from_agent=AgentId.A06,
+                to_agent=AgentId.A10,
+                task_type="send_redesign_demo",
+                priority=Priority.HIGH,
+                input_reference=preview_path,
+                expected_output="founder_approved_redesigned_demo_v" + str(next_ver),
+                acceptance_criteria=["founder_feedback_addressed", "metrics_measured_not_fabricated", "demo_noindex_private"],
+                idempotency_key=f"stage1:{new_pid}",
+                requires_approval_action="send_redesign_demo",
+                approval_impact=f"[Bản v{next_ver} · {req.layout_style}] Thiết kế lại demo cho {domain} theo góp ý Founder: {req.feedback[:140]}",
+            )
+        )
+
+        new_pack = {
+            "id": new_pid,
+            "schema": "demo_pack/v1",
+            "stage": 1,
+            "domain": domain,
+            "source_url": profile["final_url"],
+            "lead_id": old_pack.get("lead_id"),
+            "niche": old_pack.get("niche"),
+            "version": next_ver,
+            "parent_pack_id": pack_id,
+            "layout_style": req.layout_style,
+            "color_override": req.color_override,
+            "cta_override": req.cta_override,
+            "revision_feedback": req.feedback.strip(),
+            "channel_id": f"d-{new_pid[5:13].lower()}-{secrets.token_hex(3)}",
+            "content_source": content.get("source"),
+            "content": content,
+            "html_content": page,
+            "preview_path": preview_path,
+            "profile": {k: profile.get(k) for k in ("site_name", "title", "description", "phones", "emails", "address", "brand_colors", "word_count")},
+            "old_audit_id": old_pack.get("old_audit_id"),
+            "local_path": local_path,
+            "demo_url": "",
+            "report_doc_url": "",
+            "expires_at": expires,
+            "approval_id": task.approval_id,
+            "task_id": task.task_id,
+            "status": "awaiting_founder_approval",
+            "created_by": "A06",
+            "created_at": now,
+            "updated_at": now,
+        }
+        self.store.put_demo_pack(new_pid, new_pack)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "demo.redesign_created",
+            "severity": "high",
+            "actor": "founder",
+            "target_ref": new_pid,
+            "details": f"Superseded {pack_id} -> {new_pid} (v{next_ver}, {req.layout_style}): {req.feedback[:120]}",
+        })
+        return {
+            "previous_pack_id": pack_id,
+            "pack": {k: v for k, v in new_pack.items() if k != "html_content"},
+            "preview_path": preview_path,
+            "approval_id": task.approval_id,
+        }
 
     def finalize(
         self,

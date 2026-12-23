@@ -187,3 +187,64 @@ def test_stage1_demo_pack_api_and_workspace_publish(tmp_path: Path):
     assert dash["business"]["demo_packs_total"] == 1
     assert dash["business"]["demo_packs"][0]["report_doc_url"] == "https://docs.google.com/document/d/doc-demo-1/edit"
 
+
+def test_stage1_demo_redesign_revision_and_live_preview(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    store = StateStore()
+    app = create_app(store=store)
+    app.state.demos.out_root = tmp_path
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    v1 = app.state.demos.build("https://abc.vn/", niche="manufacturing", profile=p, llm=lambda _: "x", old_audit=OLD_AUDIT)["pack"]
+    v1 = app.state.demos.finalize(v1["id"], "https://v1.web.app/", OLD_AUDIT, NEW_AUDIT)
+    v1_apr = v1["approval_id"]
+
+    client = TestClient(app)
+    # Invalid color_override rejected with 422
+    assert client.post(f"/stage1/demo-packs/{v1['id']}/redesign", json={
+        "feedback": "Đổi màu đỏ đậm hơn",
+        "color_override": "not-a-hex",
+    }).status_code == 422
+
+    # Request redesign v2 (industrial_bold + #991b1b + custom CTA)
+    r2 = client.post(f"/stage1/demo-packs/{v1['id']}/redesign", json={
+        "feedback": "Nhấn mạnh năng lực gia công CNC chính xác và khuôn mẫu, dùng bố cục công nghiệp đậm",
+        "color_override": "#991b1b",
+        "layout_style": "industrial_bold",
+        "cta_override": "Gửi bản vẽ CNC ngay",
+        "refetch_source": False,
+    })
+    assert r2.status_code == 200
+    body = r2.json()
+    v2 = body["pack"]
+    assert v2["version"] == 2
+    assert v2["parent_pack_id"] == v1["id"]
+    assert v2["status"] == "awaiting_founder_approval"
+    assert v2["approval_id"] != v1_apr
+
+    # Old v1 pack marked revision_requested & its pending Gate 1 superseded cleanly
+    assert store.get_demo_pack(v1["id"])["status"] == "revision_requested"
+    assert store.get_approval(v1_apr).status == ApprovalStatus.REJECTED
+
+    # Live preview route serves redesigned HTML with custom color, style, CTA & noindex headers
+    prev = client.get(body["preview_path"])
+    assert prev.status_code == 200
+    assert "text/html" in prev.headers["content-type"]
+    assert "noindex" in prev.headers.get("x-robots-tag", "")
+    assert "#991b1b" in prev.text
+    assert "Gửi bản vẽ CNC ngay" in prev.text
+    assert "#0b1320" in prev.text  # industrial_bold CSS
+
+    # Second redesign creates v3 without colliding with v2
+    r3 = client.post(f"/stage1/demo-packs/{v2['id']}/redesign", json={
+        "feedback": "Đổi sang phong cách tối giản nền sáng",
+        "layout_style": "modern_minimal",
+        "refetch_source": False,
+    })
+    assert r3.status_code == 200 and r3.json()["pack"]["version"] == 3
+
+

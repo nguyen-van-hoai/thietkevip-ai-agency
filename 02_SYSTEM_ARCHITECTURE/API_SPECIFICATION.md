@@ -1,4 +1,4 @@
-﻿# API Specification – Orchestrator & Control Center (v0.7.0)
+﻿# API Specification – Orchestrator & Control Center (v0.8.0)
 
 - Trạng thái: **Verified (Live trên Cloud Run `asia-southeast1` + local)** · Cập nhật: 2026-12-23
 - Base URL local: `http://127.0.0.1:8080` · Cloud Run (Phase 2): private HTTPS yêu cầu xác thực (`--no-allow-unauthenticated`).
@@ -136,8 +136,10 @@ Trả về dữ liệu trực tiếp cho cả 4 khối Master Plan §28 (`busine
 ## 6. Google ADK Reasoning (`v0.6.0`) & Stage 1 Redesign Demo (`v0.6.1`)
 
 - `POST /adk/reason`: Chạy suy luận LLM tự do qua Google ADK (`a00_orchestrator → a03_website_audit → audit_website_tool`, mặc định `gemini-3.5-flash-lite`). Trả `503` nếu chưa cấu hình `GEMINI_API_KEY`.
-- `GET /stage1/demo-packs` & `GET /stage1/demo-packs/{pack_id}`: Đọc danh sách và chi tiết gói **Redesign Demo + Báo cáo so sánh Cũ vs Mới** lưu trong Firestore `demo_packs/` (chỉ số đo thật bởi cùng Audit Engine + PSI, link Firebase Hosting preview channel `noindex` hết hạn 30 ngày, Google Doc + Gmail Draft và Gate 1 `send_redesign_demo`).
-- Script thực thi pilot/CLI: `services/orchestrator/scripts/run_stage1_demo.py <url> --niche <niche> [--lead-id ...] [--firestore] [--publish-workspace]`.
+- `GET /stage1/demo-packs` & `GET /stage1/demo-packs/{pack_id}`: Đọc danh sách và chi tiết gói **Redesign Demo + Báo cáo so sánh Cũ vs Mới** lưu trong Firestore `demo_packs/`.
+- `GET /stage1/demo-packs/{pack_id}/preview`: Trả về trang HTML xem trước bản Demo (kèm header `X-Robots-Tag: noindex, nofollow, noarchive`, bảo vệ bởi Cloud Run IAM).
+- `POST /stage1/demo-packs/{pack_id}/redesign`: Chức năng **yêu cầu thiết kế lại bản Demo sau khi Founder review** (`feedback`, `layout_style`: `b2b_classic | modern_minimal | industrial_bold`, `color_override`, `cta_override`). Tự động đóng cổng duyệt bản cũ (ghi rõ lý do), chuyển bản cũ sang `revision_requested`, dùng Gemini (kèm grounding guard) dựng phiên bản mới `v+1`, lưu HTML xem trước ngay trong Firestore và mở Gate 1 mới.
+- Script thực thi pilot/CLI: `services/orchestrator/scripts/run_stage1_demo.py <url> --niche <niche> [--lead-id ...] [--firestore] [--publish-workspace]` hoặc `--publish-pack <pack_id>` để xuất bản bản v2/v3 lên Firebase Hosting preview channel + đo PSI + Google Doc.
 
 ---
 

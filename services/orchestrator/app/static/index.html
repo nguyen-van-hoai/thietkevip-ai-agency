@@ -195,6 +195,28 @@
     }
     #toast.error { background: var(--danger); }
     #toast.ok { background: #166534; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, .55);
+      display: none; align-items: center; justify-content: center; z-index: 1100; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; max-width: 540px; width: 100%;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, .28); overflow: hidden;
+    }
+    .modal-hdr {
+      background: var(--navy); color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 15px; }
+    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-body label { font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px; }
+    .modal-body input, .modal-body select, .modal-body textarea { width: 100%; }
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-ftr {
+      padding: 12px 18px; background: #f8fafc; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
   </style>
 </head>
 <body>
@@ -405,6 +427,56 @@
 
   <div id="toast"></div>
 
+  <!-- Redesign Demo Revision Modal -->
+  <div class="modal-backdrop" id="redesign-modal" onclick="if(event.target===this)closeRedesignModal()">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h3>🔄 Yêu cầu thiết kế lại bản Demo</h3>
+        <button class="btn-ghost btn-sm" onclick="closeRedesignModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kcard-meta" id="rd-target-info" style="font-size:12.5px;color:var(--navy);font-weight:600"></div>
+        <input type="hidden" id="rd-pack-id" />
+        <div>
+          <label for="rd-feedback">Góp ý / yêu cầu chỉnh sửa sau khi review *</label>
+          <textarea id="rd-feedback" rows="3" placeholder="VD: Nhấn mạnh năng lực chế tạo băng tải Inox và hệ thống M&E, tiêu đề hero gọn hơn, bổ sung câu hỏi FAQ về tiến độ gia công…"></textarea>
+        </div>
+        <div class="modal-grid">
+          <div>
+            <label for="rd-layout">Phong cách bố cục</label>
+            <select id="rd-layout">
+              <option value="b2b_classic">Doanh nghiệp B2B chuẩn</option>
+              <option value="modern_minimal">Hiện đại tối giản (nền sáng)</option>
+              <option value="industrial_bold">Công nghiệp nổi bật (nền tối)</option>
+            </select>
+          </div>
+          <div>
+            <label for="rd-color">Tông màu chủ đạo</label>
+            <select id="rd-color">
+              <option value="">Tự động theo website gốc</option>
+              <option value="#0b5394">Xanh công nghiệp (#0b5394)</option>
+              <option value="#0f2942">Xanh Navy cao cấp (#0f2942)</option>
+              <option value="#991b1b">Đỏ kỹ thuật (#991b1b)</option>
+              <option value="#047857">Xanh năng lượng (#047857)</option>
+              <option value="#1e293b">Xám than hiện đại (#1e293b)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="rd-cta">Nút kêu gọi hành động (CTA) chính (tùy chọn)</label>
+          <input id="rd-cta" type="text" maxlength="50" placeholder="VD: Gửi bản vẽ nhận báo giá nhanh" />
+        </div>
+        <div class="kcard-meta" style="background:#eff6ff;padding:8px 10px;border-radius:8px;color:#1e3a8a">
+          Hệ thống sẽ tự động đóng cổng duyệt bản cũ (ghi rõ lý do), dùng <strong>Gemini</strong> sinh bản Demo phiên bản mới (v+1) không bịa số liệu, mở trang xem trước ngay và tạo cổng duyệt mới.
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeRedesignModal()">Hủy</button>
+        <button class="btn-primary" id="btn-submit-redesign" onclick="submitRedesignDemo()">✨ Thiết kế lại bản Demo ngay</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const $ = (id) => document.getElementById(id);
     const fmtVnd = (n) => (Number(n || 0)).toLocaleString('vi-VN') + ' ₫';
@@ -435,6 +507,7 @@
       built: 'Đã dựng Demo',
       awaiting_founder_approval: 'Chờ Founder duyệt gửi',
       approved_to_send: 'Đã duyệt gửi khách',
+      revision_requested: 'Cần thiết kế lại',
       new: 'Mới',
       qualified: 'Đạt chuẩn',
       contacted: 'Đã liên hệ',
@@ -508,16 +581,22 @@
       content_edit: 'Chỉnh sửa nội dung',
       bug_fix: 'Sửa lỗi',
     };
+    const LAYOUT_VI = {
+      b2b_classic: 'B2B chuẩn',
+      modern_minimal: 'Tối giản sáng',
+      industrial_bold: 'Công nghiệp đậm',
+    };
     const statusLabel = (st) => STATUS_VI[String(st || '').toLowerCase()] || String(st || '—');
     const actionLabel = (a) => ACTION_VI[String(a || '').toLowerCase()] || String(a || '—');
     const nicheLabel = (n) => NICHE_VI[String(n || '').toLowerCase()] || String(n || '—');
     const categoryLabel = (c) => CATEGORY_VI[String(c || '').toLowerCase()] || String(c || '—');
+    const layoutLabel = (l) => LAYOUT_VI[String(l || '').toLowerCase()] || String(l || 'B2B chuẩn');
 
     function statusPill(st) {
       const s = String(st || '').toLowerCase();
       const label = esc(statusLabel(st));
       if (['approved', 'approved_to_send', 'approved_and_verified', 'completed', 'done', 'qualified', 'ok', 'enabled', 'maintenance', 'won', 'a'].includes(s)) return `<span class="pill pill-ok">${label}</span>`;
-      if (['pending', 'needs_review', 'blocked', 'awaiting_founder_approval', 'awaiting_approval', 'warning', 'c'].includes(s)) return `<span class="pill pill-warn">${label}</span>`;
+      if (['pending', 'needs_review', 'blocked', 'awaiting_founder_approval', 'awaiting_approval', 'revision_requested', 'warning', 'c'].includes(s)) return `<span class="pill pill-warn">${label}</span>`;
       if (['in_progress', 'in_progress_console', 'proposal', 'running', 'assigned', 'built', 'contacted', 'call_booked', 'b'].includes(s)) return `<span class="pill pill-info">${label}</span>`;
       if (['rejected', 'failed', 'cancelled', 'disqualified', 'incident', 'lost', 'expired', 'd'].includes(s)) return `<span class="pill pill-danger">${label}</span>`;
       return `<span class="pill pill-muted">${label}</span>`;
@@ -630,6 +709,47 @@
       $('f-cr-summary').focus();
     }
 
+    function openRedesignModal(packId, label, currentLayout, currentColor) {
+      $('rd-pack-id').value = packId;
+      $('rd-target-info').textContent = `Thiết kế lại từ: ${label} (${packId})`;
+      $('rd-feedback').value = '';
+      $('rd-layout').value = currentLayout || 'b2b_classic';
+      $('rd-color').value = currentColor || '';
+      $('rd-cta').value = '';
+      $('redesign-modal').classList.add('open');
+      $('rd-feedback').focus();
+    }
+
+    function closeRedesignModal() {
+      $('redesign-modal').classList.remove('open');
+    }
+
+    async function submitRedesignDemo() {
+      const packId = $('rd-pack-id').value;
+      const feedback = $('rd-feedback').value.trim();
+      const layout_style = $('rd-layout').value;
+      const color_override = $('rd-color').value;
+      const cta_override = $('rd-cta').value.trim();
+      if (feedback.length < 5) return showToast('Vui lòng nhập góp ý chỉnh sửa tối thiểu 5 ký tự.', 'error');
+      const btn = $('btn-submit-redesign');
+      btn.disabled = true;
+      btn.textContent = '⏳ AI đang thiết kế lại bản mới…';
+      try {
+        const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/redesign`, {
+          feedback, layout_style, color_override, cta_override, refetch_source: true,
+        });
+        closeRedesignModal();
+        showToast(`Đã tạo bản thiết kế lại v${res.pack.version} (${res.pack.id})! Đang mở bản xem trước…`, 'ok');
+        await loadDashboard();
+        if (res.preview_path) window.open(res.preview_path, '_blank', 'noopener');
+      } catch (err) {
+        showToast(`Lỗi thiết kế lại demo: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Thiết kế lại bản Demo ngay';
+      }
+    }
+
     function render(d) {
       $('hdr-backend').textContent = `${d.storage_backend} · v${d.version}`;
       $('last-updated').textContent = `Cập nhật: ${shortTime(d.generated_at)}`;
@@ -670,10 +790,16 @@
       $('kpi-cost-sub').textContent = `Doanh thu thật: ${fmtVnd(d.business.revenue_vnd)} · Chi phí GCP: ${fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd)}`;
 
       // Approval Inbox
+      const demoByApr = new Map(demos.map((x) => [x.approval_id, x]));
       $('approval-list').innerHTML = pending.length ? pending.map((a) => {
-        const refHtml = /^https?:\/\//.test(a.target_ref || '')
-          ? `<a href="${esc(a.target_ref)}" target="_blank" rel="noopener">${esc(a.target_ref)}</a>`
-          : `<span class="mono">${esc(a.target_ref)}</span>`;
+        const refVal = a.target_ref || '';
+        const refHtml = (/^https?:\/\//.test(refVal) || refVal.startsWith('/stage1/'))
+          ? `<a href="${esc(refVal)}" target="_blank" rel="noopener">${esc(refVal)} ↗</a>`
+          : `<span class="mono">${esc(refVal)}</span>`;
+        const linkedDemo = demoByApr.get(a.approval_id);
+        const redesignBtn = (a.action_type === 'send_redesign_demo' && linkedDemo)
+          ? `<button class="btn-primary" onclick="openRedesignModal('${esc(linkedDemo.id)}','${esc(linkedDemo.company_name || linkedDemo.domain)} · v${linkedDemo.version || 1}','${esc(linkedDemo.layout_style || 'b2b_classic')}','${esc(linkedDemo.color_override || '')}')">🔄 Thiết kế lại Demo</button>`
+          : '';
         return `<div class="approval-card">
           <div class="approval-top">
             <div><span class="mono" style="font-weight:700">${esc(a.approval_id)}</span> · <span class="pill pill-warn">${esc(actionLabel(a.action_type))}</span></div>
@@ -684,6 +810,7 @@
           <div class="approval-controls">
             <input type="text" id="note-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." />
             <button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt</button>
+            ${redesignBtn}
             <button class="btn-reject" onclick="decideApproval('${esc(a.approval_id)}','rejected')">✕ Từ chối</button>
           </div>
         </div>`;
@@ -699,18 +826,22 @@
       $('cnt-s1').textContent = demos.length + leads.length;
       const demoCards = demos.map((x) => {
         const psiBadge = (x.psi_old != null && x.psi_new != null)
-          ? `<span class="pill pill-ok">PSI ${x.psi_old} → ${x.psi_new}</span>` : '';
+          ? `<span class="pill pill-ok">PSI ${x.psi_old} → ${x.psi_new}</span>` : `<span class="pill pill-info">v${x.version || 1} · ${esc(layoutLabel(x.layout_style))}</span>`;
         const cwv = (x.lcp_old != null && x.lcp_new != null)
           ? `LCP ${x.lcp_old}s→${x.lcp_new}s · CLS ${x.cls_old ?? '—'}→${x.cls_new ?? '—'} · ${x.resolved_count || 0} lỗi xử lý`
-          : '';
+          : (x.revision_feedback ? `Góp ý thiết kế lại: ${x.revision_feedback}` : '');
+        const revNote = x.revision_note ? `<div class="kcard-meta" style="color:var(--warn)">Đã yêu cầu làm lại: ${esc(x.revision_note)}</div>` : '';
         return `<div class="kcard" style="border-left:3px solid var(--c1)">
-          <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)}</span>${psiBadge}</div>
-          <div class="kcard-meta">${esc(x.domain)} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
+          <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)} <small style="color:var(--muted)">v${x.version || 1}</small></span>${psiBadge}</div>
+          <div class="kcard-meta">${esc(x.domain)} · ${esc(layoutLabel(x.layout_style))} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
           ${cwv ? `<div class="kcard-meta">${esc(cwv)}</div>` : ''}
+          ${revNote}
           <div style="margin-top:5px">${statusPill(x.status)}</div>
           <div class="kcard-links">
-            ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo ↗</a>` : ''}
+            ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo Firebase ↗</a>` : ''}
+            ${x.preview_path ? `<a href="${esc(x.preview_path)}" target="_blank" rel="noopener">👁 Xem trước v${x.version || 1} ↗</a>` : ''}
             ${x.report_doc_url ? `<a href="${esc(x.report_doc_url)}" target="_blank" rel="noopener">Báo cáo Doc ↗</a>` : ''}
+            <button class="btn-subtle btn-sm" onclick="openRedesignModal('${esc(x.id)}','${esc(x.company_name || x.domain)} · v${x.version || 1}','${esc(x.layout_style || 'b2b_classic')}','${esc(x.color_override || '')}')">🔄 Thiết kế lại</button>
           </div>
         </div>`;
       });

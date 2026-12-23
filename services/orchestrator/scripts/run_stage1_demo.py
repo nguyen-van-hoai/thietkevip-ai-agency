@@ -35,7 +35,10 @@ def deploy_preview_channel(pack: dict, ttl: str = "30d") -> str:
     if public.exists():
         shutil.rmtree(public)
     public.mkdir(parents=True)
-    shutil.copy(pack["local_path"], public / "index.html")
+    if pack.get("html_content"):
+        (public / "index.html").write_text(pack["html_content"], encoding="utf-8")
+    else:
+        shutil.copy(pack["local_path"], public / "index.html")
     # No robots.txt Disallow: it would also block our own re-audit + PSI. Non-indexing is enforced by
     # <meta name="robots" content="noindex"> + X-Robots-Tag header + unguessable expiring channel URL.
     cfg = {
@@ -69,7 +72,8 @@ def deploy_preview_channel(pack: dict, ttl: str = "30d") -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("url")
+    ap.add_argument("url", nargs="?", default="")
+    ap.add_argument("--publish-pack", default="", help="Publish an existing Firestore demo pack (e.g. v2 redesigned from Control Center) to Firebase + PSI + Docs")
     ap.add_argument("--niche", default="manufacturing")
     ap.add_argument("--lead-id", default=None)
     ap.add_argument("--version", type=int, default=1)
@@ -81,6 +85,43 @@ def main() -> None:
     store = FirestoreStore(project=FIREBASE_PROJECT) if a.firestore else StateStore(ROOT / "demo_build" / "local_state.json")
     engine = OrchestratorEngine(store)
     svc = DemoService(store, engine)
+
+    if a.publish_pack:
+        pack = store.get_demo_pack(a.publish_pack)
+        if pack is None:
+            raise SystemExit(f"Demo pack {a.publish_pack} not found")
+        target_url = pack["source_url"]
+        print(f"[1/4] Audit lại website gốc {target_url} ...", flush=True)
+        old = run_audit_auto(target_url)
+        if old.get("audit_id"):
+            store.put_audit(old["audit_id"], old)
+        print(f"[2/4] Deploy bản {pack['id']} (v{pack.get('version', 1)}) lên Firebase preview channel ...", flush=True)
+        demo_url = deploy_preview_channel(pack)
+        print(f"      {demo_url}", flush=True)
+        time.sleep(5)
+        print("[3/4] Audit bản demo mới bằng cùng công cụ ...", flush=True)
+        new = run_audit_auto(demo_url)
+        if new.get("audit_id"):
+            store.put_audit(new["audit_id"], new)
+        print("[4/4] Báo cáo so sánh + Workspace + Gate 1 ...", flush=True)
+        final = svc.finalize(
+            pack["id"], demo_url, old, new,
+            workspace_publisher=publish_workspace_artifacts if a.publish_workspace else None,
+            draft_recipient_email=a.draft_to,
+        )
+        print(json.dumps({
+            "pack_id": final["id"],
+            "version": final.get("version"),
+            "demo_url": demo_url,
+            "report_doc_url": final.get("report_doc_url", ""),
+            "email_draft_id": final.get("email_draft_id", ""),
+            "approval_id": final["approval_id"],
+            "score_rows": final["comparison"]["score_rows"],
+        }, ensure_ascii=False, indent=2))
+        return
+
+    if not a.url:
+        raise SystemExit("Provide a target URL or --publish-pack <pack_id>")
 
     print("[1/6] Audit website hiện tại ...", flush=True)
     old = run_audit_auto(a.url)
