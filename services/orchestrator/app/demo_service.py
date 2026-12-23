@@ -10,16 +10,18 @@ Any fact not found on the source site is rendered as a visible placeholder `[C�
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import html as html_lib
 import json
 import os
 import re
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Literal
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, urljoin, urlparse, urlunparse
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -36,7 +38,9 @@ from .models import (
 
 PLACEHOLDER = "[Cần khách cung cấp]"
 DEFAULT_DEMO_MODEL = "gemini-3.5-flash-lite"
+REDESIGN_HTML_MODELS = ("gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite")
 DEMO_TTL_DAYS = 30
+MAX_REF_IMAGE_BYTES = 4_500_000
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
@@ -104,7 +108,34 @@ def parse_site_profile(page_html: str, final_url: str) -> dict[str, Any]:
     if lm:
         sm = re.search(r"src=[\"']([^\"']+)[\"']", lm.group(0), re.I)
         if sm:
-            logo = urljoin(final_url, sm.group(1))
+            logo = _encode_url(urljoin(final_url, sm.group(1)))
+
+    # Extract real public product/hero/partner images (skip spacers, icons, gifs)
+    images: list[dict[str, str]] = []
+    seen_imgs: set[str] = set()
+    for im in re.finditer(r"<img\b[^>]*>", page_html, re.I):
+        tag = im.group(0)
+        sm = re.search(r"src=[\"']([^\"']+)[\"']", tag, re.I)
+        if not sm:
+            continue
+        raw_src = sm.group(1).strip()
+        if not raw_src or raw_src.startswith("data:"):
+            continue
+        full_u = _encode_url(urljoin(final_url, raw_src))
+        if not full_u.startswith(("http://", "https://")) or full_u in seen_imgs:
+            continue
+        if re.search(r"\.(gif|ico|svg)(\?|$)", full_u, re.I):
+            continue
+        if re.search(r"(blank|spacer|pixel|arrow|bullet|icon|flag|vn\.|en\.)", full_u, re.I):
+            continue
+        seen_imgs.add(full_u)
+        am = re.search(r"alt=[\"']([^\"']*)[\"']", tag, re.I)
+        alt = _clean(am.group(1)) if am else ""
+        fname = urlparse(full_u).path.rsplit("/", 1)[-1]
+        hint = re.sub(r"[_\-%0-9]+", " ", re.sub(r"\.[a-z]+$", "", fname, flags=re.I)).strip()
+        images.append({"url": full_u, "alt": alt, "hint": (alt or hint or fname)[:80]})
+        if len(images) >= 16:
+            break
 
     theme = meta("theme-color")
     colors = [c.lower() for c in _HEX_RE.findall(page_html)]
@@ -138,9 +169,18 @@ def parse_site_profile(page_html: str, final_url: str) -> dict[str, Any]:
         "zalo": zalo[0] if zalo else "",
         "address": addr,
         "logo_url": logo,
+        "images": images,
         "brand_colors": _uniq(brand_colors, 4),
         "word_count": len(_clean(body).split()),
     }
+
+
+def _encode_url(u: str) -> str:
+    try:
+        p = urlparse(u)
+        return urlunparse((p.scheme, p.netloc, quote(p.path, safe="/:@!$&'()*+,;=-._~%"), p.params, p.query, p.fragment))
+    except Exception:
+        return u
 
 
 def extract_site_profile(url: str, fetcher: Callable[[str], tuple[str, str]] | None = None) -> dict[str, Any]:
@@ -358,17 +398,254 @@ def _strip_code_fence(text: str) -> str:
 
 
 def _gemini_json_call(prompt: str) -> str:
+    text, _ = _gemini_generate_with_fallback(
+        [prompt],
+        models=(os.getenv("DEMO_MODEL") or os.getenv("ADK_MODEL") or DEFAULT_DEMO_MODEL, "gemini-2.5-flash", "gemini-3.5-flash"),
+        response_mime_type="application/json",
+        temperature=0.4,
+    )
+    return text
+
+
+def _gemini_generate_with_fallback(
+    parts: list[Any],
+    models: tuple[str, ...] = REDESIGN_HTML_MODELS,
+    response_mime_type: str | None = None,
+    temperature: float = 0.5,
+) -> tuple[str, str]:
+    """Call Gemini with automatic retry & model fallback on 503/429 high-demand spikes."""
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")))
-    model = (os.getenv("DEMO_MODEL") or os.getenv("ADK_MODEL") or DEFAULT_DEMO_MODEL).strip()
-    resp = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.4),
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured")
+    client = genai.Client(api_key=api_key)
+
+    dedup_models: list[str] = []
+    for m in models:
+        clean_m = (m or "").strip()
+        if clean_m and clean_m not in dedup_models:
+            dedup_models.append(clean_m)
+
+    cfg_kwargs: dict[str, Any] = {"temperature": temperature}
+    if response_mime_type:
+        cfg_kwargs["response_mime_type"] = response_mime_type
+    config = types.GenerateContentConfig(**cfg_kwargs)
+
+    last_err: Exception | None = None
+    for model_name in dedup_models:
+        for attempt in range(2):
+            try:
+                resp = client.models.generate_content(model=model_name, contents=parts, config=config)
+                txt = (resp.text or "").strip()
+                if txt:
+                    return txt, model_name
+                raise RuntimeError(f"Empty response from {model_name}")
+            except Exception as exc:
+                last_err = exc
+                msg = str(exc).lower()
+                if attempt == 0 and ("503" in msg or "unavailable" in msg or "429" in msg or "high demand" in msg):
+                    time.sleep(1.5)
+                    continue
+                break
+    raise RuntimeError(f"All Gemini models failed ({', '.join(dedup_models)}): {last_err}")
+
+
+_PRIVATE_EDITOR_PATTERNS = (
+    r"sites\.google\.com/d/[^/]+/(?:p/[^/]+/)?edit",
+    r"docs\.google\.com/(?:document|spreadsheets|presentation)/d/[^/]+/edit",
+    r"figma\.com/(?:file|design)/",
+    r"canva\.com/design/[^/]+/edit",
+)
+
+
+def detect_private_editor_url(text: str) -> str | None:
+    for m in re.finditer(r"https?://[^\s<>\"')]+", text or "", re.I):
+        u = m.group(0)
+        if any(re.search(pat, u, re.I) for pat in _PRIVATE_EDITOR_PATTERNS):
+            return u
+    return None
+
+
+def inspect_reference_url(ref_url: str, fetcher: Callable[[str], tuple[str, str]] | None = None) -> dict[str, Any]:
+    """Safely fetch a PUBLIC inspiration URL to extract layout/palette cues; flag private /edit links clearly."""
+    url = (ref_url or "").strip()
+    if not url:
+        return {"provided": False}
+    if detect_private_editor_url(url):
+        return {
+            "provided": True,
+            "url": url,
+            "accessible": False,
+            "is_private_editor": True,
+            "warning": (
+                f"Link '{url}' là trang chỉnh sửa riêng tư nên server không mở trực tiếp được. "
+                "Hãy chụp màn hình giao diện mẫu rồi dán (Ctrl+V) vào ô 'Ảnh giao diện mẫu', "
+                "hoặc bấm Publish trên Google Sites để lấy link công khai (dạng sites.google.com/view/...)."
+            ),
+        }
+    try:
+        prof = extract_site_profile(url, fetcher=fetcher)
+        return {
+            "provided": True,
+            "url": prof["final_url"],
+            "accessible": True,
+            "is_private_editor": False,
+            "blueprint": {
+                "title": prof.get("title"),
+                "nav": prof.get("nav"),
+                "h1": prof.get("h1"),
+                "headings": (prof.get("headings") or [])[:15],
+                "brand_colors": prof.get("brand_colors"),
+            },
+        }
+    except Exception as exc:
+        return {
+            "provided": True,
+            "url": url,
+            "accessible": False,
+            "is_private_editor": False,
+            "warning": f"Không đọc được link tham khảo ({exc}); AI chỉ dùng góp ý văn bản / ảnh mẫu.",
+        }
+
+
+def decode_reference_image(data_b64: str) -> tuple[bytes, str] | None:
+    raw = (data_b64 or "").strip()
+    if not raw:
+        return None
+    mime = "image/png"
+    if raw.startswith("data:"):
+        m = re.match(r"^data:(image/(?:png|jpeg|jpg|webp));base64,(.+)$", raw, re.I | re.S)
+        if not m:
+            raise ValueError("Ảnh tham khảo phải là PNG, JPG hoặc WebP (data URL base64 hợp lệ)")
+        mime = "image/jpeg" if m.group(1).lower() == "image/jpg" else m.group(1).lower()
+        raw = m.group(2)
+    try:
+        decoded = base64.b64decode(raw, validate=True)
+    except Exception as exc:
+        raise ValueError(f"Dữ liệu ảnh base64 không hợp lệ: {exc}") from exc
+    if len(decoded) > MAX_REF_IMAGE_BYTES:
+        raise ValueError("Ảnh tham khảo vượt quá giới hạn 4.5 MB")
+    if len(decoded) < 100:
+        raise ValueError("Ảnh tham khảo quá nhỏ hoặc rỗng")
+    return decoded, mime
+
+
+def sanitize_and_guard_demo_html(raw_html: str, brand_name: str, domain: str, expires_at: str) -> str:
+    """Ensure AI-generated HTML is self-contained, safe, noindex, mobile-ready, and carries demo disclosure."""
+    doc = _strip_code_fence(raw_html).strip()
+    if "<html" not in doc.lower() or "</html" not in doc.lower():
+        raise ValueError("AI HTML output is incomplete")
+
+    # Strip all <script> blocks EXCEPT application/ld+json
+    def _keep_jsonld(m: re.Match[str]) -> str:
+        tag = m.group(0)
+        return tag if re.search(r'type=["\']application/ld\+json["\']', tag, re.I) else ""
+
+    doc = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", _keep_jsonld, doc, flags=re.I)
+    doc = re.sub(r"javascript\s*:", "#", doc, flags=re.I)
+
+    # Guarantee viewport & noindex inside <head>
+    head_inject = ""
+    if not re.search(r'<meta[^>]+name=["\']viewport["\']', doc, re.I):
+        head_inject += '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+    if not re.search(r'<meta[^>]+name=["\']robots["\'][^>]+noindex', doc, re.I):
+        head_inject += '<meta name="robots" content="noindex, nofollow, noarchive">\n'
+    if head_inject and re.search(r"<head\b[^>]*>", doc, re.I):
+        doc = re.sub(r"(<head\b[^>]*>)", r"\1\n" + head_inject, doc, count=1, flags=re.I)
+
+    # Guarantee top demo disclosure banner right after <body>
+    e_name = html_lib.escape(brand_name or domain, quote=True)
+    e_exp = html_lib.escape(str(expires_at)[:10], quote=True)
+    if "BẢN DEMO ĐỀ XUẤT" not in doc:
+        banner = (
+            f'<div style="background:#fff4d6;color:#7a5300;font:600 13px/1.4 system-ui,sans-serif;'
+            f'text-align:center;padding:7px 12px;border-bottom:1px solid #f5d08a">'
+            f'BẢN DEMO ĐỀ XUẤT do THIETKEVIP thực hiện từ nội dung công khai – không phải website chính thức của {e_name}. '
+            f'Link riêng tư, hết hạn {e_exp}.</div>'
+        )
+        if re.search(r"<body\b[^>]*>", doc, re.I):
+            doc = re.sub(r"(<body\b[^>]*>)", r"\1\n" + banner, doc, count=1, flags=re.I)
+    return doc
+
+
+def generate_bespoke_demo_html(
+    profile: dict[str, Any],
+    niche: str | None,
+    feedback: str,
+    expires_at: str,
+    *,
+    layout_style: str = "b2b_classic",
+    color_override: str = "",
+    cta_override: str = "",
+    include_source_images: bool = True,
+    ref_info: dict[str, Any] | None = None,
+    ref_image: tuple[bytes, str] | None = None,
+    html_llm: Callable[[list[Any]], tuple[str, str]] | None = None,
+) -> tuple[str, str]:
+    """Use multimodal Gemini to generate a bespoke, visual, single-file HTML5+CSS redesign matching Founder's brief & reference."""
+    bp = _niche_blueprint(niche)
+    brand_name = profile.get("site_name") or profile.get("domain") or "Doanh nghiệp"
+    source_data = {
+        k: profile.get(k)
+        for k in ("site_name", "domain", "final_url", "title", "description", "h1", "headings", "paragraphs", "nav", "phones", "emails", "zalo", "address")
+    }
+    imgs = (profile.get("images") or [])[:14] if include_source_images else []
+    img_block = (
+        "HÌNH ẢNH CÔNG KHAI CÓ THẬT TỪ CHÍNH WEBSITE GỐC (chỉ dùng các URL này cho <img>, KHÔNG bịa URL ảnh ngoài; "
+        "luôn thêm loading=\"lazy\" và onerror=\"this.style.display='none'\", đặt object-fit:cover đẹp mắt):\n"
+        + json.dumps(imgs, ensure_ascii=False)
+        if imgs
+        else "KHÔNG có ảnh URL ngoài — hãy tạo điểm nhấn thị giác bằng bố cục đẹp, gradient, card hiện đại và inline SVG minh họa kỹ thuật sắc nét."
     )
-    return resp.text or ""
+    ref_block = ""
+    if ref_image is not None:
+        ref_block += (
+            "\nẢNH GIAO DIỆN MẪU ĐÍNH KÈM: Hãy quan sát kỹ bố cục, cấu trúc Hero, bảng màu, tỷ lệ chữ, cách chia cột/card, "
+            "nhịp điệu các section trong ảnh đính kèm và THIẾT KẾ LẠI trang đích sao cho giống phong cách & bố cục mẫu đó nhất có thể, "
+            "nhưng thay toàn bộ nội dung & hình ảnh bằng dữ liệu thật của doanh nghiệp bên dưới.\n"
+        )
+    if ref_info and ref_info.get("accessible") and ref_info.get("blueprint"):
+        ref_block += f"\nCẤU TRÚC WEBSITE THAM KHẢO ({ref_info.get('url')}):\n{json.dumps(ref_info['blueprint'], ensure_ascii=False)}\n"
+
+    prompt = f"""Bạn là Senior UI/UX Designer & Frontend Architect cho agency thiết kế website B2B cao cấp tại Việt Nam (THIETKEVIP).
+Hãy thiết kế MỘT trang landing page HTML5 + CSS hoàn chỉnh, đẹp mắt, sinh động, hiện đại, chuẩn chuyển đổi B2B cho doanh nghiệp: **{brand_name}** ({profile.get('final_url')}).
+
+YÊU CẦU THIẾT KẾ LẠI TỪ FOUNDER (ƯU TIÊN CAO NHẤT — BẮT BUỘC THỂ HIỆN RÕ TRONG BỐ CỤC & GIAO DIỆN):
+{feedback.strip()[:12000]}
+
+THÔNG SỐ BỔ SUNG:
+- Ngành: {bp['label']} · Khách mua: {bp['buyer']}
+- Phong cách chọn: {layout_style}
+- Tông màu ưu tiên: {color_override or 'Theo ảnh mẫu (nếu có) hoặc tông màu chuyên nghiệp hợp ngành'}
+- CTA chính ưu tiên: {cta_override or bp['cta']}
+{ref_block}
+{img_block}
+
+DỮ LIỆU CÔNG KHAI THẬT CỦA DOANH NGHIỆP (NGUỒN DUY NHẤT):
+{json.dumps(source_data, ensure_ascii=False)[:8500]}
+
+QUY TẮC BẮT BUỘC:
+1. Trả về DUY NHẤT mã HTML hoàn chỉnh bắt đầu bằng `<!doctype html>` và kết thúc bằng `</html>` (KHÔNG giải thích ngoài mã HTML).
+2. Tự chứa 100% CSS trong `<style>`, KHÔNG tải CDN CSS/JS bên ngoài (để tốc độ Mobile PageSpeed 95–100). Dùng font `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
+3. Thiết kế ĐẸP, SINH ĐỘNG, HIỆN ĐẠI: header gọn cố định, Hero nổi bật có hình ảnh/visual mạnh (nếu có ảnh thật hãy đưa ảnh sản phẩm/nhà xưởng vào Hero & lưới Sản phẩm/Dịch vụ; nếu có logo đối tác trong danh sách ảnh gốc thì làm dải "Khách hàng / Đối tác tiêu biểu"), thẻ dịch vụ có bóng đổ tinh tế, quy trình làm việc rõ ràng, FAQ dạng `<details>`, form nhận báo giá đầy đủ (`onsubmit="alert('Đây là bản demo – form sẽ kết nối email/CRM khi triển khai chính thức.');return false"`), và thanh gọi/Zalo/Báo giá cố định trên mobile (`@media (max-width:760px)`).
+4. TRUNG THỰC TUYỆT ĐỐI: KHÔNG bịa số năm kinh nghiệm, số dự án, chứng chỉ ISO, giải thưởng hay đánh giá khách hàng nếu không có trong NGUỒN. Chỗ thiếu dữ liệu ghi `{PLACEHOLDER}`.
+5. Bắt buộc có `<html lang="vi">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="robots" content="noindex, nofollow, noarchive">`, đúng 1 thẻ `<h1>`, và 1 block `<script type="application/ld+json">` chuẩn Organization. KHÔNG viết `<script>` JS khác.
+"""
+    parts: list[Any] = [prompt]
+    if ref_image is not None:
+        from google.genai import types
+
+        parts.append(types.Part.from_bytes(data=ref_image[0], mime_type=ref_image[1]))
+
+    if html_llm is not None:
+        raw_html, model_used = html_llm(parts)
+    else:
+        raw_html, model_used = _gemini_generate_with_fallback(parts, models=REDESIGN_HTML_MODELS, temperature=0.55)
+
+    clean_html = sanitize_and_guard_demo_html(raw_html, brand_name, profile.get("domain") or "", expires_at)
+    return clean_html, model_used
 
 
 # ---------------------------------------------------------------------------
@@ -719,6 +996,10 @@ Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
 class DemoRedesignRequest(BaseModel):
     feedback: str = Field(min_length=5, max_length=20000)
+    design_mode: Literal["ai_custom", "template"] = "ai_custom"
+    include_source_images: bool = True
+    reference_url: str = Field(default="", max_length=1000)
+    reference_image_base64: str = Field(default="", max_length=6_500_000)
     color_override: str = Field(default="", max_length=16)
     layout_style: Literal["b2b_classic", "modern_minimal", "industrial_bold"] = "b2b_classic"
     cta_override: str = Field(default="", max_length=120)
@@ -809,11 +1090,27 @@ class DemoService:
         req: DemoRedesignRequest,
         llm: Callable[[str], str] | None = None,
         fetcher: Callable[[str], tuple[str, str]] | None = None,
+        html_llm: Callable[[list[Any]], tuple[str, str]] | None = None,
     ) -> dict[str, Any]:
         """After Founder reviews a demo, supersede v(N) and generate a grounded redesigned v(N+1) with a new Gate 1."""
         old_pack = self.store.get_demo_pack(pack_id)
         if old_pack is None:
             raise KeyError(f"Demo pack {pack_id} not found")
+
+        # Validate reference image & reference URL BEFORE superseding old version
+        ref_image = decode_reference_image(req.reference_image_base64)
+        detected_url = req.reference_url.strip()
+        if not detected_url:
+            m_url = re.search(r"https?://[^\s<>\"')]+", req.feedback or "", re.I)
+            if m_url:
+                detected_url = m_url.group(0)
+        ref_info = inspect_reference_url(detected_url, fetcher=fetcher) if detected_url else {"provided": False}
+        if ref_info.get("is_private_editor") and ref_image is None:
+            raise ValueError(ref_info["warning"])
+
+        warnings: list[str] = []
+        if ref_info.get("warning") and not ref_info.get("is_private_editor"):
+            warnings.append(ref_info["warning"])
 
         domain = old_pack["domain"]
         same_domain = [p for p in self.store.all_demo_packs() if p.get("domain") == domain]
@@ -822,30 +1119,7 @@ class DemoService:
         new_pid = demo_pack_id(domain, next_ver)
         now = utc_now_iso()
 
-        # 1) Supersede old pending Gate 1 cleanly (immutable audit trail)
-        brief_one_line = " ".join(req.feedback.split())
-        old_apr_id = old_pack.get("approval_id")
-        if old_apr_id:
-            old_apr = self.store.get_approval(old_apr_id)
-            if old_apr is not None and old_apr.status == ApprovalStatus.PENDING:
-                self.orchestrator.decide_approval(
-                    old_apr_id,
-                    ApprovalDecisionRequest(
-                        actor="founder",
-                        decision=ApprovalStatus.REJECTED,
-                        note=f"Yêu cầu thiết kế lại sang {new_pid} (v{next_ver}): {brief_one_line[:180]}",
-                    ),
-                )
-
-        # Reload old_pack after approval propagation so revision_requested takes precedence
-        old_pack = self.store.get_demo_pack(pack_id) or old_pack
-        old_pack["status"] = "revision_requested"
-        old_pack["superseded_by"] = new_pid
-        old_pack["revision_note"] = brief_one_line[:300]
-        old_pack["updated_at"] = now
-        self.store.put_demo_pack(pack_id, old_pack)
-
-        # 2) Build rich grounded profile (re-fetch public site if enabled, fallback to cached profile)
+        # 1) Build rich grounded profile (re-fetch public site to capture images + headings + copy)
         cached_prof = {
             **(old_pack.get("profile") or {}),
             "domain": domain,
@@ -860,23 +1134,74 @@ class DemoService:
             except Exception:
                 profile = cached_prof
 
-        # 3) Generate grounded v(N+1) copy & redesigned HTML
-        content = build_redesign_content(
-            profile,
-            niche=old_pack.get("niche"),
-            llm=llm,
-            feedback=req.feedback,
-            cta_override=req.cta_override,
-            previous_content=old_pack.get("content"),
-        )
+        # 2) Generate redesigned HTML (bespoke multimodal AI HTML/CSS OR template mode)
         expires = (datetime.now(timezone.utc) + timedelta(days=DEMO_TTL_DAYS)).isoformat()
-        page = render_demo_html(
-            content,
-            profile,
-            expires,
-            color_override=req.color_override,
-            layout_style=req.layout_style,
-        )
+        model_used = ""
+        design_mode_used = req.design_mode
+        content = old_pack.get("content") or fallback_redesign_content(profile, old_pack.get("niche"))
+
+        has_gemini = bool((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip())
+        if req.design_mode == "ai_custom" and (html_llm is not None or has_gemini):
+            page, model_used = generate_bespoke_demo_html(
+                profile,
+                old_pack.get("niche"),
+                req.feedback,
+                expires,
+                layout_style=req.layout_style,
+                color_override=req.color_override,
+                cta_override=req.cta_override,
+                include_source_images=req.include_source_images,
+                ref_info=ref_info,
+                ref_image=ref_image,
+                html_llm=html_llm,
+            )
+            title_m = re.search(r"<h1\b[^>]*>([\s\S]*?)</h1>", page, re.I)
+            content = {
+                **content,
+                "source": f"gemini_html:{model_used}",
+                "hero_title": _clean(title_m.group(1))[:140] if title_m else content.get("hero_title", ""),
+            }
+        else:
+            design_mode_used = "template"
+            content = build_redesign_content(
+                profile,
+                niche=old_pack.get("niche"),
+                llm=llm,
+                feedback=req.feedback,
+                cta_override=req.cta_override,
+                previous_content=old_pack.get("content"),
+            )
+            page = render_demo_html(
+                content,
+                profile,
+                expires,
+                color_override=req.color_override,
+                layout_style=req.layout_style,
+            )
+            model_used = content.get("source", "template")
+
+        # 3) Only AFTER new HTML succeeds, supersede old pending Gate 1 cleanly (immutable audit trail)
+        brief_one_line = " ".join(req.feedback.split())
+        old_apr_id = old_pack.get("approval_id")
+        if old_apr_id:
+            old_apr = self.store.get_approval(old_apr_id)
+            if old_apr is not None and old_apr.status == ApprovalStatus.PENDING:
+                self.orchestrator.decide_approval(
+                    old_apr_id,
+                    ApprovalDecisionRequest(
+                        actor="founder",
+                        decision=ApprovalStatus.REJECTED,
+                        note=f"Yêu cầu thiết kế lại sang {new_pid} (v{next_ver}): {brief_one_line[:180]}",
+                    ),
+                )
+
+        old_pack = self.store.get_demo_pack(pack_id) or old_pack
+        old_pack["status"] = "revision_requested"
+        old_pack["superseded_by"] = new_pid
+        old_pack["revision_note"] = brief_one_line[:300]
+        old_pack["updated_at"] = now
+        self.store.put_demo_pack(pack_id, old_pack)
+
         preview_path = f"/stage1/demo-packs/{new_pid}/preview"
         local_path = ""
         try:
@@ -901,7 +1226,7 @@ class DemoService:
                 acceptance_criteria=["founder_feedback_addressed", "metrics_measured_not_fabricated", "demo_noindex_private"],
                 idempotency_key=f"stage1:{new_pid}",
                 requires_approval_action="send_redesign_demo",
-                approval_impact=f"[Bản v{next_ver} · {req.layout_style}] Thiết kế lại demo cho {domain} theo góp ý Founder: {brief_one_line[:140]}",
+                approval_impact=f"[Bản v{next_ver} · {design_mode_used}] Thiết kế lại demo cho {domain} ({model_used}): {brief_one_line[:130]}",
             )
         )
 
@@ -915,10 +1240,17 @@ class DemoService:
             "niche": old_pack.get("niche"),
             "version": next_ver,
             "parent_pack_id": pack_id,
+            "design_mode": design_mode_used,
+            "model_used": model_used,
+            "has_reference_image": ref_image is not None,
+            "reference_url": ref_info.get("url", "") if ref_info.get("accessible") else "",
+            "include_source_images": req.include_source_images,
+            "source_images_count": len(profile.get("images") or []),
             "layout_style": req.layout_style,
             "color_override": req.color_override,
             "cta_override": req.cta_override,
             "revision_feedback": req.feedback.strip(),
+            "warnings": warnings,
             "channel_id": f"d-{new_pid[5:13].lower()}-{secrets.token_hex(3)}",
             "content_source": content.get("source"),
             "content": content,
@@ -944,13 +1276,15 @@ class DemoService:
             "severity": "high",
             "actor": "founder",
             "target_ref": new_pid,
-            "details": f"Superseded {pack_id} -> {new_pid} (v{next_ver}, {req.layout_style}): {req.feedback[:120]}",
+            "details": f"Superseded {pack_id} -> {new_pid} (v{next_ver}, {design_mode_used}, model={model_used}, ref_img={ref_image is not None})",
         })
         return {
             "previous_pack_id": pack_id,
             "pack": {k: v for k, v in new_pack.items() if k != "html_content"},
             "preview_path": preview_path,
             "approval_id": task.approval_id,
+            "model_used": model_used,
+            "warnings": warnings,
         }
 
     def finalize(

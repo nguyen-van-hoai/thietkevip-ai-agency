@@ -92,7 +92,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.8.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.9.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,7 +115,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.8.0",
+            "version": "0.9.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -395,6 +395,8 @@ def create_app(
             return demos.request_redesign(pack_id, req)
         except KeyError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
 
@@ -600,7 +602,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.8.0",
+            "version": "0.9.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -626,6 +628,10 @@ def create_app(
                         "id": d.get("id"),
                         "version": d.get("version", 1),
                         "parent_pack_id": d.get("parent_pack_id"),
+                        "design_mode": d.get("design_mode", "template"),
+                        "model_used": d.get("model_used") or d.get("content_source") or "",
+                        "has_reference_image": bool(d.get("has_reference_image")),
+                        "source_images_count": d.get("source_images_count", 0),
                         "layout_style": d.get("layout_style", "b2b_classic"),
                         "color_override": d.get("color_override", ""),
                         "revision_feedback": d.get("revision_feedback", ""),

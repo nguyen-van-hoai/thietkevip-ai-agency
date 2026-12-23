@@ -201,7 +201,8 @@
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      background: #fff; border-radius: 14px; max-width: 540px; width: 100%;
+      background: #fff; border-radius: 14px; max-width: 640px; width: 100%; max-height: 92vh;
+      display: flex; flex-direction: column;
       box-shadow: 0 20px 45px rgba(15, 23, 42, .28); overflow: hidden;
     }
     .modal-hdr {
@@ -209,7 +210,13 @@
       display: flex; justify-content: space-between; align-items: center;
     }
     .modal-hdr h3 { margin: 0; font-size: 15px; }
-    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .modal-body { padding: 15px 18px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .dropzone {
+      border: 1.5px dashed #94a3b8; border-radius: 10px; padding: 10px 12px; background: #f8fafc;
+      text-align: center; cursor: pointer; font-size: 12px; color: #475569;
+    }
+    .dropzone:hover { border-color: var(--c1); background: #eff6ff; }
+    .dropzone img { max-height: 120px; max-width: 100%; border-radius: 6px; margin-top: 6px; border: 1px solid #cbd5e1; }
     .modal-body label { font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px; }
     .modal-body input, .modal-body select, .modal-body textarea { width: 100%; }
     .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -438,10 +445,33 @@
         <div class="kcard-meta" id="rd-target-info" style="font-size:12.5px;color:var(--navy);font-weight:600"></div>
         <input type="hidden" id="rd-pack-id" />
         <div>
-          <label for="rd-feedback">Góp ý / yêu cầu chỉnh sửa sau khi review * <span id="rd-char-count" style="font-weight:400;color:var(--muted)">(tối đa 20.000 ký tự)</span></label>
-          <textarea id="rd-feedback" rows="6" oninput="document.getElementById('rd-char-count').textContent='('+this.value.length.toLocaleString('vi-VN')+' / 20.000 ký tự)'" placeholder="Dán toàn bộ brief hoặc góp ý chỉnh sửa: mục tiêu, bố cục, nội dung cần nhấn mạnh, FAQ…"></textarea>
+          <label for="rd-feedback">Góp ý / yêu cầu thiết kế lại * <span id="rd-char-count" style="font-weight:400;color:var(--muted)">(tối đa 20.000 ký tự)</span></label>
+          <textarea id="rd-feedback" rows="5" oninput="document.getElementById('rd-char-count').textContent='('+this.value.length.toLocaleString('vi-VN')+' / 20.000 ký tự)'" placeholder="Dán toàn bộ brief hoặc mô tả chi tiết: bố cục mong muốn, điểm cần nhấn mạnh, thêm hình ảnh thật, phong cách thiết kế…"></textarea>
+        </div>
+        <div>
+          <label>Ảnh giao diện mẫu — <strong>dán trực tiếp Ctrl+V</strong> hoặc chọn file (khuyên dùng cho Google Sites / Figma / mẫu đẹp)</label>
+          <div class="dropzone" onclick="document.getElementById('rd-file').click()">
+            <div id="rd-img-hint">📋 Bấm chọn ảnh PNG/JPG/WebP hoặc nhấn <strong>Ctrl+V</strong> để dán ảnh chụp màn hình mẫu</div>
+            <img id="rd-img-preview" style="display:none" alt="Xem trước ảnh mẫu" />
+          </div>
+          <input id="rd-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none" onchange="handleRefFile(this.files[0])" />
+          <div id="rd-img-actions" style="display:none;margin-top:4px;text-align:right">
+            <button type="button" class="btn-subtle btn-sm" onclick="clearRefImage()">✕ Xóa ảnh mẫu</button>
+          </div>
+        </div>
+        <div>
+          <label for="rd-ref-url">Link website mẫu công khai (tùy chọn — không dùng link Google Sites <code>/edit</code> riêng tư)</label>
+          <input id="rd-ref-url" type="url" oninput="checkRefUrlHint(this.value)" placeholder="https://sites.google.com/view/... hoặc website mẫu công khai" />
+          <div id="rd-ref-warn" class="kcard-meta" style="display:none;color:var(--warn);font-weight:600"></div>
         </div>
         <div class="modal-grid">
+          <div>
+            <label for="rd-mode">Chế độ AI thiết kế</label>
+            <select id="rd-mode">
+              <option value="ai_custom">✨ AI tự thiết kế toàn bộ HTML/CSS (Khuyên dùng)</option>
+              <option value="template">Khung chuẩn B2B cố định (nhanh)</option>
+            </select>
+          </div>
           <div>
             <label for="rd-layout">Phong cách bố cục</label>
             <select id="rd-layout">
@@ -450,10 +480,12 @@
               <option value="industrial_bold">Công nghiệp nổi bật (nền tối)</option>
             </select>
           </div>
+        </div>
+        <div class="modal-grid">
           <div>
             <label for="rd-color">Tông màu chủ đạo</label>
             <select id="rd-color">
-              <option value="">Tự động theo website gốc</option>
+              <option value="">Tự động theo ảnh mẫu / web gốc</option>
               <option value="#0b5394">Xanh công nghiệp (#0b5394)</option>
               <option value="#0f2942">Xanh Navy cao cấp (#0f2942)</option>
               <option value="#991b1b">Đỏ kỹ thuật (#991b1b)</option>
@@ -461,13 +493,17 @@
               <option value="#1e293b">Xám than hiện đại (#1e293b)</option>
             </select>
           </div>
+          <div>
+            <label for="rd-cta">Nút CTA chính (tùy chọn)</label>
+            <input id="rd-cta" type="text" maxlength="120" placeholder="VD: Gửi bản vẽ nhận báo giá" />
+          </div>
         </div>
-        <div>
-          <label for="rd-cta">Nút kêu gọi hành động (CTA) chính (tùy chọn)</label>
-          <input id="rd-cta" type="text" maxlength="120" placeholder="VD: Gửi bản vẽ nhận báo giá nhanh" />
-        </div>
+        <label style="display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer">
+          <input id="rd-use-imgs" type="checkbox" checked style="width:auto" />
+          Dùng hình ảnh sản phẩm & đối tác công khai từ chính website gốc để demo sinh động hơn
+        </label>
         <div class="kcard-meta" style="background:#eff6ff;padding:8px 10px;border-radius:8px;color:#1e3a8a">
-          Hệ thống sẽ tự động đóng cổng duyệt bản cũ (ghi rõ lý do), dùng <strong>Gemini</strong> sinh bản Demo phiên bản mới (v+1) không bịa số liệu, mở trang xem trước ngay và tạo cổng duyệt mới.
+          AI dùng <strong>Gemini 3.5 / 2.5 Flash (đa phương thức)</strong> đọc trực tiếp ảnh mẫu + brief + ảnh sản phẩm thật của web gốc để dựng HTML/CSS mới hoàn toàn (giữ nguyên nguyên tắc <strong>không bịa số liệu</strong> và <code>noindex</code>).
         </div>
       </div>
       <div class="modal-ftr">
@@ -723,13 +759,74 @@
       $('f-cr-summary').focus();
     }
 
+    let __refImageDataUrl = '';
+
+    function clearRefImage() {
+      __refImageDataUrl = '';
+      $('rd-file').value = '';
+      $('rd-img-preview').style.display = 'none';
+      $('rd-img-actions').style.display = 'none';
+      $('rd-img-hint').innerHTML = '📋 Bấm chọn ảnh PNG/JPG/WebP hoặc nhấn <strong>Ctrl+V</strong> để dán ảnh chụp màn hình mẫu';
+    }
+
+    function handleRefFile(file) {
+      if (!file || !file.type.startsWith('image/')) return showToast('Vui lòng chọn ảnh PNG, JPG hoặc WebP.', 'error');
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1440;
+          const scale = img.width > maxW ? (maxW / img.width) : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          __refImageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          $('rd-img-preview').src = __refImageDataUrl;
+          $('rd-img-preview').style.display = 'inline-block';
+          $('rd-img-actions').style.display = 'block';
+          $('rd-img-hint').textContent = `✓ Đã nhận ảnh mẫu (${canvas.width}×${canvas.height}px) — AI sẽ thiết kế theo bố cục ảnh này`;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.addEventListener('paste', (ev) => {
+      if (!$('redesign-modal').classList.contains('open')) return;
+      const items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          handleRefFile(it.getAsFile());
+          ev.preventDefault();
+          break;
+        }
+      }
+    });
+
+    function checkRefUrlHint(val) {
+      const warn = $('rd-ref-warn');
+      if (/sites\.google\.com\/d\/.*\/edit|docs\.google\.com\/.*\/edit|figma\.com\/(file|design)\//i.test(val || '')) {
+        warn.textContent = '⚠ Đây là link quản trị riêng tư (/edit) — AI không mở trực tiếp được. Hãy dán ảnh chụp màn hình (Ctrl+V) vào ô phía trên hoặc dùng link Publish công khai!';
+        warn.style.display = 'block';
+      } else {
+        warn.style.display = 'none';
+      }
+    }
+
     function openRedesignModal(packId, label, currentLayout, currentColor) {
       $('rd-pack-id').value = packId;
       $('rd-target-info').textContent = `Thiết kế lại từ: ${label} (${packId})`;
       $('rd-feedback').value = '';
+      $('rd-char-count').textContent = '(tối đa 20.000 ký tự)';
+      $('rd-ref-url').value = '';
+      $('rd-ref-warn').style.display = 'none';
+      $('rd-mode').value = 'ai_custom';
       $('rd-layout').value = currentLayout || 'b2b_classic';
       $('rd-color').value = currentColor || '';
       $('rd-cta').value = '';
+      $('rd-use-imgs').checked = true;
+      clearRefImage();
       $('redesign-modal').classList.add('open');
       $('rd-feedback').focus();
     }
@@ -741,19 +838,30 @@
     async function submitRedesignDemo() {
       const packId = $('rd-pack-id').value;
       const feedback = $('rd-feedback').value.trim();
+      const design_mode = $('rd-mode').value;
       const layout_style = $('rd-layout').value;
       const color_override = $('rd-color').value;
       const cta_override = $('rd-cta').value.trim();
+      const reference_url = $('rd-ref-url').value.trim();
+      const include_source_images = $('rd-use-imgs').checked;
       if (feedback.length < 5) return showToast('Vui lòng nhập góp ý chỉnh sửa tối thiểu 5 ký tự.', 'error');
       const btn = $('btn-submit-redesign');
       btn.disabled = true;
-      btn.textContent = '⏳ AI đang thiết kế lại bản mới…';
+      btn.textContent = '⏳ Gemini đang thiết kế HTML/CSS mới (15–30s)…';
       try {
         const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/redesign`, {
-          feedback, layout_style, color_override, cta_override, refetch_source: true,
+          feedback,
+          design_mode,
+          include_source_images,
+          reference_url,
+          reference_image_base64: __refImageDataUrl,
+          layout_style,
+          color_override,
+          cta_override,
+          refetch_source: true,
         });
         closeRedesignModal();
-        showToast(`Đã tạo bản thiết kế lại v${res.pack.version} (${res.pack.id})! Đang mở bản xem trước…`, 'ok');
+        showToast(`Đã tạo bản v${res.pack.version} bằng ${res.model_used || 'AI'}! Đang mở xem trước…`, 'ok');
         await loadDashboard();
         if (res.preview_path) window.open(res.preview_path, '_blank', 'noopener');
       } catch (err) {
@@ -845,12 +953,16 @@
           ? `LCP ${x.lcp_old}s→${x.lcp_new}s · CLS ${x.cls_old ?? '—'}→${x.cls_new ?? '—'} · ${x.resolved_count || 0} lỗi xử lý`
           : (x.revision_feedback ? `Góp ý thiết kế lại: ${x.revision_feedback}` : '');
         const revNote = x.revision_note ? `<div class="kcard-meta" style="color:var(--warn)">Đã yêu cầu làm lại: ${esc(x.revision_note)}</div>` : '';
+        const aiBadge = x.design_mode === 'ai_custom'
+          ? `<span class="pill pill-purple">✨ AI HTML (${esc(x.model_used || 'Gemini')})</span>`
+          : (x.model_used === 'deterministic_fallback' ? '<span class="pill pill-danger">⚠ Fallback (AI bận)</span>' : '');
+        const imgBadge = x.has_reference_image ? '<span class="pill pill-info">🖼 Theo ảnh mẫu</span>' : '';
         return `<div class="kcard" style="border-left:3px solid var(--c1)">
           <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)} <small style="color:var(--muted)">v${x.version || 1}</small></span>${psiBadge}</div>
           <div class="kcard-meta">${esc(x.domain)} · ${esc(layoutLabel(x.layout_style))} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
           ${cwv ? `<div class="kcard-meta">${esc(cwv)}</div>` : ''}
           ${revNote}
-          <div style="margin-top:5px">${statusPill(x.status)}</div>
+          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${aiBadge}${imgBadge}</div>
           <div class="kcard-links">
             ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo Firebase ↗</a>` : ''}
             ${x.preview_path ? `<a href="${esc(x.preview_path)}" target="_blank" rel="noopener">👁 Xem trước v${x.version || 1} ↗</a>` : ''}

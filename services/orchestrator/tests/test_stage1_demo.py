@@ -250,3 +250,70 @@ def test_stage1_demo_redesign_revision_and_live_preview(tmp_path: Path, monkeypa
     assert r3.status_code == 200 and r3.json()["pack"]["version"] == 3
 
 
+def test_stage1_private_google_sites_edit_blocked_without_screenshot_and_bespoke_html_sanitized(tmp_path: Path):
+    import base64
+    from fastapi.testclient import TestClient
+
+    from app.demo_service import DemoRedesignRequest, sanitize_and_guard_demo_html
+    from app.main import create_app
+
+    store = StateStore()
+    app = create_app(store=store)
+    app.state.demos.out_root = tmp_path
+    sample_with_imgs = SAMPLE + '<img src="/images/may cnc 1.jpg" alt="Máy CNC"><img src="/images/blank.gif">'
+    p = parse_site_profile(sample_with_imgs, "https://abc.vn/")
+    assert len(p["images"]) == 1 and "may%20cnc%201.jpg" in p["images"][0]["url"]
+
+    v1 = app.state.demos.build("https://abc.vn/", niche="manufacturing", profile=p, llm=lambda _: "x", old_audit=OLD_AUDIT)["pack"]
+    client = TestClient(app)
+
+    # Private Google Sites /edit URL WITHOUT screenshot -> 400 with clear Vietnamese instruction
+    bad = client.post(f"/stage1/demo-packs/{v1['id']}/redesign", json={
+        "feedback": "tôi muốn follow https://sites.google.com/d/1J-abc/p/1hXYZ/edit",
+        "refetch_source": False,
+    })
+    assert bad.status_code == 400
+    assert "Ctrl+V" in bad.json()["detail"]
+
+    # Bespoke multimodal AI HTML path with fake reference image + unsafe <script> gets sanitized cleanly
+    fake_png = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 200).decode()
+    captured_parts = []
+
+    def fake_html_llm(parts):
+        captured_parts.extend(parts)
+        return (
+            '```html\n<!doctype html><html lang="vi"><head><title>ABC Custom</title>'
+            '<script type="application/ld+json">{"@type":"Organization"}</script>'
+            '<script>evil()</script></head><body><h1>Bản Thiết Kế Tùy Biến</h1>'
+            '<img src="https://abc.vn/images/may%20cnc%201.jpg" alt="Máy CNC"></body></html>\n```',
+            "gemini-3.5-flash",
+        )
+
+    res = app.state.demos.request_redesign(
+        v1["id"],
+        DemoRedesignRequest(
+            feedback="Thiết kế giống ảnh mẫu, dùng ảnh máy CNC thật",
+            design_mode="ai_custom",
+            include_source_images=True,
+            reference_image_base64=fake_png,
+            refetch_source=False,
+        ),
+        html_llm=fake_html_llm,
+    )
+    assert res["model_used"] == "gemini-3.5-flash"
+    assert res["pack"]["has_reference_image"] is True
+    assert len(captured_parts) == 2  # prompt + multimodal image Part!
+    saved = store.get_demo_pack(res["pack"]["id"])
+    html_out = saved["html_content"]
+    assert "evil()" not in html_out
+    assert 'application/ld+json' in html_out
+    assert 'name="robots" content="noindex' in html_out
+    assert "BẢN DEMO ĐỀ XUẤT" in html_out
+    assert "Bản Thiết Kế Tùy Biến" in html_out
+
+    # Direct sanitizer check
+    safe = sanitize_and_guard_demo_html("<html><head></head><body><a href='javascript:alert(1)'>x</a></body></html>", "ABC", "abc.vn", "2027-01-01")
+    assert "javascript:" not in safe and "BẢN DEMO ĐỀ XUẤT" in safe
+
+
+
