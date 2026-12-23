@@ -27,6 +27,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, validate_public_url
+from .engine import PermissionDeniedError, StateConflictError
 from .models import (
     AgentId,
     ApprovalDecisionRequest,
@@ -1141,6 +1142,11 @@ Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 """
 
 
+class DemoApproveVersionRequest(BaseModel):
+    actor: str = Field(default="founder", min_length=1, max_length=64)
+    note: str = Field(default="", max_length=1000)
+
+
 class DemoRedesignRequest(BaseModel):
     feedback: str = Field(min_length=5, max_length=20000)
     design_mode: Literal["ai_custom", "template"] = "ai_custom"
@@ -1467,6 +1473,123 @@ class DemoService:
             "approval_id": task.approval_id,
             "model_used": model_used,
             "warnings": warnings,
+        }
+
+    def approve_version(self, pack_id: str, req: DemoApproveVersionRequest) -> dict[str, Any]:
+        """Allow the Founder to select and approve ANY specific demo version (v1..vN) with an immutable audit trail."""
+        now = utc_now_iso()
+        if req.actor.strip().lower() != "founder":
+            self.store.append_event({
+                "timestamp": now,
+                "type": "security.unauthorized_approval_attempt",
+                "severity": "critical",
+                "actor": req.actor,
+                "target_ref": pack_id,
+                "details": "Non-founder actor attempted to approve a demo version",
+            })
+            raise PermissionDeniedError("Chỉ Founder mới có quyền phê duyệt phiên bản Demo")
+
+        target = self.store.get_demo_pack(pack_id)
+        if target is None:
+            raise KeyError(f"Demo pack {pack_id} not found")
+        target_ver = int(target.get("version") or 1)
+        domain = target["domain"]
+        if target.get("status") == "approved_to_send":
+            raise StateConflictError(f"Bản demo {pack_id} (v{target_ver}) đã được phê duyệt trước đó.")
+
+        same_domain = [p for p in self.store.all_demo_packs() if p.get("domain") == domain]
+        superseded_ids: list[str] = []
+
+        # 1) Close any OTHER pending Gate 1 approvals on sibling versions & supersede prior approved versions
+        for other in same_domain:
+            oid = other.get("id")
+            if not oid or oid == pack_id:
+                continue
+            o_apr_id = other.get("approval_id")
+            closed_other_apr = False
+            if o_apr_id:
+                o_apr = self.store.get_approval(o_apr_id)
+                if o_apr is not None and o_apr.status == ApprovalStatus.PENDING:
+                    self.orchestrator.decide_approval(
+                        o_apr_id,
+                        ApprovalDecisionRequest(
+                            actor="founder",
+                            decision=ApprovalStatus.REJECTED,
+                            note=f"Founder chọn phê duyệt phiên bản v{target_ver} ({pack_id}) thay cho v{other.get('version', 1)}",
+                        ),
+                    )
+                    closed_other_apr = True
+            if closed_other_apr or other.get("status") in ("approved_to_send", "awaiting_founder_approval"):
+                fresh_other = self.store.get_demo_pack(oid) or other
+                fresh_other["status"] = "superseded"
+                fresh_other["superseded_by"] = pack_id
+                fresh_other["updated_at"] = now
+                self.store.put_demo_pack(oid, fresh_other)
+                superseded_ids.append(oid)
+
+        # 2) Approve target version via existing PENDING Gate 1, OR create a fresh immutable Gate 1 and approve it
+        user_note = req.note.strip()
+        decision_note = user_note or f"Founder chọn phê duyệt phiên bản v{target_ver} ({pack_id}) cho {domain}"
+        target_apr_id = target.get("approval_id")
+        target_apr = self.store.get_approval(target_apr_id) if target_apr_id else None
+
+        if target_apr is not None and target_apr.status == ApprovalStatus.PENDING:
+            self.orchestrator.decide_approval(
+                target_apr_id,
+                ApprovalDecisionRequest(actor="founder", decision=ApprovalStatus.APPROVED, note=decision_note),
+            )
+            approved_apr_id = target_apr_id
+        else:
+            ref_link = target.get("demo_url") or target.get("preview_path") or f"/stage1/demo-packs/{pack_id}/preview"
+            task, _ = self.orchestrator.create_task(
+                TaskCreateRequest(
+                    project_id=target.get("lead_id"),
+                    from_agent=AgentId.A06,
+                    to_agent=AgentId.A10,
+                    task_type="send_redesign_demo",
+                    priority=Priority.HIGH,
+                    input_reference=ref_link,
+                    expected_output=f"founder_selected_approved_demo_v{target_ver}",
+                    acceptance_criteria=["founder_selected_version", "demo_noindex_private"],
+                    idempotency_key=f"stage1:select:{pack_id}:{secrets.token_hex(4)}",
+                    requires_approval_action="send_redesign_demo",
+                    approval_impact=f"[Chọn duyệt v{target_ver}] Founder chọn phê duyệt demo {domain} phiên bản v{target_ver} ({pack_id})",
+                )
+            )
+            target = self.store.get_demo_pack(pack_id) or target
+            target["approval_id"] = task.approval_id
+            target["task_id"] = task.task_id
+            target["updated_at"] = now
+            self.store.put_demo_pack(pack_id, target)
+            self.orchestrator.decide_approval(
+                task.approval_id,
+                ApprovalDecisionRequest(actor="founder", decision=ApprovalStatus.APPROVED, note=decision_note),
+            )
+            approved_apr_id = task.approval_id
+
+        updated = self.store.get_demo_pack(pack_id) or target
+        updated["status"] = "approved_to_send"
+        updated["approved_by"] = "founder"
+        updated["approved_at"] = now
+        updated["approval_note"] = decision_note
+        updated["superseded_by"] = ""
+        updated["updated_at"] = now
+        self.store.put_demo_pack(pack_id, updated)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "demo.version_approved",
+            "severity": "high",
+            "actor": "founder",
+            "target_ref": pack_id,
+            "details": f"Founder selected & approved {domain} v{target_ver} ({pack_id}) via {approved_apr_id}; superseded={superseded_ids}",
+        })
+        return {
+            "approved_pack_id": pack_id,
+            "version": target_ver,
+            "domain": domain,
+            "approval_id": approved_apr_id,
+            "superseded_pack_ids": superseded_ids,
+            "pack": {k: v for k, v in updated.items() if k != "html_content"},
         }
 
     def finalize(

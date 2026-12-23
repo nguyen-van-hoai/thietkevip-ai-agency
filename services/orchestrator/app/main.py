@@ -37,7 +37,7 @@ from .change_request_service import (
     Stage4CRCreateRequest,
     Stage4CRStartRequest,
 )
-from .demo_service import DemoRedesignRequest, DemoService, render_demo_html
+from .demo_service import DemoApproveVersionRequest, DemoRedesignRequest, DemoService, render_demo_html
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
 from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
@@ -92,7 +92,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.10.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.11.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,7 +115,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.10.0",
+            "version": "0.11.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -350,7 +350,11 @@ def create_app(
     # --- Stage 1 (4-stage model): Redesign Demo Packs, Live Preview & Revision ---
     @app.get("/stage1/demo-packs")
     def list_demo_packs() -> dict[str, Any]:
-        items = sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
+        items = sorted(
+            store.all_demo_packs(),
+            key=lambda x: (int(x.get("version") or 1), str(x.get("created_at", ""))),
+            reverse=True,
+        )
         return {"count": len(items), "demo_packs": [{k: v for k, v in it.items() if k != "html_content"} for it in items]}
 
     @app.get("/stage1/demo-packs/{pack_id}")
@@ -399,6 +403,17 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(e)) from e
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/stage1/demo-packs/{pack_id}/approve")
+    def approve_demo_pack_version(pack_id: str, req: DemoApproveVersionRequest) -> dict[str, Any]:
+        try:
+            return demos.approve_version(pack_id, req)
+        except KeyError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
 
     # --- Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance ---
     @app.post("/workflows/wf05/onboard")
@@ -602,7 +617,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.10.0",
+            "version": "0.11.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -657,7 +672,11 @@ def create_app(
                         "resolved_count": len((d.get("comparison") or {}).get("resolved_finding_ids") or []),
                         "created_at": d.get("created_at"),
                     }
-                    for d in sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
+                    for d in sorted(
+                        store.all_demo_packs(),
+                        key=lambda x: (x.get("status") == "approved_to_send", int(x.get("version") or 1), str(x.get("created_at", ""))),
+                        reverse=True,
+                    )
                 ],
                 "proposals": [
                     {

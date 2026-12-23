@@ -362,5 +362,58 @@ def test_google_sites_full_page_embed_extraction_and_tailwind_sanitizer():
     assert "BẢN DEMO ĐỀ XUẤT" in cleaned
 
 
+def test_stage1_select_specific_version_to_approve(tmp_path: Path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    store = StateStore()
+    app = create_app(store=store)
+    app.state.demos.out_root = tmp_path
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    v1 = app.state.demos.build("https://abc.vn/", niche="manufacturing", profile=p, llm=lambda _: "x", old_audit=OLD_AUDIT)["pack"]
+    v1 = app.state.demos.finalize(v1["id"], "https://v1.web.app/", OLD_AUDIT, NEW_AUDIT)
+
+    client = TestClient(app)
+    v2 = client.post(f"/stage1/demo-packs/{v1['id']}/redesign", json={"feedback": "Bản v2 tối giản", "refetch_source": False}).json()["pack"]
+    v3 = client.post(f"/stage1/demo-packs/{v2['id']}/redesign", json={"feedback": "Bản v3 công nghiệp", "refetch_source": False}).json()["pack"]
+    v3_apr = v3["approval_id"]
+
+    # Non-founder rejected with 403
+    assert client.post(f"/stage1/demo-packs/{v1['id']}/approve", json={"actor": "A06", "note": "bypass"}).status_code == 403
+
+    # Founder picks OLDER version v1 while v3 is currently pending -> v1 approved via fresh immutable Gate 1, v3 superseded & pending closed
+    r_v1 = client.post(f"/stage1/demo-packs/{v1['id']}/approve", json={"actor": "founder", "note": "Ưng bố cục v1 hơn"})
+    assert r_v1.status_code == 200
+    body = r_v1.json()
+    assert body["approved_pack_id"] == v1["id"] and body["version"] == 1
+    assert v3["id"] in body["superseded_pack_ids"]
+    assert store.get_demo_pack(v1["id"])["status"] == "approved_to_send"
+    assert store.get_demo_pack(v3["id"])["status"] == "superseded"
+    assert store.get_approval(v3_apr).status == ApprovalStatus.REJECTED
+    assert store.get_approval(body["approval_id"]).status == ApprovalStatus.APPROVED
+
+    # Re-approving same already-approved v1 returns 409 Conflict
+    assert client.post(f"/stage1/demo-packs/{v1['id']}/approve", json={"actor": "founder"}).status_code == 409
+
+    # Founder changes mind and switches approval to v2 -> v2 becomes approved_to_send, v1 cleanly superseded
+    r_v2 = client.post(f"/stage1/demo-packs/{v2['id']}/approve", json={"actor": "founder", "note": "Đổi sang v2"})
+    assert r_v2.status_code == 200
+    assert store.get_demo_pack(v2["id"])["status"] == "approved_to_send"
+    assert store.get_demo_pack(v1["id"])["status"] == "superseded"
+
+    # Approving a currently-pending version (v4) reuses its pending Gate 1 cleanly
+    v4 = client.post(f"/stage1/demo-packs/{v2['id']}/redesign", json={"feedback": "Bản v4 cuối", "refetch_source": False}).json()["pack"]
+    r_v4 = client.post(f"/stage1/demo-packs/{v4['id']}/approve", json={"actor": "founder", "note": "Chốt v4"})
+    assert r_v4.status_code == 200
+    assert r_v4.json()["approval_id"] == v4["approval_id"]
+    assert store.get_demo_pack(v4["id"])["status"] == "approved_to_send"
+    assert store.get_demo_pack(v2["id"])["status"] == "revision_requested"
+    assert sum(1 for x in store.all_demo_packs() if x.get("status") == "approved_to_send") == 1
+
+
+
 
 

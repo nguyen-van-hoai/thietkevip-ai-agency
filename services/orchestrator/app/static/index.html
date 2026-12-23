@@ -124,6 +124,18 @@
     .approval-impact { font-weight: 700; margin: 4px 0; }
     .approval-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; word-break: break-all; }
     .approval-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .version-picker {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: #fff; border: 1px solid #f59e0b; border-radius: 8px;
+      padding: 8px 10px; margin: 6px 0 8px;
+    }
+    .version-picker label { font-size: 12px; font-weight: 700; color: var(--navy); }
+    .version-picker select { flex: 1 1 260px; font-weight: 600; }
+    .version-picker a {
+      font-size: 12px; font-weight: 700; color: var(--c1); text-decoration: none;
+      background: #eff6ff; padding: 5px 10px; border-radius: 6px; white-space: nowrap;
+    }
+    .version-picker a:hover { background: #dbeafe; }
     input[type="text"], input[type="url"], input[type="number"], select, textarea {
       padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font: inherit; font-size: 12.5px; background: #fff;
     }
@@ -544,6 +556,7 @@
       awaiting_founder_approval: 'Chờ Founder duyệt gửi',
       approved_to_send: 'Đã duyệt gửi khách',
       revision_requested: 'Cần thiết kế lại',
+      superseded: 'Đã thay thế',
       new: 'Mới',
       qualified: 'Đạt chuẩn',
       contacted: 'Đã liên hệ',
@@ -659,6 +672,61 @@
         throw new Error(msg);
       }
       return data;
+    }
+
+    let __demosById = new Map();
+
+    function onApprovalVersionChange(approvalId) {
+      const sel = document.getElementById(`ver-sel-${approvalId}`);
+      if (!sel) return;
+      const d = __demosById.get(sel.value);
+      if (!d) return;
+      const prevEl = document.getElementById(`ver-prev-${approvalId}`);
+      if (prevEl) {
+        prevEl.href = d.preview_path || d.demo_url || '#';
+        prevEl.textContent = `👁 Xem trước v${d.version || 1} ↗`;
+      }
+      const btnEl = document.getElementById(`ver-btn-${approvalId}`);
+      if (btnEl) {
+        btnEl.textContent = `✓ Phê duyệt v${d.version || 1}`;
+      }
+    }
+
+    async function approveSelectedDemoVersion(approvalId) {
+      const sel = document.getElementById(`ver-sel-${approvalId}`);
+      if (!sel) return decideApproval(approvalId, 'approved');
+      const packId = sel.value;
+      const d = __demosById.get(packId);
+      const ver = d ? (d.version || 1) : '?';
+      const dom = d ? (d.company_name || d.domain) : packId;
+      const noteEl = document.getElementById(`note-${approvalId}`);
+      const note = noteEl ? noteEl.value.trim() : '';
+      if (!confirm(`Xác nhận Founder PHÊ DUYỆT bản Demo v${ver} (${packId}) cho ${dom}?\n(Các phiên bản khác của cùng domain sẽ tự động đánh dấu Đã thay thế; lịch sử duyệt bất biến.)`)) return;
+      try {
+        const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/approve`, { actor: 'founder', note });
+        showToast(`Đã PHÊ DUYỆT phiên bản v${res.version} (${res.approved_pack_id}) thành công!`, 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi phê duyệt phiên bản: ${err.message}`, 'error'); }
+    }
+
+    function redesignSelectedDemoVersion(approvalId) {
+      const sel = document.getElementById(`ver-sel-${approvalId}`);
+      const d = sel ? __demosById.get(sel.value) : null;
+      if (!d) return;
+      openRedesignModal(d.id, `${d.company_name || d.domain} · v${d.version || 1}`, d.layout_style || 'b2b_classic', d.color_override || '');
+    }
+
+    async function approveDemoVersionDirect(packId) {
+      const d = __demosById.get(packId);
+      const ver = d ? (d.version || 1) : '?';
+      const dom = d ? (d.company_name || d.domain) : packId;
+      const note = prompt(`Xác nhận Founder chọn PHÊ DUYỆT bản Demo v${ver} (${packId}) cho ${dom}?\nNhập ghi chú phê duyệt (hoặc để trống và bấm OK):`, '');
+      if (note === null) return;
+      try {
+        const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/approve`, { actor: 'founder', note: note.trim() });
+        showToast(`Đã chọn & PHÊ DUYỆT phiên bản v${res.version} (${res.approved_pack_id})!`, 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi phê duyệt phiên bản: ${err.message}`, 'error'); }
     }
 
     async function decideApproval(approvalId, decision) {
@@ -924,15 +992,47 @@
       $('kpi-cost-sub').textContent = `Doanh thu thật: ${fmtVnd(d.business.revenue_vnd)} · Chi phí GCP: ${fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd)}`;
 
       // Approval Inbox
+      __demosById = new Map(demos.map((x) => [x.id, x]));
       const demoByApr = new Map(demos.map((x) => [x.approval_id, x]));
+      const demosByDomain = new Map();
+      for (const x of demos) {
+        if (!demosByDomain.has(x.domain)) demosByDomain.set(x.domain, []);
+        demosByDomain.get(x.domain).push(x);
+      }
+      for (const list of demosByDomain.values()) {
+        list.sort((a, b) => (b.version || 1) - (a.version || 1));
+      }
+
       $('approval-list').innerHTML = pending.length ? pending.map((a) => {
         const refVal = a.target_ref || '';
         const refHtml = (/^https?:\/\//.test(refVal) || refVal.startsWith('/stage1/'))
           ? `<a href="${esc(refVal)}" target="_blank" rel="noopener">${esc(refVal)} ↗</a>`
           : `<span class="mono">${esc(refVal)}</span>`;
         const linkedDemo = demoByApr.get(a.approval_id);
-        const redesignBtn = (a.action_type === 'send_redesign_demo' && linkedDemo)
-          ? `<button class="btn-primary" onclick="openRedesignModal('${esc(linkedDemo.id)}','${esc(linkedDemo.company_name || linkedDemo.domain)} · v${linkedDemo.version || 1}','${esc(linkedDemo.layout_style || 'b2b_classic')}','${esc(linkedDemo.color_override || '')}')">🔄 Thiết kế lại Demo</button>`
+        const domainVersions = (a.action_type === 'send_redesign_demo' && linkedDemo)
+          ? (demosByDomain.get(linkedDemo.domain) || [linkedDemo])
+          : [];
+        const versionPickerHtml = domainVersions.length
+          ? `<div class="version-picker">
+              <label for="ver-sel-${esc(a.approval_id)}">📌 Chọn phiên bản phê duyệt (${domainVersions.length} bản):</label>
+              <select id="ver-sel-${esc(a.approval_id)}" onchange="onApprovalVersionChange('${esc(a.approval_id)}')">
+                ${domainVersions.map((v) => {
+                  const metaTags = [
+                    v.id === linkedDemo.id ? 'Đang chờ duyệt' : statusLabel(v.status),
+                    v.is_google_sites_template ? '🌐 Google Sites mẫu' : (v.design_mode === 'ai_custom' ? '✨ AI HTML' : layoutLabel(v.layout_style)),
+                    (v.psi_old != null && v.psi_new != null) ? `PSI ${v.psi_old}→${v.psi_new}` : (v.source_images_count ? `${v.source_images_count} ảnh` : ''),
+                  ].filter(Boolean).join(' · ');
+                  return `<option value="${esc(v.id)}" ${v.id === linkedDemo.id ? 'selected' : ''}>v${v.version || 1} — ${esc(metaTags)} (${esc(v.id)})</option>`;
+                }).join('')}
+              </select>
+              <a id="ver-prev-${esc(a.approval_id)}" href="${esc(linkedDemo.preview_path || linkedDemo.demo_url || '#')}" target="_blank" rel="noopener">👁 Xem trước v${linkedDemo.version || 1} ↗</a>
+            </div>`
+          : '';
+        const approveBtn = domainVersions.length
+          ? `<button class="btn-approve" id="ver-btn-${esc(a.approval_id)}" onclick="approveSelectedDemoVersion('${esc(a.approval_id)}')">✓ Phê duyệt v${linkedDemo.version || 1}</button>`
+          : `<button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt</button>`;
+        const redesignBtn = domainVersions.length
+          ? `<button class="btn-primary" onclick="redesignSelectedDemoVersion('${esc(a.approval_id)}')">🔄 Thiết kế lại Demo</button>`
           : '';
         return `<div class="approval-card">
           <div class="approval-top">
@@ -941,9 +1041,10 @@
           </div>
           <div class="approval-impact">${esc(a.impact)}</div>
           <div class="approval-meta">Đối tượng: ${refHtml} · Task: <span class="mono">${esc(a.task_id)}</span></div>
+          ${versionPickerHtml}
           <div class="approval-controls">
             <input type="text" id="note-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." />
-            <button class="btn-approve" onclick="decideApproval('${esc(a.approval_id)}','approved')">✓ Phê duyệt</button>
+            ${approveBtn}
             ${redesignBtn}
             <button class="btn-reject" onclick="decideApproval('${esc(a.approval_id)}','rejected')">✕ Từ chối</button>
           </div>
@@ -970,13 +1071,19 @@
           : (x.model_used === 'deterministic_fallback' ? '<span class="pill pill-danger">⚠ Fallback (AI bận)</span>' : '');
         const imgBadge = x.has_reference_image ? '<span class="pill pill-info">🖼 Theo ảnh mẫu</span>' : '';
         const gsBadge = x.is_google_sites_template ? '<span class="pill pill-ok">🌐 Google Sites mẫu</span>' : '';
-        return `<div class="kcard" style="border-left:3px solid var(--c1)">
+        const isApproved = x.status === 'approved_to_send';
+        const chosenBadge = isApproved ? '<span class="pill pill-ok">★ Bản chính thức</span>' : '';
+        const directApproveBtn = isApproved
+          ? ''
+          : `<button class="btn-approve btn-sm" onclick="approveDemoVersionDirect('${esc(x.id)}')">✓ Chọn duyệt v${x.version || 1}</button>`;
+        return `<div class="kcard" style="border-left:3px solid ${isApproved ? 'var(--c3)' : 'var(--c1)'}">
           <div class="kcard-title"><span>🎨 ${esc(x.company_name || x.domain)} <small style="color:var(--muted)">v${x.version || 1}</small></span>${psiBadge}</div>
           <div class="kcard-meta">${esc(x.domain)} · ${esc(layoutLabel(x.layout_style))} · Hết hạn ${esc((x.expires_at || '').slice(0, 10))}</div>
           ${cwv ? `<div class="kcard-meta">${esc(cwv)}</div>` : ''}
           ${revNote}
-          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${aiBadge}${gsBadge}${imgBadge}</div>
+          <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${chosenBadge}${aiBadge}${gsBadge}${imgBadge}</div>
           <div class="kcard-links">
+            ${directApproveBtn}
             ${x.demo_url ? `<a href="${esc(x.demo_url)}" target="_blank" rel="noopener">Mở Demo Firebase ↗</a>` : ''}
             ${x.preview_path ? `<a href="${esc(x.preview_path)}" target="_blank" rel="noopener">👁 Xem trước v${x.version || 1} ↗</a>` : ''}
             ${x.preview_path ? `<button class="btn-subtle btn-sm" onclick="copyGoogleSitesHtml('${esc(x.preview_path)}','v${x.version || 1}')">📋 Copy HTML Google Sites</button>` : ''}
