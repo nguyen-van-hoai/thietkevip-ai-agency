@@ -63,6 +63,19 @@
     let STATE = null;
     let TAB = 'gates';
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const VI_LABEL = {
+      pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Từ chối', in_progress_console: 'Thao tác Console',
+      approved_and_verified: 'Đã xác minh', awaiting_founder_approval: 'Chờ Founder duyệt gửi',
+      approved_to_send: 'Đã duyệt gửi khách', awaiting_approval: 'Chờ duyệt báo giá',
+      in_progress: 'Đang triển khai', done: 'Hoàn tất', cancelled: 'Đã hủy', ok: 'Ổn định',
+      warning: 'Cảnh báo', incident: 'Sự cố',
+      send_redesign_demo: 'Gửi Demo & Báo cáo (G1)', final_quote: 'Báo giá chính thức (G2)',
+      change_request_quote: 'Báo giá nâng cấp (G4)', budget_alert_setup: 'Đặt cảnh báo ngân sách',
+      business_positioning_pricing: 'Chốt định vị & bảng giá',
+      feature_upgrade: 'Nâng cấp tính năng', seo_perf: 'Tối ưu tốc độ / SEO',
+      content_edit: 'Chỉnh sửa nội dung', bug_fix: 'Sửa lỗi',
+    };
+    const vi = (k) => VI_LABEL[String(k || '').toLowerCase()] || String(k || '');
 
     function toast(text, kind = 'ok') {
       const m = document.getElementById('msg');
@@ -161,7 +174,7 @@
         const list = STATE.pendingApprovals || [];
         box.innerHTML = list.length ? list.map((a) => `
           <div class="card warn">
-            <div class="title">${esc(a.approval_id)} <span class="pill warn">${esc(a.action_type)}</span></div>
+            <div class="title">${esc(a.approval_id)} <span class="pill warn">${esc(vi(a.action_type))}</span></div>
             <div class="meta">${esc(a.impact)}</div>
             ${/^https?:/.test(a.target_ref) ? `<a class="lnk" href="${esc(a.target_ref)}" target="_blank">🔗 Mở tài liệu / Console ↗</a>` : `<div class="meta">${esc(a.target_ref)}</div>`}
             <input id="n-${esc(a.approval_id)}" placeholder="Ghi chú quyết định (tùy chọn)..." style="margin-top:8px" />
@@ -175,7 +188,7 @@
           <div class="card">
             <div class="title">${esc(d.company_name)} <span class="pill blue">${esc(d.psi_mobile_old_to_new)}</span></div>
             <div class="meta">${esc(d.domain)} · ${esc(d.cwv_improvement)} · Hạn ${esc(d.expires_at)}</div>
-            <div class="meta">Trạng thái: <span class="pill ${d.status==='approved_to_send'?'ok':'warn'}">${esc(d.status)}</span></div>
+            <div class="meta">Trạng thái: <span class="pill ${d.status==='approved_to_send'?'ok':'warn'}">${esc(vi(d.status))}</span></div>
             <div class="row">
               ${d.demo_url ? `<a class="lnk" href="${esc(d.demo_url)}" target="_blank">🎨 Demo ↗</a>` : ''}
               ${d.report_doc_url ? `<a class="lnk" href="${esc(d.report_doc_url)}" target="_blank">📄 Báo cáo ↗</a>` : ''}
@@ -196,7 +209,7 @@
       } else if (TAB === 'gd3') {
         const rows = (STATE.maintenance || []).map((m) => `
           <div class="card ${m.status==='ok'?'ok':'warn'}">
-            <div class="title">${esc(m.domain)} <span class="pill ${m.status==='ok'?'ok':'err'}">${esc(m.status).toUpperCase()}</span></div>
+            <div class="title">${esc(m.domain)} <span class="pill ${m.status==='ok'?'ok':'err'}">${esc(vi(m.status))}</span></div>
             <div class="meta">HTTP ${esc(m.http_status)} · ${esc(m.latency_ms)} ms · SSL ${esc(m.ssl_days_left)} ngày · Form ${esc(m.form_ok)}</div>
             <div class="meta">${esc(m.note)} (${esc(m.checked_at)})</div>
           </div>`).join('');
@@ -204,9 +217,9 @@
       } else if (TAB === 'gd4') {
         const crs = (STATE.crs || []).map((c) => `
           <div class="card teal">
-            <div class="title">${esc(c.cr_id)} · ${esc(c.domain)} <span class="pill ${c.status==='done'?'ok':'warn'}">${esc(c.status)}</span></div>
+            <div class="title">${esc(c.cr_id)} · ${esc(c.domain)} <span class="pill ${c.status==='done'?'ok':'warn'}">${esc(vi(c.status))}</span></div>
             <div class="meta">${esc(c.request_summary)}</div>
-            <div class="meta">${esc(c.category)} · ${esc(c.est_hours)}h · Báo giá: <strong>${esc(c.quote_vnd)} ₫</strong></div>
+            <div class="meta">${esc(vi(c.category))} · ${esc(c.est_hours)}h · Báo giá: <strong>${esc(c.quote_vnd)} ₫</strong></div>
             <div class="row">
               ${c.status==='approved' ? `<button class="btn btn-blue" onclick="moveCR('${esc(c.cr_id)}','in_progress')">▶ Bắt đầu làm</button>` : ''}
               ${c.status==='in_progress' || c.status==='approved' ? `<button class="btn btn-ok" onclick="moveCR('${esc(c.cr_id)}','done')">✓ Xong (↩ GĐ3)</button>` : ''}
