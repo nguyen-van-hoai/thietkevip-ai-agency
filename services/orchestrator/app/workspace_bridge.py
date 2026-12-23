@@ -86,11 +86,27 @@ def _run_with_retry(cmd: list[str], timeout: int = 90, attempts: int = 5) -> sub
     raise RuntimeError(f"Command failed ({last_proc.returncode}): {(last_proc.stderr or last_proc.stdout).strip()}")
 
 
+def _insert_doc_images(doc_id: str, images_after: list[dict[str, str]] | None) -> None:
+    if not images_after:
+        return
+    gdocs = shutil.which("gdocs") or "gdocs"
+    for spec in images_after:
+        img_path = spec.get("path")
+        if not img_path or not Path(img_path).exists():
+            continue
+        cmd = [gdocs, "mutate", "insert-image-from-file", doc_id, str(img_path)]
+        if spec.get("after"):
+            cmd.extend(["--after", str(spec["after"])])
+        time.sleep(0.8)
+        _run_with_retry(cmd, timeout=90)
+
+
 def create_proposal_google_doc(
     title: str,
     markdown_body: str,
     folder_id: str = PROPOSALS_DRIVE_FOLDER_ID,
     batch_ops: list[dict[str, Any]] | None = None,
+    images_after: list[dict[str, str]] | None = None,
 ) -> dict[str, str]:
     import json
 
@@ -111,6 +127,7 @@ def create_proposal_google_doc(
             doc_url = m_link.group(1) if m_link else f"https://docs.google.com/document/d/{doc_id}/edit"
             _run_with_retry([gdocs, "mutate", "batch", doc_id, "-f", str(tmp_path)], timeout=90)
             _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+            _insert_doc_images(doc_id, images_after)
             if folder_id:
                 _run_with_retry([gdrive, "mutate", "mv", doc_id, folder_id], timeout=45)
             return {"doc_id": doc_id, "doc_url": doc_url, "folder_id": folder_id}
@@ -139,8 +156,12 @@ def create_proposal_google_doc(
         tmp_path.unlink(missing_ok=True)
 
 
-def update_styled_google_doc(doc_id: str, batch_ops: list[dict[str, Any]]) -> dict[str, str]:
-    """Replace an existing Google Doc's content with styled batch operations and auto-fit tables."""
+def update_styled_google_doc(
+    doc_id: str,
+    batch_ops: list[dict[str, Any]],
+    images_after: list[dict[str, str]] | None = None,
+) -> dict[str, str]:
+    """Replace an existing Google Doc's content with styled batch operations, auto-fit tables, and optional visuals."""
     import json
 
     gdocs = shutil.which("gdocs") or "gdocs"
@@ -150,6 +171,7 @@ def update_styled_google_doc(doc_id: str, batch_ops: list[dict[str, Any]]) -> di
     try:
         _run_with_retry([gdocs, "mutate", "batch", doc_id, "--replace-all", "-f", str(tmp_path)], timeout=90)
         _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+        _insert_doc_images(doc_id, images_after)
         return {"doc_id": doc_id, "doc_url": f"https://docs.google.com/document/d/{doc_id}/edit"}
     finally:
         tmp_path.unlink(missing_ok=True)
@@ -189,12 +211,14 @@ def publish_workspace_artifacts(
     email_markdown: str,
     folder_id: str = PROPOSALS_DRIVE_FOLDER_ID,
     doc_batch_ops: list[dict[str, Any]] | None = None,
+    doc_images_after: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     doc = create_proposal_google_doc(
         title=title,
         markdown_body=proposal_markdown,
         folder_id=folder_id,
         batch_ops=doc_batch_ops,
+        images_after=doc_images_after,
     )
     email_with_link = email_markdown.replace("{{PROPOSAL_DOC_URL}}", doc["doc_url"])
     draft = create_proposal_gmail_draft(to_email=email_to, subject=email_subject, markdown_body=email_with_link)

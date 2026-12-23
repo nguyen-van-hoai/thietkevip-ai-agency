@@ -17,7 +17,9 @@ from pydantic import BaseModel, Field
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .handover_templates import (
     build_handover_gdocs_batch,
+    build_handover_visual_specs,
     build_ux_ui_spec_gdocs_batch,
+    build_ux_ui_spec_visual_specs,
     render_handover_markdown,
     render_ux_ui_spec_markdown,
 )
@@ -454,8 +456,17 @@ class DeliveryService:
                 "folder_id": proj.drive_subfolders["03_UX_UI_Design"],
             }
             if self.doc_creator is create_proposal_google_doc:
-                doc_kwargs["batch_ops"] = build_ux_ui_spec_gdocs_batch(proj)
-            doc = self.doc_creator(**doc_kwargs)
+                import tempfile
+                from pathlib import Path
+
+                with tempfile.TemporaryDirectory(prefix="tkv_ux_vis_") as tmp_dir:
+                    vis_specs = build_ux_ui_spec_visual_specs(proj, Path(tmp_dir))
+                    doc_kwargs["batch_ops"] = build_ux_ui_spec_gdocs_batch(proj)
+                    if vis_specs:
+                        doc_kwargs["images_after"] = vis_specs
+                    doc = self.doc_creator(**doc_kwargs)
+            else:
+                doc = self.doc_creator(**doc_kwargs)
             proj.ux_ui_doc_url = doc["doc_url"]
 
         proj.updated_at = utc_now_iso()
@@ -620,8 +631,17 @@ class DeliveryService:
                 "folder_id": proj.drive_subfolders["05_QA_and_Handover"],
             }
             if self.doc_creator is create_proposal_google_doc:
-                doc_kwargs["batch_ops"] = build_handover_gdocs_batch(proj, req.production_url, approval=apr)
-            doc = self.doc_creator(**doc_kwargs)
+                import tempfile
+                from pathlib import Path
+
+                with tempfile.TemporaryDirectory(prefix="tkv_ho_vis_") as tmp_dir:
+                    vis_specs = build_handover_visual_specs(proj, Path(tmp_dir), approval=apr)
+                    doc_kwargs["batch_ops"] = build_handover_gdocs_batch(proj, req.production_url, approval=apr)
+                    if vis_specs:
+                        doc_kwargs["images_after"] = vis_specs
+                    doc = self.doc_creator(**doc_kwargs)
+            else:
+                doc = self.doc_creator(**doc_kwargs)
             proj.handover_doc_url = doc["doc_url"]
 
         proj.updated_at = utc_now_iso()

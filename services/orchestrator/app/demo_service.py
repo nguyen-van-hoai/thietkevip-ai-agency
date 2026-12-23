@@ -27,7 +27,11 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, validate_public_url
-from .comparison_templates import build_comparison_report_gdocs_batch, render_comparison_report_markdown
+from .comparison_templates import (
+    build_comparison_report_gdocs_batch,
+    build_comparison_visual_specs,
+    render_comparison_report_markdown,
+)
 from .engine import PermissionDeniedError, StateConflictError
 from .models import (
     AgentId,
@@ -1847,16 +1851,30 @@ class DemoService:
                 "email_markdown": outreach_md,
             }
             if workspace_publisher is publish_workspace_artifacts:
-                ws_kwargs["doc_batch_ops"] = build_comparison_report_gdocs_batch(
-                    profile,
-                    pack["content"],
-                    comparison,
-                    demo_url,
-                    bp["label"],
-                    bp["buyer"],
-                    has_source_images=has_src_imgs,
-                )
-            ws = workspace_publisher(**ws_kwargs)
+                import tempfile
+
+                with tempfile.TemporaryDirectory(prefix="tkv_cmp_vis_") as tmp_dir:
+                    vis_specs = build_comparison_visual_specs(
+                        profile["final_url"],
+                        demo_url,
+                        comparison,
+                        Path(tmp_dir),
+                        has_source_images=has_src_imgs,
+                    )
+                    ws_kwargs["doc_batch_ops"] = build_comparison_report_gdocs_batch(
+                        profile,
+                        pack["content"],
+                        comparison,
+                        demo_url,
+                        bp["label"],
+                        bp["buyer"],
+                        has_source_images=has_src_imgs,
+                    )
+                    if vis_specs:
+                        ws_kwargs["doc_images_after"] = vis_specs
+                    ws = workspace_publisher(**ws_kwargs)
+            else:
+                ws = workspace_publisher(**ws_kwargs)
             doc_id = ws.get("doc_id", "")
             report_doc_url = ws.get("doc_url", "") or report_doc_url
             email_draft_id = ws.get("draft_id", "")

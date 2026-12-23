@@ -501,8 +501,13 @@ def test_executive_comparison_report_ux_ui_template():
     batch = build_comparison_report_gdocs_batch(p, content, comp, demo_url, "Sản xuất / Cơ khí / Công nghiệp", "Phòng mua hàng, kỹ sư, chủ doanh nghiệp B2B")
     assert batch[0]["op"] == "set-default-style"
     assert batch[1]["op"] == "delete-bullets"
-    assert sum(1 for o in batch if o["op"] == "insert-table") == 4
+    assert sum(1 for o in batch if o["op"] == "insert-table") == 1
     assert sum(1 for o in batch if o["op"] == "horizontal-rule") == 2
+
+    from app.doc_visuals import build_comparison_scores_html, build_comparison_ux_roadmap_html
+
+    assert "Hiệu năng Mobile" in build_comparison_scores_html(comp)
+    assert "Lộ trình Hợp tác" in build_comparison_ux_roadmap_html(comp)
 
 
 
