@@ -1,16 +1,35 @@
-# Workflow Master (v0.3)
+# Workflow Master (v1.0 – Mô hình 4 giai đoạn khép kín)
 
-| ID | Workflow | Trigger | Agents | Output | Gate Founder | Idempotency key | Phase | Status |
-|---|---|---|---|---|---|---|---|---|
-| WF01 | Lead Generation | API / Scheduler | A01, A02 | `companies`, `contacts`, `leads` (Firestore + Sheets) | Outreach | normalized domain | 3 | **Verified (unit + live Firestore/Sheets)** |
-| WF02 | Lead Qualification | `lead.created` / API | A02, A00 | score 0–100 + class A/B/C/D | — | `lead_id`+version | 3 | **Verified (unit + live pilot)** |
-| WF03 | Website Audit | Lead A/B / API | A03, A09 | `audit_report/v1` + Docs | Gửi khách | `url`+strategy+date | 3 | **Verified (10/10 + 13/13 + 3 ngành)** |
-| WF04 | Sales Proposal | `audit.approved` | A04, A10 | Docs proposal + email nháp + Approval Gate | Báo giá & gửi | `audit_id`+version | 3 | **Verified (unit + live Docs/Gmail/Firestore)** |
-| WF05 | Customer Onboarding | HĐ xác nhận | A10 | `customers`, `projects`, 7 milestones, Drive 5 cấp, Brief Doc, Gmail draft | Email onboarding | `contract_id` | 5 | **Verified (unit + E2E simulation)** |
-| WF06 | Project Management | Sự kiện dự án | A00, A10 | Milestones, Change Request + Approval Gate (`scope_change`) | Change scope | `project_id`+cr | 5 | **Verified (unit + E2E simulation)** |
-| WF07 | UX/UI Production | `brief_approved` | A05, A06 | Sitemap, Flow, Tokens, UX/UI Doc + `design_frozen` | Duyệt design | `project_id`+stage | 4 | **Verified (unit + E2E simulation)** |
-| WF08 | WordPress Staging Dev | `design_frozen` | A07 | Staging build manifest + WP hardening starter pack | Production | `project_id`+build | 4 | **Verified (unit + E2E simulation)** |
-| WF09 | QA & Delivery | `staging_ready` | A09 | QA defect/retest report + Approval Gate (`prod_deploy`) + Handover Doc | Release | `project_id`+build | 5 | **Verified (unit + E2E simulation)** |
-| WF10 | Maintenance | API / Scheduler | A10, A09 | Live HTTP + TLS SSL expiry + `<form>` check → `maintenance_checks/` | Update rủi ro | `project_id`+url+period | 5 | **Verified (unit + live HTTP/SSL)** |
+> Quyết định `DEC-011` (2026-12-23): đơn giản hóa vận hành thành **4 giai đoạn** tập trung giá trị cho doanh nghiệp. 10 workflow `WF01–WF10` vẫn giữ nguyên code/đặc tả, nhưng được gom theo giai đoạn. Phần mới: **Redesign Demo + Báo cáo so sánh** (GĐ1) và **Change Request loop** (GĐ4).
 
-100% workflows (10/10) có đặc tả đầy đủ, xử lý lỗi, idempotency và kiểm thử tự động + kiểm chứng sống.
+```mermaid
+flowchart LR
+    S1["GĐ1 Tìm khách & Phân tích<br/>Audit → Demo → Báo cáo"] -->|Gate 1 + khách đồng ý| S2["GĐ2 Triển khai & Bàn giao"]
+    S2 -->|Gate 3 go-live| S3["GĐ3 Quản lý & Bảo trì"]
+    S3 -->|Khách gửi yêu cầu| S4["GĐ4 Yêu cầu mới"]
+    S4 -->|Gate 4 + bàn giao| S3
+```
+
+## Giai đoạn & workflow
+
+| Giai đoạn | Các bước | WF / Agent | Output | Gate Founder | Trạng thái |
+|---|---|---|---|---|---|
+| **GĐ1 Tìm khách & Phân tích** | Thu thập domain → Audit toàn diện → **Redesign demo** → **Báo cáo so sánh** | WF01, WF02, WF03, **WF11 Demo**, WF04 · A01–A04, A06 | `leads/`, `audit_reports/`, **`demo_packs/`** (demo URL Firebase preview, noindex, hết hạn 30 ngày), báo cáo so sánh đo thật | **G1 `send_redesign_demo`** (trước khi gửi cho khách) | WF01–04 **Verified**; WF11 **Verified (unit + live pilot)** |
+| **GĐ2 Triển khai & Bàn giao** | Khách đồng ý → Chốt phạm vi/báo giá → Phát triển từ demo → QA → Bàn giao | WF04 (báo giá), WF05–WF09 · A05–A10 | `customers/`, `projects/` 7 milestones, Drive, Handover Doc | **G2 `final_quote`/`contract_sign`**, **G3 `prod_deploy`** | **Verified (unit + E2E simulation)** |
+| **GĐ3 Quản lý & Bảo trì** | Theo dõi → Vận hành → Hỗ trợ | WF10 · A10, A09 | `maintenance_checks/` (HTTP, SSL, form), báo cáo tháng | — (chỉ cảnh báo) | **Verified (live HTTP/SSL)**; Scheduler: *Not started* |
+| **GĐ4 Yêu cầu mới (vòng lặp)** | Tiếp nhận → Phân tích → Báo giá → Khách xác nhận → Triển khai → QA → về GĐ3 | **WF12 Change Request** (mở rộng WF06 `scope_change`) · A00, A07, A09 | `change_requests/` | **G4 `change_request_quote`** | Approval action đã có; workflow: *Not started* |
+
+## 4 Approval Gates (thay cho danh sách rời rạc)
+
+| Gate | Action | Khi nào | Tự động lan truyền sau khi duyệt |
+|---|---|---|---|
+| G1 | `send_redesign_demo` | Demo + báo cáo sẵn sàng | `demo_packs.status = approved_to_send`, lead → `proposal` |
+| G2 | `final_quote` / `contract_sign` | Báo giá chính thức | `proposals.status = approved`, lead → `proposal` |
+| G3 | `prod_deploy` | Go-live | Project → bàn giao, bật bảo trì |
+| G4 | `change_request_quote` | Báo giá yêu cầu mới | (WF12) |
+
+Hệ thống **không bao giờ** tự gửi email ra ngoài hay deploy production; Founder gửi thủ công sau khi duyệt.
+
+## Tham chiếu chi tiết
+
+`WF01_LEAD_GENERATION.md` … `WF10_MAINTENANCE.md` giữ nguyên làm đặc tả kỹ thuật. Demo generator: `services/orchestrator/app/demo_service.py`, pilot: `scripts/run_stage1_demo.py`.

@@ -234,8 +234,51 @@ class OrchestratorEngine:
             task.version += 1
             self.store.put_task(task)
 
+        self._propagate_decision(apr, req)
         self._emit_event("approval.decided", "high", "founder", approval_id, f"decision={req.decision.value}")
         return apr
+
+    def _propagate_decision(self, apr: ApprovalRecord, req: ApprovalDecisionRequest) -> None:
+        """Propagate a Founder decision to linked business records (proposal / demo pack / lead)."""
+        approved = req.decision == ApprovalStatus.APPROVED
+        now = utc_now_iso()
+        lead_id: str | None = None
+        try:
+            if apr.action_type == "final_quote":
+                for prop in self.store.all_proposals():
+                    if prop.approval_id == apr.approval_id:
+                        prop.status = "approved" if approved else "rejected"
+                        prop.updated_at = now
+                        prop.version += 1
+                        self.store.put_proposal(prop)
+                        lead_id = prop.lead_id
+                        break
+            elif apr.action_type == "send_redesign_demo":
+                getter = getattr(self.store, "all_demo_packs", None)
+                for pack in (getter() if getter else []):
+                    if pack.get("approval_id") == apr.approval_id:
+                        pack["status"] = "approved_to_send" if approved else "rejected"
+                        pack["updated_at"] = now
+                        self.store.put_demo_pack(pack["id"], pack)
+                        lead_id = pack.get("lead_id")
+                        break
+            if lead_id and approved:
+                lead = self.store.get_lead(lead_id)
+                if lead is not None:
+                    from .crm_models import LeadStatus
+
+                    order = list(LeadStatus)
+                    if order.index(lead.status) < order.index(LeadStatus.PROPOSAL) and lead.status not in (
+                        LeadStatus.LOST,
+                        LeadStatus.DISQUALIFIED,
+                    ):
+                        lead.status = LeadStatus.PROPOSAL
+                        lead.next_action = "Founder gửi demo/proposal thủ công cho khách và theo dõi phản hồi"
+                        lead.updated_at = now
+                        lead.version += 1
+                        self.store.put_lead(lead)
+        except Exception as exc:  # propagation must never undo an immutable Founder decision
+            self._emit_event("approval.propagation_failed", "high", "A00", apr.approval_id, str(exc))
 
     def dashboard_summary(self) -> dict[str, Any]:
         tasks = self.store.all_tasks()

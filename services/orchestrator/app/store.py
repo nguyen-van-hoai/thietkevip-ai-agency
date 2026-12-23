@@ -32,6 +32,7 @@ class StateStore:
         self.customers: dict[str, dict[str, Any]] = {}
         self.projects: dict[str, dict[str, Any]] = {}
         self.maintenance_checks: dict[str, dict[str, Any]] = {}
+        self.demo_packs: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -50,6 +51,7 @@ class StateStore:
         self.customers = dict(raw.get("customers", {}))
         self.projects = dict(raw.get("projects", {}))
         self.maintenance_checks = dict(raw.get("maintenance_checks", {}))
+        self.demo_packs = dict(raw.get("demo_packs", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -68,6 +70,7 @@ class StateStore:
             "customers": self.customers,
             "projects": self.projects,
             "maintenance_checks": self.maintenance_checks,
+            "demo_packs": self.demo_packs,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -195,6 +198,17 @@ class StateStore:
         from .maintenance_service import MaintenanceCheckRecord
 
         return [MaintenanceCheckRecord(**v) for v in self.maintenance_checks.values()]
+
+    # Stage 1: Redesign demo packs (demo + comparison report)
+    def get_demo_pack(self, pack_id: str) -> dict[str, Any] | None:
+        return self.demo_packs.get(pack_id)
+
+    def put_demo_pack(self, pack_id: str, pack: dict[str, Any]) -> None:
+        self.demo_packs[pack_id] = pack
+        self.save()
+
+    def all_demo_packs(self) -> list[dict[str, Any]]:
+        return list(self.demo_packs.values())
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -370,6 +384,16 @@ class FirestoreStore(StateStore):
         from .maintenance_service import MaintenanceCheckRecord
 
         return [MaintenanceCheckRecord(**s.to_dict()) for s in self.client.collection("maintenance_checks").limit(200).stream()]
+
+    def get_demo_pack(self, pack_id: str) -> dict[str, Any] | None:
+        snap = self.client.collection("demo_packs").document(pack_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def put_demo_pack(self, pack_id: str, pack: dict[str, Any]) -> None:
+        self.client.collection("demo_packs").document(pack_id).set(pack)
+
+    def all_demo_packs(self) -> list[dict[str, Any]]:
+        return [s.to_dict() for s in self.client.collection("demo_packs").limit(200).stream() if s.to_dict()]
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

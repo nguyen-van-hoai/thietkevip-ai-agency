@@ -1,6 +1,6 @@
-# Firestore Database Schema (v0.1 – Draft)
+# Firestore Database Schema (v1.0 – Mô hình 4 giai đoạn)
 
-Trạng thái: **Implemented (design)** – chưa có database (chờ BLK-02/04). File này là nguồn chuẩn.
+Trạng thái: **Verified (live trên Firestore Native `thietkevip`, `asia-southeast1`, `freeTier: true`)**. File này là nguồn chuẩn.
 
 ## Trường chung (mọi collection)
 `id` · `created_at`, `updated_at` · `created_by` (`founder` | `A00`…`A10` | `system`) · `status` · `source` · `version` (int, optimistic locking) · `project_id`/`customer_id` khi áp dụng.
@@ -11,6 +11,7 @@ Trạng thái: **Implemented (design)** – chưa có database (chờ BLK-02/04)
 | companies | `sha256(normalized_domain)[:20]` | Dedup theo domain |
 | leads | `lead_{company_id}` | 1 lead / công ty |
 | audit_reports | `sha256(final_url + date)[:16]` (đã dùng trong audit engine) | Retry cùng ngày không trùng |
+| demo_packs | `DEMO-{sha256("stage1:" + domain + ":v" + version)[:12]}` | 1 bản demo / domain / version (GĐ1) |
 | tasks | idempotency key từ workflow | |
 | khác | ULID | Sắp theo thời gian |
 
@@ -26,6 +27,7 @@ Trạng thái: **Implemented (design)** – chưa có database (chờ BLK-02/04)
 | contacts | company_id, channel, value, is_personal, legal_basis, source_url | active, opted_out | Chỉ kênh DN; cá nhân xoá sau 12 tháng không tương tác |
 | leads | company_id, niche, score, score_breakdown{}, class, latest_audit_id, next_action | new, qualified, contacted, call_booked, audit_sold, proposal, won, lost, disqualified | 2 năm |
 | audit_reports | url, final_url, scope, robots, psi{}, extracted{}, findings[], opportunity_score, report_doc_url, reviewed_by | draft, needs_review, approved, sent, rejected | 2 năm; screenshot GCS 180 ngày |
+| demo_packs | stage, domain, source_url, lead_id, niche, channel_id, content_source, demo_url, expires_at, old_audit_id, new_audit_id, comparison{}, report_doc_url, email_draft_id, approval_id, task_id | built, awaiting_founder_approval, approved_to_send, rejected, expired | Link Firebase hết hạn 30 ngày; metadata lưu 1 năm |
 | proposals | lead_id, audit_id, package_code, line_items[], total_vnd, doc_url, email_draft_ref | draft, needs_review, approved, sent, accepted, rejected, expired | 5 năm |
 | approvals | action_type, target_ref, impact, payload_ref, requested_by, decided_by, decided_at, note | pending, approved, rejected, expired | 5 năm, bất biến |
 | customers | company_id, billing_name, tax_code, primary_contact_id | active, churned | Theo HĐ + luật kế toán |

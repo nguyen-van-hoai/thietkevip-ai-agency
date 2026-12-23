@@ -47,12 +47,16 @@ def main() -> None:
     full = full_r.json()
     assert full["business"]["leads_total"] >= 3
     assert full["business"]["proposals_total"] >= 1
+    assert full["business"].get("demo_packs_total", 0) >= 1
     assert full["business"]["revenue_vnd"] == 0
     assert full["business"]["active_projects"] == 0
     assert full["business"]["simulation_projects"] >= 1
     assert full["production"]["audits_recorded"] >= 4
     assert len(full["production"]["projects"]) >= 1
     assert len(full["production"]["maintenance_checks"]) >= 2
+
+    demos_r = httpx.get(f"{SERVICE_URL}/stage1/demo-packs", headers=headers, timeout=60)
+    assert demos_r.status_code == 200 and demos_r.json()["count"] >= 1, f"/stage1/demo-packs failed: {demos_r.status_code}"
 
     print(
         json.dumps(
@@ -65,6 +69,7 @@ def main() -> None:
                 "health": health,
                 "dashboard_full_summary": {
                     "leads_total": full["business"]["leads_total"],
+                    "demo_packs_total": full["business"].get("demo_packs_total", 0),
                     "proposals_total": full["business"]["proposals_total"],
                     "live_projects": full["business"]["active_projects"],
                     "simulation_projects": full["business"]["simulation_projects"],

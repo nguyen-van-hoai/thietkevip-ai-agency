@@ -30,6 +30,7 @@ from .delivery_service import (
     StagingBuildRequest,
     UXUIProduceRequest,
 )
+from .demo_service import DemoService
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
 from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
@@ -77,13 +78,15 @@ def create_app(
     proposals = ProposalService(store=store, orchestrator=engine, workspace_publisher=workspace_publisher)
     delivery = DeliveryService(store=store, orchestrator=engine)
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
+    demos = DemoService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.6.0")
+    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.6.1")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
     app.state.delivery = delivery
     app.state.maintenance = maintenance
+    app.state.demos = demos
     adk_exec = adk_runner or run_adk_reasoning
 
     static_index = Path(__file__).resolve().parent / "static" / "index.html"
@@ -99,7 +102,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.6.0",
+            "version": "0.6.1",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -324,6 +327,19 @@ def create_app(
             raise HTTPException(status_code=404, detail=f"Proposal {proposal_id} not found")
         return prop.model_dump()
 
+    # --- Stage 1 (4-stage model): Redesign Demo Packs & Comparison Reports ---
+    @app.get("/stage1/demo-packs")
+    def list_demo_packs() -> dict[str, Any]:
+        items = sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
+        return {"count": len(items), "demo_packs": items}
+
+    @app.get("/stage1/demo-packs/{pack_id}")
+    def get_demo_pack(pack_id: str) -> dict[str, Any]:
+        pack = store.get_demo_pack(pack_id)
+        if pack is None:
+            raise HTTPException(status_code=404, detail=f"Demo pack {pack_id} not found")
+        return pack
+
     # --- Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance ---
     @app.post("/workflows/wf05/onboard")
     def wf05_onboard(req: OnboardRequest) -> dict[str, Any]:
@@ -431,6 +447,7 @@ def create_app(
         base["leads_total"] = len(leads)
         base["leads_qualified"] = sum(1 for x in leads if x.lead_class in (LeadClass.A, LeadClass.B))
         base["proposals_total"] = len(store.all_proposals())
+        base["demo_packs_total"] = len(store.all_demo_packs())
         base["projects_live_total"] = sum(1 for p in projs if not p.is_simulation)
         base["projects_simulation_total"] = sum(1 for p in projs if p.is_simulation)
         base["maintenance_checks_total"] = len(store.all_maintenance_checks())
@@ -486,7 +503,7 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.6.0",
+            "version": "0.6.1",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -499,6 +516,7 @@ def create_app(
                 "leads_total": len(leads),
                 "leads_by_class": leads_by_class,
                 "leads_qualified_ab": leads_by_class["A"] + leads_by_class["B"],
+                "demo_packs_total": len(store.all_demo_packs()),
                 "proposals_total": len(proposals_list),
                 "customers_total": len(live_customers),
                 "active_projects": len(live_projs),
@@ -506,6 +524,20 @@ def create_app(
                 "revenue_vnd": 0,
                 "outstanding_payments_vnd": 0,
                 "leads": [l.model_dump() for l in leads],
+                "demo_packs": [
+                    {
+                        "id": d.get("id"),
+                        "domain": d.get("domain"),
+                        "demo_url": d.get("demo_url", ""),
+                        "report_doc_url": d.get("report_doc_url", ""),
+                        "email_draft_id": d.get("email_draft_id", ""),
+                        "approval_id": d.get("approval_id"),
+                        "status": d.get("status"),
+                        "expires_at": d.get("expires_at"),
+                        "created_at": d.get("created_at"),
+                    }
+                    for d in sorted(store.all_demo_packs(), key=lambda x: str(x.get("created_at", "")), reverse=True)
+                ],
                 "proposals": [
                     {
                         "id": p.id,

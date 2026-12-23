@@ -107,6 +107,10 @@ def test_wf04_02_pricing_boundaries_approval_gate_and_idempotency():
     assert client.post(f"/approvals/{aid}/decide", json={"actor": "A04", "decision": "approved"}).status_code == 403
     assert client.post(f"/approvals/{aid}/decide", json={"actor": "founder", "decision": "approved"}).status_code == 200
     assert client.get(f"/tasks/{task['task_id']}").json()["status"] == "assigned"
+    # Founder decision auto-propagates to proposal + lead (fix for live APR-34bc41225e04 gap)
+    assert client.get(f"/proposals/{prop['id']}").json()["status"] == "approved"
+    leads = {x["id"]: x for x in client.get("/leads").json()["leads"]}
+    assert leads[lead_id]["status"] == "proposal"
 
     # Idempotency: second call returns cached proposal without re-creating Doc/Draft
     res2 = client.post("/workflows/wf04/proposal", json={

@@ -64,6 +64,8 @@ SENSITIVE_APPROVAL_ACTIONS: frozenset[str] = frozenset({
     "prod_deploy",
     "scope_change",
     "legal_privacy",
+    "send_redesign_demo",  # Gate 1 (4-stage model): Founder approves sending demo + comparison report
+    "change_request_quote",  # Gate 4 (4-stage model): Founder approves CR quote before sending
 })
 
 ALLOWED_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {

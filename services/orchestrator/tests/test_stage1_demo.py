@@ -1,0 +1,189 @@
+"""Stage 1 tests: Redesign Demo Generator, comparison report, Gate 1, approval propagation."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from app.demo_service import (
+    PLACEHOLDER,
+    DemoService,
+    build_redesign_content,
+    compare_audits,
+    parse_site_profile,
+    render_comparison_markdown,
+    render_demo_html,
+)
+from app.engine import OrchestratorEngine
+from app.models import ApprovalDecisionRequest, ApprovalStatus, SENSITIVE_APPROVAL_ACTIONS
+from app.store import StateStore
+
+SAMPLE = """<html><head><title>Cơ khí ABC - Gia công CNC chính xác</title>
+<meta name="description" content="Gia công cơ khí CNC, chế tạo khuôn mẫu tại Bình Dương.">
+<meta name="theme-color" content="#1a4f8b"></head><body>
+<header><nav><a href="/">Trang chủ</a><a href="/sp">Sản phẩm</a><a href="/lh">Liên hệ</a></nav></header>
+<h1>Gia công CNC</h1><h1>Khuôn mẫu</h1>
+<h2>Gia công tiện CNC</h2><h2>Chế tạo khuôn ép nhựa</h2><h3>Cắt laser kim loại tấm</h3>
+<p>Chúng tôi chuyên gia công các chi tiết cơ khí chính xác theo bản vẽ cho nhà máy sản xuất.</p>
+<p>Xưởng được trang bị máy CNC và đội ngũ kỹ thuật vận hành theo quy trình kiểm soát chất lượng.</p>
+<p>Địa chỉ: 12 Đường số 5, KCN Sóng Thần, Bình Dương</p>
+<a href="tel:0908123456">0908 123 456</a> <span>sales@abc.vn</span>
+<script>var x='#ff0000';</script></body></html>"""
+
+OLD_AUDIT = {
+    "audit_id": "old1",
+    "final_url": "https://abc.vn/",
+    "psi": {"strategy": "mobile", "scores": {"performance": 55, "seo": 80, "accessibility": 70, "best-practices": 90},
+            "metrics": {"lcpMs": 5200, "cls": 0.4, "tbtMs": 300}},
+    "findings": [
+        {"id": "MOB-VIEWPORT", "severity": "high", "issue": "Thiếu meta viewport"},
+        {"id": "CRO-NO-FORM", "severity": "medium", "issue": "Không có form"},
+        {"id": "SEO-H1-MULTI", "severity": "low", "issue": "Nhiều H1"},
+    ],
+}
+NEW_AUDIT = {
+    "audit_id": "new1",
+    "final_url": "https://demo.web.app/",
+    "psi": {"strategy": "mobile", "scores": {"performance": 98, "seo": 66, "accessibility": 96, "best-practices": 100},
+            "metrics": {"lcpMs": 1400, "cls": 0.0, "tbtMs": 0}},
+    "findings": [{"id": "SEO-NOINDEX", "severity": "critical", "issue": "noindex (chủ đích cho demo)"}],
+}
+
+
+def test_parse_site_profile_grounded():
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    assert p["domain"] == "abc.vn"
+    assert p["site_name"] == "Cơ khí ABC"
+    assert "0908123456" in p["phones"]
+    assert p["emails"] == ["sales@abc.vn"]
+    assert "Sóng Thần" in p["address"]
+    assert p["brand_colors"][0] == "#1a4f8b"
+    assert "Gia công tiện CNC" in p["headings"]
+    assert "Sản phẩm" in p["nav"]
+
+
+def test_fallback_content_never_invents_facts(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    c = build_redesign_content(p, niche="manufacturing")
+    assert c["source"] == "deterministic_fallback"
+    assert c["trust_points"] == []
+    assert any(f["a"] == PLACEHOLDER for f in c["faq"])
+    assert "bản vẽ" in c["primary_cta"].lower()
+
+
+def test_llm_content_merged_and_bad_llm_falls_back():
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    good = lambda _: "```json\n" + json.dumps({"hero_title": "Gia công CNC theo bản vẽ", "services": [{"title": "Tiện CNC", "desc": "x"}]}) + "\n```"
+    c = build_redesign_content(p, niche="manufacturing", llm=good)
+    assert c["source"] == "gemini" and c["hero_title"] == "Gia công CNC theo bản vẽ"
+    c2 = build_redesign_content(p, niche="manufacturing", llm=lambda _: "not json")
+    assert c2["source"] == "deterministic_fallback" and "llm_error" in c2
+
+
+def test_grounding_guard_drops_unsupported_claims():
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    llm = lambda _: json.dumps({
+        "hero_title": "Gia công CNC",
+        "services": [{"title": "Tiện CNC", "desc": "x"}],
+        "value_props": [{"title": "Gia công chính xác theo bản vẽ", "desc": "a"}, {"title": "Đạt chứng nhận ISO 9001", "desc": "b"}],
+        "trust_points": ["20 năm kinh nghiệm", "Quy trình kiểm soát chất lượng"],
+    })
+    c = build_redesign_content(p, llm=llm)
+    titles = [v["title"] for v in c["value_props"]]
+    assert "Gia công chính xác theo bản vẽ" in titles and "Đạt chứng nhận ISO 9001" not in titles
+    assert len(titles) >= 3
+    assert c["trust_points"] == ["Quy trình kiểm soát chất lượng"]
+    assert "20 năm kinh nghiệm" in c["ungrounded_removed"]
+
+
+def test_render_demo_html_is_safe_fast_and_noindex():
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    c = build_redesign_content(p, llm=lambda _: json.dumps({"hero_title": "<script>alert(1)</script>", "services": [{"title": "A", "desc": "B"}]}))
+    h = render_demo_html(c, p, "2027-01-22T00:00:00Z")
+    assert 'name="robots" content="noindex' in h
+    assert 'name="viewport"' in h and 'lang="vi"' in h
+    assert h.count("<h1>") == 1
+    assert "<script>alert(1)</script>" not in h and "&lt;script&gt;" in h
+    assert "application/ld+json" in h and "<form" in h and "tel:0908123456" in h
+    assert "BẢN DEMO ĐỀ XUẤT" in h
+    assert "<img" not in h  # no third-party/copyrighted images in demo
+
+
+def test_compare_audits_and_report_use_only_measured_numbers():
+    cmp = compare_audits(OLD_AUDIT, NEW_AUDIT)
+    perf = next(r for r in cmp["score_rows"] if r["metric"] == "performance")
+    assert perf == {"metric": "performance", "old": 55, "new": 98, "delta": 43}
+    lcp = next(r for r in cmp["score_rows"] if r["metric"] == "LCP (s)")
+    assert lcp["old"] == 5.2 and lcp["new"] == 1.4
+    assert cmp["resolved_finding_ids"] == ["CRO-NO-FORM", "MOB-VIEWPORT", "SEO-H1-MULTI"]
+    assert cmp["new_finding_ids"] == []
+    assert cmp["intentional_demo_findings"] == ["SEO-NOINDEX"]
+    assert cmp["severity_points_new"] == 0
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    md = render_comparison_markdown(p, build_redesign_content(p, llm=lambda _: "x"), cmp, "https://demo.web.app/", "manufacturing")
+    assert "| performance | 55 | 98 | 43 |" in md
+    assert "Hạn chế của website hiện tại" in md and "Lợi ích kinh doanh" in md and "Mức độ phù hợp" in md
+
+
+def test_demo_pack_gate1_and_approval_propagation(tmp_path: Path):
+    store = StateStore()
+    engine = OrchestratorEngine(store)
+    svc = DemoService(store, engine, out_root=tmp_path)
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    built = svc.build("https://abc.vn/", niche="manufacturing", profile=p, llm=lambda _: "x", old_audit=OLD_AUDIT)
+    pack = built["pack"]
+    assert Path(pack["local_path"]).exists() and pack["status"] == "built"
+    assert "send_redesign_demo" in SENSITIVE_APPROVAL_ACTIONS
+
+    final = svc.finalize(pack["id"], "https://demo.web.app/", OLD_AUDIT, NEW_AUDIT)
+    assert final["status"] == "awaiting_founder_approval"
+    task = store.get_task(final["task_id"])
+    assert task.status.value == "blocked"
+
+    engine.decide_approval(final["approval_id"], ApprovalDecisionRequest(actor="founder", decision=ApprovalStatus.APPROVED, note="ok"))
+    assert store.get_demo_pack(pack["id"])["status"] == "approved_to_send"
+    assert store.get_task(final["task_id"]).status.value == "assigned"
+
+
+def test_stage1_demo_pack_api_and_workspace_publish(tmp_path: Path):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    store = StateStore()
+    app = create_app(store=store)
+    app.state.demos.out_root = tmp_path
+    p = parse_site_profile(SAMPLE, "https://abc.vn/")
+    pack = app.state.demos.build("https://abc.vn/", niche="manufacturing", profile=p, llm=lambda _: "x", old_audit=OLD_AUDIT)["pack"]
+
+    def fake_ws(**kwargs):
+        return {
+            "doc_id": "doc-demo-1",
+            "doc_url": "https://docs.google.com/document/d/doc-demo-1/edit",
+            "draft_id": "draft-demo-1",
+            "draft_to": kwargs["email_to"],
+        }
+
+    final = app.state.demos.finalize(
+        pack["id"],
+        "https://thietkevip--d-test.web.app/",
+        OLD_AUDIT,
+        NEW_AUDIT,
+        workspace_publisher=fake_ws,
+        draft_recipient_email="vanhoai@gmail.com",
+    )
+    assert final["report_doc_url"] == "https://docs.google.com/document/d/doc-demo-1/edit"
+    assert final["email_draft_id"] == "draft-demo-1"
+    assert "Từ chối" in final["email_markdown"]
+
+    client = TestClient(app)
+    r_list = client.get("/stage1/demo-packs")
+    assert r_list.status_code == 200 and r_list.json()["count"] == 1
+    r_one = client.get(f"/stage1/demo-packs/{pack['id']}")
+    assert r_one.status_code == 200 and r_one.json()["id"] == pack["id"]
+    assert client.get("/stage1/demo-packs/DEMO-missing").status_code == 404
+    dash = client.get("/dashboard/full").json()
+    assert dash["business"]["demo_packs_total"] == 1
+    assert dash["business"]["demo_packs"][0]["report_doc_url"] == "https://docs.google.com/document/d/doc-demo-1/edit"
+

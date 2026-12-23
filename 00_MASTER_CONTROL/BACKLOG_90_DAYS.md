@@ -1,4 +1,4 @@
-# 90-Day Implementation Backlog (v0.2)
+# 90-Day Implementation Backlog (v0.3 – 4-Stage Model)
 
 Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 
@@ -16,7 +16,7 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-202 | 2 | 3 | Chọn project (`thietkevip`), gắn Billing & cấu hình Always Free (+ Budget Alert) | F | B-201 | Project `thietkevip` đã gắn Billing; khuyến nghị đặt Budget Alert | **Verified (Billing linked)** |
 | B-203 | 2 | 3 | Bật 7 APIs, tạo 3 SA cốt lõi & gắn IAM tối thiểu (`SECURITY_ARCHITECTURE.md`) | AI | B-202 | 7/7 APIs + 3 SAs + IAM & per-secret `secretAccessor` pass | **Verified** |
 | B-204 | 2 | 3 | Tạo Firestore Native (`asia-southeast1`, `freeTier: true`) + R/W test + Cloud Logging | AI | B-203 | `verify_gcp_live.py` + `gcloud logging read` pass | **Verified** |
-| B-205 | 2 | 4 | Secret Manager: `psi-api-key` (v1) + vỏ `gemini-api-key` | F/AI | B-203 | Mount `--set-secrets` thành công, không lộ secret | **Verified (`psi-api-key`)** |
+| B-205 | 2 | 4 | Secret Manager: `psi-api-key` (v1) + `gemini-api-key` (v2 Free Tier) | F/AI | B-203 | Mount `--set-secrets` thành công, ADK `/adk/reason` verified, không lộ secret | **Verified** |
 | B-206 | 2 | 4 | Orchestrator A00 (Python 3.13 + ADK 2.17.1 + FirestoreStore) & deploy Cloud Run | AI | B-204 | Deployed `tkv-orchestrator-00001-4h7` (`asia-southeast1`), unauth `403`, auth `/health` + `/leads` `200` | **Verified** |
 | B-207 | 2 | 4 | Workspace integration test (Drive/Docs/Sheets/Gmail draft/Calendar) | AI | B-107 | Drive+Sheets+Docs+Gmail draft+Calendar pass | **Verified** |
 | B-301 | 3 | 5 | A01 + A02 + WF01 | AI | B-206 | A02 + WF01 (source_url, dedup, Nghị định 13) **Verified** (pilot 3 DN thật vào Firestore); A01 tự động hóa search chờ `GEMINI_API_KEY` | **In progress** |
@@ -30,6 +30,9 @@ Bắt đầu: 2026-12-22 (Day 1). Owner: F = Founder, AI = AI Architect/agents.
 | B-501 | 5 | 8 | WF05/WF06 onboarding & PM | AI | B-207 | Customer/Project/7 milestones + Drive 5 cấp + Brief Doc + CR Approval Gate pass | **Verified** |
 | B-502 | 5 | 11 | A08/A09 + WF09 | AI | B-402 | Independent A09 QA (block A07 `403`) + Defect Fail→Retest Pass + `prod_deploy` Gate pass | **Verified** |
 | B-503 | 5 | 12 | A10 + WF10 + Founder Control Center | AI | B-501 | Live HTTP/SSL/form checks (`MNT-*`) + Control Center `v0.5.0` live trên Cloud Run | **Verified** |
-| B-601 | 6 | 13 | Test toàn bộ agent/workflow, security, backup/restore | AI | all | 35/35 tests + IAM/403/SSRF Verified; còn diễn tập Backup/Restore Firestore | **In progress** |
+| B-601 | 6 | 13 | Test toàn bộ agent/workflow, security, backup/restore | AI | all | 45/45 tests + IAM/403/SSRF + Approval propagation Verified; còn diễn tập Backup/Restore Firestore | **In progress** |
 | B-602 | 6 | 13 | 3 audit đánh giá đa ngành + 1 mô phỏng end-to-end | AI/F | B-601 | 3 ngành B2B + `PRJ-SIM-9a85e38be5` (`10_REPORTS/E2E_SIMULATION_REPORT.md`) | **Verified** |
 | B-603 | 6 | 13 | 90-day / MVP review, quyết định vận hành thương mại | F | B-602 | `10_REPORTS/90_DAY_REVIEW.md` sẵn sàng chờ Founder sign-off | Needs review |
+| B-701 | 4-Stage | 1 | GĐ1 Redesign Demo Generator + Báo cáo so sánh đo thật (`WF11`) + sửa lan truyền Approval | AI | B-304 | `demo_service.py`, 8/8 unit tests + live pilot `cokhitantai.com` (`DEMO-d8976c90c907`, PSI `76→100`, Doc + Draft + Gate 1) | **Verified** |
+| B-702 | 4-Stage | 2 | Control Center UI 4 cột giai đoạn (Kanban GĐ1–GĐ4) | AI | B-701 | Hiển thị Demo Packs, Delivery, Maintenance, CR trên Cloud Run `v0.7.0` | Not started |
+| B-703 | 4-Stage | 2 | GĐ4 Change Request Loop (`WF12`) + Cloud Scheduler bảo trì (`WF10`) | AI | B-701 | `change_requests/` + Gate 4 `change_request_quote` + chạy CR mô phỏng trên `PRJ-SIM-9a85e38be5` | Not started |

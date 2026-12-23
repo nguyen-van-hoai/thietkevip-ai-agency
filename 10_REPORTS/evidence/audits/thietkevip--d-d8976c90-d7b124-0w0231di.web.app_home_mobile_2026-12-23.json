@@ -1,0 +1,92 @@
+{
+  "schema": "audit_report/v1",
+  "audit_id": "7e994e1313fc80e4",
+  "url": "https://thietkevip--d-d8976c90-d7b124-0w0231di.web.app/",
+  "final_url": "https://thietkevip--d-d8976c90-d7b124-0w0231di.web.app/",
+  "http_status": 200,
+  "server": null,
+  "audited_at": "2026-12-23T03:32:06.872Z",
+  "scope": "single_page",
+  "robots": "robots.txt HTTP 404",
+  "psi": {
+    "strategy": "mobile",
+    "scores": {
+      "performance": 100,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 60
+    },
+    "metrics": {
+      "lcpMs": 780,
+      "cls": 0,
+      "tbtMs": 0,
+      "fcpMs": 780
+    },
+    "metricsText": "LCP 0.8 s, CLS 0, TBT 0 ms, FCP 0.8 s",
+    "fetchedAt": "2026-12-23T03:31:59.793Z"
+  },
+  "extracted": {
+    "title": "Cơ Khí Tấn Tài | Thiết Kế, Chế Tạo, Lắp Đặt Máy &amp; M&amp;E",
+    "description": "Chuyên thiết kế, chế tạo, lắp đặt máy và hệ thống M&amp;E. Đội ngũ kỹ sư giàu kinh nghiệm, máy móc chuyên dùng đáp ứng mọi yêu cầu B2B.",
+    "viewport": "width=device-width, initial-scale=1",
+    "robotsMeta": "noindex, nofollow, noarchive",
+    "ogTitle": null,
+    "generator": null,
+    "canonical": null,
+    "lang": "vi",
+    "h1": [
+      "Thiết Kế, Chế Tạo, Lắp Đặt Máy &amp; M&amp;E Uy Tín"
+    ],
+    "h2Count": 6,
+    "imgCount": 0,
+    "imgNoAlt": 0,
+    "scriptCount": 1,
+    "stylesheetCount": 0,
+    "formCount": 1,
+    "jsonLdCount": 1,
+    "telLinks": [],
+    "mailtoLinks": [
+      "cokhitantai@gmail.com"
+    ],
+    "zalo": false,
+    "wordCount": 643,
+    "internalLinks": 0,
+    "externalLinks": 1,
+    "htmlBytes": 9748,
+    "wordpress": false,
+    "themes": [],
+    "plugins": [],
+    "copyrightYears": [
+      2026
+    ]
+  },
+  "findings": [
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-CANONICAL",
+      "dimension": "seo",
+      "issue": "Thiếu canonical",
+      "evidence": "Không có link rel=canonical",
+      "severity": "low",
+      "impact": "Rủi ro trùng lặp URL",
+      "recommendation": "Thêm canonical",
+      "complexity": "low"
+    },
+    {
+      "evidence_type": "measured",
+      "confidence": "high",
+      "id": "SEO-NOINDEX",
+      "dimension": "seo",
+      "issue": "Trang đặt noindex",
+      "evidence": "meta robots=\"noindex, nofollow, noarchive\"",
+      "severity": "critical",
+      "impact": "Trang không xuất hiện trên Google",
+      "recommendation": "Bỏ noindex nếu là trang công khai",
+      "complexity": "low"
+    }
+  ],
+  "opportunity_score": 10,
+  "created_by": "A03",
+  "status": "needs_review"
+}

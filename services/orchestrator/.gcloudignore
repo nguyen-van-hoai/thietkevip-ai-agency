@@ -9,3 +9,5 @@ scripts/
 .env.*
 *.log
 .git/
+demo_build/
+.firebase/

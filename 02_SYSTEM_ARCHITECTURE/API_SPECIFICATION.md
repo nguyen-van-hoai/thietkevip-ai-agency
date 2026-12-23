@@ -1,6 +1,6 @@
-﻿# API Specification – Orchestrator & Control Center (v0.1)
+﻿# API Specification – Orchestrator & Control Center (v0.6.1)
 
-- Trạng thái: **Implemented (design & local prototype contract)** · Cập nhật: 2026-12-22
+- Trạng thái: **Verified (Live trên Cloud Run `asia-southeast1` + local)** · Cập nhật: 2026-12-23
 - Base URL local: `http://127.0.0.1:8080` · Cloud Run (Phase 2): private HTTPS yêu cầu xác thực (`--no-allow-unauthenticated`).
 - Content-Type: `application/json; charset=utf-8`
 
@@ -41,7 +41,7 @@ Tạo hoặc nhận task theo Agent Communication Protocol (MP §12). Nếu `ide
 }
 ```
 - Trạng thái hợp lệ: `pending | assigned | running | completed | blocked | failed | needs_review | cancelled`.
-- Nếu `requires_approval_action` thuộc danh sách nhạy cảm MP §9 (`final_quote`, `contract_sign`, `bulk_outreach`, `customer_data_delete`, `payment`, `iam_change`, `prod_deploy`, `scope_change`, `legal_privacy`):
+- Nếu `requires_approval_action` thuộc danh sách nhạy cảm MP §9 (`final_quote`, `contract_sign`, `bulk_outreach`, `customer_data_delete`, `customer_data_export`, `payment`, `iam_change`, `prod_deploy`, `scope_change`, `legal_privacy`, `send_redesign_demo`, `change_request_quote`):
   - Tự động tạo bản ghi `approvals/{approval_id}` trạng thái `pending`.
   - Đặt task sang `blocked` với `blocked_reason = "awaiting_founder_approval"`.
 
@@ -58,8 +58,8 @@ Lấy danh sách Approval Inbox cho Founder (`?status=pending`).
 Chỉ chấp nhận `actor == "founder"` (trả `403 Forbidden` nếu agent cố tự duyệt!).
 - Request: `{ "actor": "founder", "decision": "approved|rejected", "note": "Lý do" }`
 - Hiệu ứng:
-  - `approved`: cập nhật approval bất biến, mở khoá task liên kết từ `blocked` → `assigned`.
-  - `rejected`: đặt task liên kết sang `cancelled`.
+  - `approved`: cập nhật approval bất biến, mở khoá task liên kết từ `blocked` → `assigned`, đồng thời tự động lan truyền trạng thái sang bản ghi nghiệp vụ liên kết (`final_quote` → `proposals.status = approved` & `lead.status = proposal`; `send_redesign_demo` → `demo_packs.status = approved_to_send` & `lead.status = proposal`).
+  - `rejected`: đặt task liên kết sang `cancelled`, cập nhật bản ghi nghiệp vụ liên kết sang `rejected`.
 
 ### `POST /workflows/wf03/audit`
 Kích hoạt luồng WF03 (Website Audit):
@@ -130,3 +130,11 @@ Trả về dữ liệu trực tiếp cho cả 4 khối Master Plan §28 (`busine
 - `POST /workflows/wf09/qa/{project_id}`: Kiểm thử QA độc lập (chỉ cho `actor="A09"`, chặn `A07` bằng `403`); nếu còn lỗi `critical/high` → `fail` trả về `dev`; khi `pass` tự tạo **Approval Gate (`prod_deploy`)**.
 - `POST /projects/{project_id}/handover`: Bàn giao & chuyển `maintenance` (chặn `403` nếu `prod_deploy` chưa được Founder duyệt).
 - `POST /workflows/wf10/maintenance-check` & `GET /maintenance`: Kiểm tra sống HTTP, hạn SSL TLS thật và biểu mẫu `<form>` (có chặn SSRF), lưu Firestore `maintenance_checks/`.
+
+---
+
+## 6. Google ADK Reasoning (`v0.6.0`) & Stage 1 Redesign Demo (`v0.6.1`)
+
+- `POST /adk/reason`: Chạy suy luận LLM tự do qua Google ADK (`a00_orchestrator → a03_website_audit → audit_website_tool`, mặc định `gemini-3.5-flash-lite`). Trả `503` nếu chưa cấu hình `GEMINI_API_KEY`.
+- `GET /stage1/demo-packs` & `GET /stage1/demo-packs/{pack_id}`: Đọc danh sách và chi tiết gói **Redesign Demo + Báo cáo so sánh Cũ vs Mới** lưu trong Firestore `demo_packs/` (chỉ số đo thật bởi cùng Audit Engine + PSI, link Firebase Hosting preview channel `noindex` hết hạn 30 ngày, Google Doc + Gmail Draft và Gate 1 `send_redesign_demo`).
+- Script thực thi pilot/CLI: `services/orchestrator/scripts/run_stage1_demo.py <url> --niche <niche> [--lead-id ...] [--firestore] [--publish-workspace]`.

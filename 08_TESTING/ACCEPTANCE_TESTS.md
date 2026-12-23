@@ -17,7 +17,7 @@
 | P2-AC2 | Test service (A00 Orchestrator) deploy thành công lên Cloud Run | `tkv-orchestrator-00001-4h7` (`asia-southeast1`), unauth `403`, auth `/health` `200`, `/leads` trả 3 lead Firestore (`verify_cloud_run_live.py`) | **Verified** |
 | P2-AC3 | Firestore read/write tests pass | `projects/thietkevip/databases/(default)` (`asia-southeast1`, `freeTier: true`); `verify_gcp_live.py` + live Cloud Run `/leads` pass | **Verified** |
 | P2-AC4 | Cloud Logging có log có cấu trúc | `gcloud logging read` đọc thành công cả `tkv-orchestrator` struct log và `cloud_run_revision` logs | **Verified** |
-| P2-AC5 | Secrets không lộ trong code/Git/logs; Secret Manager hoạt động | `psi-api-key` v1 trong Secret Manager mount qua `--set-secrets`; file tạm đã xóa; `.gitignore` chặn secret | **Verified** |
+| P2-AC5 | Secrets không lộ trong code/Git/logs; Secret Manager hoạt động | `psi-api-key` v1 + `gemini-api-key` v2 (Free Tier `tkv-gemini-free-2026`) trong Secret Manager mount qua `--set-secrets`; file tạm đã xóa; `.gitignore` chặn secret | **Verified** |
 | P2-AC6 | Cost alerts / budget controls cấu hình | Billing Account `01F438-E50047-83179D` đã gắn; Cloud Run đặt `min=0, max=3`, Firestore `freeTier=true`; khuyến nghị Founder đặt Budget Alert trên Console | Pending Founder Console action |
 | P2-AC7 | Google Workspace integration (Drive, Docs, Sheets, Gmail draft, Calendar) | `08_TESTING/WORKFLOW_TEST_CASES.md`, `07_GOOGLE_WORKSPACE/*` | **Verified** (5/5 dịch vụ pass) |
 
@@ -27,7 +27,7 @@
 | P3-AC1 | Leads có `source_url` và `collected_at` bắt buộc | `crm_models.py` (422 nếu thiếu), 3/3 pilot leads | **Verified** |
 | P3-AC2 | Duplicate detection hoạt động | `sha256(domain)`, `pytest::test_a02_01` | **Verified** |
 | P3-AC3 | Audit findings có đầy đủ bằng chứng (8 trường, không bịa PSI) | 10/10 Node unit tests + 13 trang `thietkevip.com` + 3 DN 3 ngành | **Verified** |
-| P3-AC4 | Proposal sinh từ dữ liệu đã duyệt (WF04) | `pytest::test_wf04_01..03` + live pilot `cokhitantai.com` (`PROP-34bc41225e04`, Google Docs + Gmail draft + `APR-34bc41225e04`) | **Verified** |
+| P3-AC4 | Proposal & GĐ1 Redesign Demo sinh từ dữ liệu đo thật | `pytest::test_wf04_01..03` + `test_stage1_demo.py` (8/8) + live pilot `cokhitantai.com` (`PROP-34bc41225e04` đã Founder duyệt `APR-34bc41225e04`; `DEMO-d8976c90c907` PSI Mobile `Perf 76→100`, `CLS 0.795→0.000`, Doc + Draft + Gate 1 `APR-912ea5f74092`) | **Verified** |
 | P3-AC5 | External outreach bị kiểm soát bởi Approval Gate | `Approval Gate` cứng (`403`), 0 outreach gửi ra ngoài | **Verified** |
 | P3-AC6 | CRM tích hợp Firestore ↔ Google Sheets | `sync_crm.py` + `pytest::test_crm_07` + live `Leads_CRM` | **Verified** |
 
@@ -38,5 +38,5 @@
 | P4-AC2 | WordPress staging chuẩn & cấm deploy Production không phép | `06_WEBSITE_PRODUCTION/wp-starter-theme/` + chặn URL prod (`403`) + `prod_deploy` Gate | **Verified (engine + starter)** |
 | P5-AC1 | Onboarding & PM nhất quán, Change Request qua Approval Gate | WF05 Drive 5 cấp + Brief Doc + Gmail draft + WF06 `scope_change` Gate | **Verified** |
 | P5-AC2 | QA độc lập phát hiện & retest lỗi; Maintenance báo cáo thật | `A09` block `A07` (`403`), `QA-01` fail → `QA-02` pass; WF10 đo sống HTTP/SSL/form | **Verified** |
-| P6-AC1 | 3 audit đa ngành + 1 dự án mô phỏng đầy đủ end-to-end + Founder Control Center | `E2E_SIMULATION_REPORT.md`, `90_DAY_REVIEW.md`, Cloud Run `v0.5.0`, 35/35 tests pass | **Verified** |
-| P6-AC2 | Diễn tập Backup/Restore Firestore & nạp `GEMINI_API_KEY` | Đã ghi rõ giới hạn trong `90_DAY_REVIEW.md` §2 | Deferred / Pending |
+| P6-AC1 | 3 audit đa ngành + 1 dự án mô phỏng đầy đủ end-to-end + GĐ1 Demo live + Founder Control Center | `E2E_SIMULATION_REPORT.md`, `90_DAY_REVIEW.md`, Cloud Run `v0.6.1`, ADK `/adk/reason` verified, **45/45 tests pass** (`10` Node + `35` Python) | **Verified** |
+| P6-AC2 | Diễn tập Backup/Restore Firestore & nạp `GEMINI_API_KEY` | `GEMINI_API_KEY` v2 (Free Tier) đã nạp & verified; còn diễn tập Backup/Restore Firestore (`B-601`) | **Partial (Key Verified / Backup Pending)** |

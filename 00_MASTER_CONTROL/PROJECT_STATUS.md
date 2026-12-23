@@ -1,51 +1,43 @@
 # Project Status
 
 - Project: THIETKEVIP AI AGENCY
-- Current Phase: **MVP Core Complete (Phase 2–5 WF01–WF10 + E2E Simulation + Founder Control Center v0.5.0 Verified)**
-- Current Milestone: M6.1 – End-to-End Customer Project Simulation (`PRJ-SIM-9a85e38be5`) & Live Cloud Run v0.5.0 Verified
-- Last Updated: 2026-12-22
-- Overall Status: **Verified (Production MVP Core) / Pending Founder Business Sign-off & Staging WP**
+- Operating Model: **Mô hình 4 giai đoạn khép kín (`DEC-011`)** — GĐ1 Tìm khách, Audit & Redesign Demo → GĐ2 Triển khai & Bàn giao → GĐ3 Quản lý & Bảo trì → GĐ4 Nâng cấp vòng lặp
+- Current Phase: **Stage 1 Redesign Demo Verified + Production MVP Core (`v0.6.1`)**
+- Current Milestone: M6.2 – Stage 1 Redesign Demo Generator + Live Comparison Report (`cokhitantai.com`, Firebase Preview + PSI Measured)
+- Last Updated: 2026-12-23
+- Overall Status: **Verified (Production MVP Core + Stage 1 Live Pilot) / Pending Founder Business Sign-off & Stage 3–4 UI/CR**
 
 ## Completed & Verified
+- [x] **Mô hình 4 giai đoạn khép kín (`DEC-011`, Verified 2026-12-23):**
+  - Hợp nhất 10 workflow (`WF01–WF10`) vào 4 giai đoạn trong `04_AUTOMATION/WORKFLOW_MASTER.md`, rút còn **4 Approval Gates cứng (G1–G4)** và sửa lỗi lan truyền trạng thái khi Founder duyệt (`engine.py::_propagate_decision` tự động cập nhật `proposals`/`demo_packs` và `leads`).
+  - **Stage 1 Redesign Demo Generator & Comparison Report (`app/demo_service.py`, `scripts/run_stage1_demo.py`, `RISK-013` mitigated):** trích xuất nội dung công khai → Gemini (`gemini-3.5-flash-lite`) viết lại copy + `apply_grounding_guard` chặn claim không có trong nguồn + thay chỗ thiếu bằng `[Cần khách cung cấp]` → render HTML/CSS tĩnh mobile-first (`noindex`, không copy ảnh gốc) → deploy Firebase Hosting preview channel (hết hạn 30 ngày, `X-Robots-Tag: noindex`) → đo lại bằng chính Audit Engine + Google PSI → xuất Báo cáo so sánh Google Docs + Gmail Draft (chỉ nháp) + mở **Gate 1 (`send_redesign_demo`)**.
+  - **Pilot sống GĐ1 trên `cokhitantai.com` (`DEMO-d8976c90c907`, Evidence E14):**
+    - Demo live (noindex, 30 ngày): `https://thietkevip--d-d8976c90-d7b124-0w0231di.web.app/`
+    - Google PSI Mobile đo thật trên cùng công cụ: **Performance 76 → 100 (+24)**, **Accessibility 72 → 100 (+28)**, **Best Practices 85 → 100 (+15)**, **LCP 1.58s → 0.78s**, **CLS 0.795 (Poor) → 0.000**; khắc phục **7/8** nhóm lỗi (`A11Y-IMG-ALT`, `A11Y-LANG`, `CWV-CLS-POOR`, `MOB-VIEWPORT`, `PERF-SCRIPTS`, `SEO-H1-MISSING`, `SEO-SCHEMA`), còn lại 1 mục low (`SEO-CANONICAL` dành cho domain chính thức), điểm SEO demo 60 do chủ đích `noindex` (được công bố rõ).
+    - Báo cáo so sánh Google Doc (`03_PROPOSALS/`): `1TVrrhoR1ZkPJOOM7D37QnjduLigLrvrSSIXl2sGYQT4` · Gmail Draft (nội bộ `vanhoai@gmail.com`): `r5283764645044938045` · Gate 1 chờ Founder duyệt: `APR-912ea5f74092`.
 - [x] **100% Agent Specs (11/11):** A00–A10 đã hoàn tất đầy đủ 14 mục theo Master Plan §11 trong `03_AI_AGENTS/`.
 - [x] **Môi trường & Google Workspace B-207 (Verified):** Git `2.56.1`, Python `3.13.17`, Node `v26.15.0`, và 5/5 dịch vụ Workspace (Drive, Sheets CRM, Docs Audit, Gmail draft, Calendar `Asia/Ho_Chi_Minh`).
-- [x] **GCP Project `thietkevip` (`493249363486`, Billing linked, Always Free prioritized) – Verified 2026-12-22:**
-  - **7 APIs cốt lõi đã bật:** `firestore`, `run`, `secretmanager`, `pubsub`, `artifactregistry`, `cloudbuild`, `logging`.
-  - **Firestore Native (`asia-southeast1`, `standard`, `freeTier: true`, PITR tắt):** kiểm thử sống R/W, idempotency, Approval Gate; đang lưu `agents/`, 3 lead B2B thật, 4 báo cáo audit thật.
-  - **Pub/Sub:** 3 topic sự kiện (`tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`).
-  - **IAM Least Privilege:** 3 Service Accounts (`sa-tkv-orchestrator`, `sa-tkv-audit`, `sa-tkv-sales-research`) với quyền tối thiểu (`datastore.user`, `logging.logWriter`, `pubsub.publisher` có chọn lọc); quyền `secretAccessor` gắn riêng từng secret (`psi-api-key`).
-  - **Secret Manager:** `psi-api-key` (version 1 đã nạp an toàn, file tạm đã xóa) + `gemini-api-key` (**version 2** Free Tier từ project không gắn billing `tkv-gemini-free-2026`, file tạm đã xóa, cấp `secretAccessor` riêng cho `sa-tkv-orchestrator`).
-  - **Google ADK LLM Reasoning (`v0.6.0`, Verified 2026-12-22):** `POST /adk/reason` chạy phân cấp `a00_orchestrator → a03_website_audit → audit_website_tool` bằng `gemini-3.5-flash-lite`, đã kiểm chứng sống cả local lẫn Cloud Run với `PSI_API_KEY` + `GEMINI_API_KEY` từ Secret Manager.
-  - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, revision `tkv-orchestrator-00001-4h7`):**
-    - URL: `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`
-    - Cấu hình Always Free & bảo mật: `--no-allow-unauthenticated`, `--min-instances=0`, `--max-instances=3`, `--memory=512Mi`, `--cpu=1`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, inject `PSI_API_KEY` từ Secret Manager.
-    - Kiểm thử sống (`verify_cloud_run_live.py`): không xác thực → **`403`**; có ID token → `/health` `200 OK` (`storage_backend: "firestore"`), `/leads` trả 3 lead thật, `/dashboard/summary` trả 4 audit thật (Evidence E10).
-  - **Cloud Logging:** đã kiểm chứng đọc log từ cả `tkv-orchestrator` app log và Cloud Run request log (Evidence E8, E11).
-- [x] **Founder Control Center Web UI (`v0.5.0`, Verified trên Cloud Run `tkv-orchestrator-00004-nfn`):** Giao diện quản trị trực tiếp trên Cloud Run (`/`, `/dashboard/full`), bảo vệ bằng Cloud Run IAM (`403` khi chưa xác thực), hiển thị dữ liệu sống từ Firestore (Business, AI Operations, Production Projects + Milestones, Live Maintenance Checks, Financial — tách rõ `live_projects: 0` vs `simulation_projects: 1`), có nút bấm duyệt/từ chối `Approval_Inbox`, duyệt Audit và sinh Proposal WF04; **35/35 automated tests pass** (`10` Node + `25` Python).
-- [x] **Phase 4–5 Delivery, QA, Maintenance (WF05–WF10) & Dự án mô phỏng End-to-End (Verified 2026-12-22):**
-  - Mã nguồn: `delivery_service.py`, `maintenance_service.py`, `06_WEBSITE_PRODUCTION/wp-starter-theme/`.
-  - Dự án mô phỏng **`PRJ-SIM-9a85e38be5`** (`[SIMULATION] Cơ khí Tấn Tài`): hoàn tất **7/7 milestones**, cây Drive 5 cấp (`1IWLlpBwgAbCe0ysXkS1vIiLHJKcWpzvB`), 3 Google Docs (`Brief`, `UX/UI Spec`, `Handover`), Gmail Onboarding draft (`r2023341271400151733`), kiểm thử WF06 Change Request gate, WF09 QA Round 1 Fail → Round 2 Retest Pass → Approval Gate `prod_deploy` (`APR-73ae78abe537`), và WF10 đo sống HTTP + hạn TLS SSL (`thietkevip.com` 91 ms / 56 ngày; `cokhitantai.com` 710 ms / 37 ngày) (Evidence E13, `10_REPORTS/E2E_SIMULATION_REPORT.md`, `10_REPORTS/90_DAY_REVIEW.md`).
-- [x] **Phase 3 AI Sales Engine ĐẦY ĐỦ WF01–WF04 (Verified):**
-  - A02 + WF01 + WF02 + A03 v0.2 + đồng bộ hai chiều Firestore ↔ Sheets (`31/31` automated tests: 10 Node + 21 Python).
-  - **WF04 Sales Proposal Generator (A04):** Chặn báo giá khi audit chưa được A09/Founder duyệt (`409`), chặn tự duyệt audit (`403`), công thức định giá chuẩn + đủ 10 ranh giới dịch vụ MP §3.2, tạo Google Docs vào `03_PROPOSALS/`, tạo bản nháp Gmail (chỉ nháp) và khóa cứng **Approval Gate (`final_quote`)**.
-  - **Pilot chạy thật WF04 trên `cokhitantai.com`:** Audit `3a5c61422a215866` được `A09` duyệt → sinh `PROP-34bc41225e04` (`RDS-1`, 15.000.000 ₫), Google Docs `15UOVYC0HMOooAKQhmhLIAm4ItJa8gGD65PXUTrRg5_I`, Gmail draft `r-4842552334680251895`, Approval Gate `APR-34bc41225e04` (`pending` trên Firestore & Sheets), chống trùng lần 2 `dedup_second_call: true` (Evidence E12).
+- [x] **GCP & Firebase Project `thietkevip` (`493249363486`, Billing linked, Always Free prioritized) – Verified:**
+  - **7 APIs cốt lõi + Firebase Hosting:** `firestore`, `run`, `secretmanager`, `pubsub`, `artifactregistry`, `cloudbuild`, `logging` + Firebase project `thietkevip` (Hosting preview channels).
+  - **Firestore Native (`asia-southeast1`, `standard`, `freeTier: true`, PITR tắt):** đang lưu `agents/`, 3 lead B2B thật (`cokhitantai.com` đã sang `proposal`), `audit_reports/`, `demo_packs/DEMO-d8976c90c907`, `proposals/PROP-34bc41225e04` (`approved`), `approvals/` (`APR-34bc41225e04` đã duyệt, `APR-912ea5f74092` đang `pending`), dự án mô phỏng `PRJ-SIM-9a85e38be5`, `maintenance_checks/`.
+  - **Pub/Sub & IAM Least Privilege:** 3 topics (`tkv-lead-created`, `tkv-audit-completed`, `tkv-approval-decided`); 3 Service Accounts không có Editor/Owner; `secretAccessor` gắn riêng từng secret.
+  - **Secret Manager:** `psi-api-key` (v1) + `gemini-api-key` (**v2** Free Tier từ project không gắn billing `tkv-gemini-free-2026`, chỉ dùng cho dữ liệu công khai theo `RISK-011`).
+  - **Google ADK LLM Reasoning (`v0.6.0`, Verified 2026-12-22):** `POST /adk/reason` (`a00_orchestrator → a03_website_audit → audit_website_tool`, `gemini-3.5-flash-lite`) đã kiểm chứng sống cả local lẫn Cloud Run.
+  - **Cloud Run (`tkv-orchestrator`, `asia-southeast1`, `v0.6.1`, revision `tkv-orchestrator-00009-mr6`):** `https://tkv-orchestrator-493249363486.asia-southeast1.run.app`, private IAM (`403` unauth), `min=0`, `max=3`, `512Mi`, `1 vCPU`, `--cpu-throttling`, chạy bằng `sa-tkv-orchestrator`, mount `PSI_API_KEY` + `GEMINI_API_KEY`.
+- [x] **Founder Control Center Web UI & Automated Tests:** Giao diện `/`, `/dashboard/full`, API `/stage1/demo-packs`, **45/45 automated tests pass** (`10` Node + `35` Python).
+- [x] **GĐ2–GĐ3 Delivery, QA, Maintenance (`WF05–WF10`) & E2E Simulation (Verified 2026-12-22):** `PRJ-SIM-9a85e38be5` (`7/7` milestones, Drive 5 cấp, 3 Docs, Gmail draft, QA Round 1 Fail → Round 2 Pass, `prod_deploy` gate, WF10 live HTTP/SSL check).
+- [x] **WF04 Proposal Pilot (Verified & Approved):** `PROP-34bc41225e04` (`cokhitantai.com`, `RDS-1`, 15.000.000 ₫) đã được Founder duyệt qua Control Center (`APR-34bc41225e04`, 2026-12-22T09:25Z); Gmail draft `r-4842552334680251895` chưa gửi ra ngoài.
 
-## Pending Founder Actions (không chặn phát triển kỹ thuật tiếp theo)
-- [ ] **Budget Alert (`P2-AC6`):** Khuyến nghị Founder tạo Budget Alert ($1/$5/$10/tháng) trên Billing Account `01F438-E50047-83179D` tại https://console.cloud.google.com/billing/01F438-E50047-83179D/budgets.
-- [ ] **Phase 1 Business Sign-off:** Chốt `DEC-002`…`DEC-005` (gói Audit/Redesign & định vị hero) và gọi 5–10 khách hàng discovery.
-- [x] **`GEMINI_API_KEY` (`BLK-KEY-01`):** Đã nạp Free Tier key (từ project chưa gắn billing `tkv-gemini-free-2026`) làm version 2 vào Secret Manager `gemini-api-key` và bật `POST /adk/reason` trên Cloud Run (`gemini-3.5-flash-lite`). *(Lưu ý `RISK-011`: chỉ dùng Free Tier cho thử nghiệm nội bộ/dữ liệu công khai; Phase 4+ với dữ liệu mật khách hàng cần chuyển sang Paid Tier hoặc Vertex AI).*
+## Pending Founder Actions
+- [ ] **Duyệt Gate 1 (`APR-912ea5f74092`):** Mở demo `cokhitantai.com` + Google Doc báo cáo so sánh, sau đó duyệt hoặc từ chối trên Founder Control Center (`http://127.0.0.1:8080`).
+- [ ] **Budget Alert (`P2-AC6`):** Tạo Budget Alert (\$1/\$5/\$10/tháng) trên Billing Account `01F438-E50047-83179D` tại https://console.cloud.google.com/billing/01F438-E50047-83179D/budgets.
+- [ ] **Phase 1 Business Sign-off:** Chốt `DEC-002`…`DEC-005` và gọi 5–10 khách hàng discovery.
 
-## Next Actions
-1. Founder rà soát & quyết định `APR-34bc41225e04` (báo giá `cokhitantai.com`), chốt `DEC-002`…`DEC-005` và hoàn tất Budget Alert trên Billing Console.
-2. Chuyển sang **Phase 4 – AI Production Engine** (`A05–A07`, `WF07 UX/UI Production`, `WF08 WordPress Staging Standards`).
-3. Triển khai tối ưu Mobile LCP P0 (`TKV-04`) cho `thietkevip.com` khi có môi trường staging.
-
-## Acceptance Status (`08_TESTING/ACCEPTANCE_TESTS.md`)
-- Phase 2: **6/7 Verified** (`P2-AC1` IAM, `P2-AC2` Cloud Run deploy, `P2-AC3` Firestore R/W, `P2-AC4` Cloud Logging, `P2-AC5` Secret Manager, `P2-AC7` Workspace 5/5); còn 1 mục khuyến nghị do Founder thao tác trên Billing Console (`P2-AC6` Budget Alert).
+## Next Actions (theo lộ trình 4 giai đoạn)
+1. **Bước 3:** Nâng cấp giao diện Founder Control Center thành bảng **4 cột giai đoạn (Kanban)** hiển thị Demo Packs, dự án GĐ2, bảo trì GĐ3 và yêu cầu nâng cấp GĐ4.
+2. **Bước 4:** Xây vòng lặp **GĐ4 Change Request (`WF12`)** (`change_requests/` + báo giá giờ công + Gate 4 `change_request_quote` → quay về GĐ3) và Cloud Scheduler cho WF10 bảo trì định kỳ.
+3. Diễn tập Backup/Restore Firestore (`B-601`) và tối ưu Mobile LCP P0 (`TKV-04`) cho `thietkevip.com` khi có WP staging.
 
 ## Evidence
-- E1–E9: Xem các commit `4b7ae02`, `3afe97e`, `458ff80`, `e5bf4e7`.
-- E10: `services/orchestrator/scripts/verify_cloud_run_live.py` (2026-12-22T08:16:56Z): `unauth_status_code: 403`, `/health` 200 (`firestore`), `/leads` count 3 (`cokhitantai.com`, `lithaco.vn`, `sandecks.vn`), `/dashboard/summary` `audits_recorded: 4`.
-- E11: `gcloud logging read` cho `cloud_run_revision` `tkv-orchestrator` xác nhận log hoạt động.
-- E12: `scripts/run_wf04_pilot.py` (2026-12-22): `PROP-34bc41225e04` (`cokhitantai.com`, `RDS-1`, 15.000.000 ₫), Docs `15UOVYC0HMOooAKQhmhLIAm4ItJa8gGD65PXUTrRg5_I` trong `03_PROPOSALS/`, Gmail draft `r-4842552334680251895`, Approval `APR-34bc41225e04`, `dedup_second_call: true`; `pytest -v` → 21/21 pass.
-- E13: `scripts/run_e2e_simulation.py` & `verify_cloud_run_live.py` (2026-12-22): `PRJ-SIM-9a85e38be5` (`7/7` milestones, stage `maintenance`), Drive `1IWLlpBwgAbCe0ysXkS1vIiLHJKcWpzvB`, 3 Docs + Draft, WF10 live HTTP/SSL (`MNT-e4d69cb75f2d`, `MNT-bde34f272e77`), Cloud Run `v0.5.0` `unauth 403` / `auth 200`; tổng 35/35 automated tests pass (`10` Node + `25` Python).
+- E1–E13: Xem các commit `4b7ae02`…`f75102c` (`10_REPORTS/E2E_SIMULATION_REPORT.md`, `10_REPORTS/90_DAY_REVIEW.md`).
+- E14 (2026-12-23): `scripts/run_stage1_demo.py https://cokhitantai.com --niche manufacturing --lead-id lead_f52e0a54e1345568a4f3 --firestore --publish-workspace` → `DEMO-d8976c90c907`, live URL `https://thietkevip--d-d8976c90-d7b124-0w0231di.web.app/` (`HTTP 200`, `X-Robots-Tag: noindex`), PSI Mobile `Perf 76→100`, `A11y 72→100`, `BP 85→100`, `LCP 1.58s→0.78s`, `CLS 0.795→0.000`, Google Doc `1TVrrhoR1ZkPJOOM7D37QnjduLigLrvrSSIXl2sGYQT4`, Gmail draft `r5283764645044938045`, Gate 1 `APR-912ea5f74092`; `45/45` automated tests pass (`10` Node + `35` Python).

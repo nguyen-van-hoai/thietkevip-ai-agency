@@ -21,3 +21,7 @@ npm-debug.log*
 *.log
 .DS_Store
 Thumbs.db
+
+# Stage 1 demo build output (prospect content; deployed to expiring Firebase preview channels only)
+services/orchestrator/demo_build/
+.firebase/
