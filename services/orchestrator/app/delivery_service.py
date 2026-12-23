@@ -18,9 +18,12 @@ from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, St
 from .handover_templates import (
     build_handover_gdocs_batch,
     build_handover_visual_specs,
+    build_project_brief_gdocs_batch,
+    build_project_brief_visual_specs,
     build_ux_ui_spec_gdocs_batch,
     build_ux_ui_spec_visual_specs,
     render_handover_markdown,
+    render_project_brief_markdown,
     render_ux_ui_spec_markdown,
 )
 from .models import AgentId, ApprovalStatus, Priority, TaskCreateRequest, utc_now_iso
@@ -274,36 +277,40 @@ class DeliveryService:
             drive_url = ws["root_url"]
             subfolders = ws["subfolders"]
 
-            brief_md = f"""# Project Brief – {cust_name}
-
-**Project ID:** `{project_id}` · **Contract ID:** `{req.contract_id}`  
-**Simulation flag:** `{req.is_simulation}` {'(DỰ ÁN MÔ PHỎNG KIỂM THỬ END-TO-END)' if req.is_simulation else '(Dự án khách hàng thật)'}  
-**Domain:** `https://{domain}` · **Gói dịch vụ:** `{pkg}` · **Giá trị:** `{price:,} ₫`  
-**Thư mục Drive:** {drive_url}
-
-## 1. Mục tiêu dự án
-- Thiết kế lại website theo định hướng kinh doanh B2B dựa trên bằng chứng audit `{audit_id or 'N/A'}`.
-- Khắc phục triệt để các lỗi di động/Core Web Vitals (viewport, CLS, LCP), chuẩn hóa SEO kỹ thuật và luồng chuyển đổi yêu cầu báo giá.
-
-## 2. Mốc bàn giao chuẩn (7 Milestones)
-| Mã | Mốc bàn giao | Agent phụ trách | Trạng thái |
-|---|---|---|---|
-| M1 | Duyệt Customer Brief | A10 | Pending |
-| M2 | Duyệt UX Research & Sitemap | A05 | Pending |
-| M3 | Đóng băng giao diện UI (2 vòng sửa) | A06 | Pending |
-| M4 | Bản dựng WordPress Staging hoàn chỉnh | A07 | Pending |
-| M5 | Báo cáo QA độc lập Pass | A09 | Pending |
-| M6 | Founder phê duyệt phát hành Production | Founder | Pending |
-| M7 | Bàn giao & kích hoạt Website Care | A10 | Pending |
-
-## 3. Tài liệu khách hàng cần cung cấp
-- Logo vector/PNG nền trong suốt, danh mục sản phẩm/dự án tiêu biểu, thông tin liên hệ doanh nghiệp công khai, tài khoản quản trị hosting/staging.
-"""
-            doc = self.doc_creator(
-                title=f"BRIEF_{project_id}_{domain}",
-                markdown_body=brief_md,
-                folder_id=subfolders.get("01_Brief_and_Contract", drive_id),
+            brief_proj_stub = ProjectRecord(
+                id=project_id,
+                contract_id=req.contract_id,
+                customer_id=customer_id,
+                customer_name=cust_name,
+                domain=domain,
+                proposal_id=req.proposal_id,
+                audit_id=audit_id,
+                package_code=pkg,
+                price_vnd=price,
+                is_simulation=req.is_simulation,
+                drive_folder_id=drive_id,
+                drive_folder_url=drive_url,
+                drive_subfolders=subfolders,
+                milestones=_default_milestones(),
             )
+            brief_md = render_project_brief_markdown(brief_proj_stub)
+            brief_kwargs: dict[str, Any] = {
+                "title": f"BRIEF_{project_id}_{domain}",
+                "markdown_body": brief_md,
+                "folder_id": subfolders.get("01_Brief_and_Contract", drive_id),
+            }
+            if self.doc_creator is create_proposal_google_doc:
+                import tempfile
+                from pathlib import Path
+
+                with tempfile.TemporaryDirectory(prefix="tkv_brief_vis_") as tmp_dir:
+                    vis_specs = build_project_brief_visual_specs(brief_proj_stub, Path(tmp_dir))
+                    brief_kwargs["batch_ops"] = build_project_brief_gdocs_batch(brief_proj_stub)
+                    if vis_specs:
+                        brief_kwargs["images_after"] = vis_specs
+                    doc = self.doc_creator(**brief_kwargs)
+            else:
+                doc = self.doc_creator(**brief_kwargs)
             brief_doc_url = doc["doc_url"]
             draft = self.draft_creator(
                 to_email=req.draft_recipient_email,

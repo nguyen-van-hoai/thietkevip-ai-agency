@@ -19,6 +19,8 @@ from typing import Any
 from .doc_visuals import (
     render_device_showcase_visual,
     render_handover_overview_visual,
+    render_project_brief_checklist_visual,
+    render_project_brief_overview_visual,
     render_qa_guide_aftercare_visual,
     render_ux_design_system_visual,
     render_ux_personas_visual,
@@ -79,6 +81,9 @@ HO_ANCHOR_QA = "Kết quả kiểm thử QA độc lập (6/6 tiêu chí), 4 ngu
 UX_ANCHOR_PERSONAS = "3 nhóm khách mua B2B mục tiêu và tiêu chí trải nghiệm cốt lõi:"
 UX_ANCHOR_SYSTEM = "Kiến trúc 7 màn hình (Sitemap), bảng màu thương hiệu, kiểu chữ và chuẩn Responsive:"
 UX_ANCHOR_PREVIEW = "Minh họa giao diện trực quan trên máy tính (1280px) và điện thoại (390px):"
+
+BRIEF_ANCHOR_GOALS = "Tóm tắt trực quan phạm vi gói dịch vụ, 4 mục tiêu trọng tâm và lộ trình 7 mốc nghiệm thu (M1 → M7):"
+BRIEF_ANCHOR_CHECKLIST = "4 nhóm tư liệu khách hàng cần chuẩn bị và cấu trúc 5 thư mục lưu trữ dự án trên Google Drive:"
 
 
 def _clean_name(name: str) -> str:
@@ -735,3 +740,229 @@ def build_ux_ui_spec_gdocs_batch(
         },
     ])
     return ops
+
+
+# ---------------------------------------------------------------------------
+# 3. PROJECT BRIEF & KICK-OFF DOCUMENT (M1 — Concise Markdown + Visual Batch)
+# ---------------------------------------------------------------------------
+def build_project_brief_visual_specs(proj: Any, output_dir: Path) -> list[dict[str, str]]:
+    """Render Project Brief visual KPI/Goals/Roadmap & Client Prep/Drive Map PNGs."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    specs: list[dict[str, str]] = []
+    p1 = render_project_brief_overview_visual(proj, output_dir / "brief_overview.png")
+    if p1:
+        specs.append({"path": str(p1), "after": BRIEF_ANCHOR_GOALS})
+    p2 = render_project_brief_checklist_visual(proj, output_dir / "brief_checklist.png")
+    if p2:
+        specs.append({"path": str(p2), "after": BRIEF_ANCHOR_CHECKLIST})
+    return specs
+
+
+def render_project_brief_markdown(proj: Any) -> str:
+    clean_cust = _clean_name(proj.customer_name)
+    pkg_desc = _PACKAGE_LABELS.get(proj.package_code, proj.package_code)
+    date_str = str(getattr(proj, "created_at", "") or getattr(proj, "updated_at", "") or "")[:10] or "2026-12-23"
+    sim_banner = (
+        "> ⚠️ **DỰ ÁN MÔ PHỎNG:** Hồ sơ kiểm thử quy trình khởi động end-to-end (`is_simulation = true`), không phải hợp đồng thương mại đã thu tiền.\n"
+        if proj.is_simulation
+        else "> ✅ **KHỞI ĐỘNG DỰ ÁN (MỐC M1):** Hồ sơ chốt mục tiêu, 7 mốc nghiệm thu và danh mục tư liệu đầu vào giữa hai bên.\n"
+    )
+    return f"""# 📝 HỒ SƠ YÊU CẦU & KHỞI ĐỘNG DỰ ÁN (PROJECT BRIEF – M1)
+
+**🏢 Khách hàng:** {clean_cust} · **🌐 Website:** https://{proj.domain}  
+**Mã dự án:** `{proj.id}` · **Hợp đồng:** `{proj.contract_id}` · **Gói:** {pkg_desc} ({_fmt_vnd(proj.price_vnd)}) · **Ngày:** {date_str}
+
+{sim_banner}
+## 🎯 1. Mục tiêu Trọng tâm & Lộ trình 7 Mốc (M1 → M7)
+- **Định vị năng lực B2B trong 5 giây đầu** theo bằng chứng kiểm toán (`{proj.audit_id or 'Theo khảo sát'}`).
+- **Chuẩn Di động & Core Web Vitals:** Sửa Viewport, triệt tiêu nhảy bố cục CLS ≤ 0.1, tăng tốc tải LCP trên 4G.
+- **Chuẩn SEO Kỹ thuật:** 1 thẻ H1, Alt hình ảnh, Canonical & JSON-LD Organization.
+- **Tối ưu chuyển đổi:** Biểu mẫu báo giá 3 trường + nút Gọi điện / Zalo 1 chạm đồng bộ CRM.
+- **Thư mục Drive dự án:** {proj.drive_folder_url or '—'}
+
+## 📦 2. Tư liệu Khách hàng Cần Chuẩn bị
+- 🎨 Logo vector (AI/SVG/PNG nền trong suốt) & mã màu thương hiệu.
+- 🏭 Danh mục sản phẩm/dịch vụ, thông số kỹ thuật, ảnh nhà xưởng & dự án tiêu biểu.
+- 📞 Hotline, Zalo, địa chỉ công khai & email tiếp nhận yêu cầu báo giá.
+- 🔑 Tài khoản quản trị Tên miền / Hosting / Staging *(gửi qua kênh bảo mật riêng, không ghi vào Google Docs)*.
+
+## ✅ 3. Quy tắc Phối hợp & Xác nhận Khởi động (M1)
+- Bao gồm **2 vòng chỉnh sửa giao diện UI** tại M3; bản dựng Staging được **QA độc lập (A09)** kiểm tra 6 nhóm tiêu chí trước khi Founder duyệt phát hành.
+- Yêu cầu phát sinh ngoài phạm vi hợp đồng được ghi nhận và báo giá minh bạch trước khi triển khai (GĐ4).
+"""
+
+
+def build_project_brief_gdocs_batch(proj: Any) -> list[dict[str, Any]]:
+    """Build a visual-first, concise `gdocs mutate batch` JSON payload for Project Brief (M1)."""
+    clean_cust = _clean_name(proj.customer_name)
+    pkg_desc = _PACKAGE_LABELS.get(proj.package_code, proj.package_code)
+    date_str = str(getattr(proj, "created_at", "") or getattr(proj, "updated_at", "") or "")[:10] or "2026-12-23"
+    site_url = f"https://{proj.domain}"
+
+    ops: list[dict[str, Any]] = [
+        {"op": "set-default-style", "font_family": "Roboto", "font_size": 10, "text_color": BODY, "line_spacing": 115},
+        {"op": "delete-bullets", "start": 1, "end": 2},
+        {
+            "op": "heading",
+            "text": "📝 HỒ SƠ YÊU CẦU & KHỞI ĐỘNG DỰ ÁN (PROJECT BRIEF – M1)",
+            "level": "1",
+            "font_family": "Roboto",
+            "font_size": 19.5,
+            "bold": True,
+            "text_color": NAVY,
+            "space_above": 0,
+            "space_below": 4,
+        },
+        {
+            "op": "rich-text",
+            "font_family": "Roboto",
+            "font_size": 11,
+            "space_below": 4,
+            "runs": [
+                {"text": "🏢 ", "bold": False, "text_color": NAVY},
+                {"text": clean_cust, "bold": True, "text_color": BLUE},
+                {"text": "   •   🌐 ", "bold": False, "text_color": MUTED},
+                {"text": site_url, "bold": True, "text_color": BLUE, "url": site_url},
+            ],
+        },
+        {
+            "op": "rich-text",
+            "font_family": "Roboto",
+            "font_size": 9,
+            "space_below": 6,
+            "runs": [
+                {"text": f"Mã: {proj.id}  •  HĐ: {proj.contract_id}  •  Gói: {pkg_desc} ({_fmt_vnd(proj.price_vnd)})  •  📅 {date_str}", "bold": False, "text_color": MUTED},
+            ],
+        },
+    ]
+
+    if proj.is_simulation:
+        ops.append({
+            "op": "rich-text",
+            "paragraph_bg_color": SOFT_AMBER,
+            "font_family": "Roboto",
+            "font_size": 9.5,
+            "space_below": 6,
+            "runs": [
+                {"text": "⚠️ DỰ ÁN MÔ PHỎNG: ", "bold": True, "text_color": AMBER_TXT},
+                {"text": "Hồ sơ kiểm thử quy trình khởi động chuẩn của THIETKEVIP AI AGENCY, tách biệt với hợp đồng thương mại đã thu tiền.", "bold": False, "text_color": BODY},
+            ],
+        })
+    else:
+        ops.append({
+            "op": "rich-text",
+            "paragraph_bg_color": SOFT_GREEN_BG if getattr(proj, "brief_approved", False) else SOFT_BLUE,
+            "font_family": "Roboto",
+            "font_size": 9.5,
+            "space_below": 6,
+            "runs": [
+                {"text": "✅ ĐÃ DUYỆT MỐC M1: " if getattr(proj, "brief_approved", False) else "🚀 KHỞI ĐỘNG MỐC M1: ", "bold": True, "text_color": GREEN_TXT if getattr(proj, "brief_approved", False) else BLUE},
+                {"text": "Chốt mục tiêu, 7 mốc nghiệm thu và danh mục tư liệu đầu vào trước khi triển khai UX/UI (M2).", "bold": False, "text_color": BODY},
+            ],
+        })
+
+    ops.append({"op": "horizontal-rule"})
+
+    # SECTION 1: Goals + 7-Milestone Visual + Key Links Table
+    link_rows = [
+        ["Hạng mục liên kết", "Đường dẫn & Thông tin"],
+        ["📁 Thư mục Google Drive Dự án (5 cấp)", proj.drive_folder_url or "—"],
+        ["🔬 Bằng chứng kiểm toán đầu vào (Audit)", proj.audit_id or "Theo khảo sát trực tiếp"],
+    ]
+    link_urls = [
+        ["", ""],
+        ["", proj.drive_folder_url if (proj.drive_folder_url or "").startswith("http") else ""],
+        ["", ""],
+    ]
+    if getattr(proj, "ux_ui_doc_url", ""):
+        link_rows.append(["🎨 Tài liệu Đặc tả Thiết kế UX/UI (M2–M3)", proj.ux_ui_doc_url])
+        link_urls.append(["", proj.ux_ui_doc_url if proj.ux_ui_doc_url.startswith("http") else ""])
+    if getattr(proj, "handover_doc_url", ""):
+        link_rows.append(["📋 Tài liệu Bàn giao Dự án (M7)", proj.handover_doc_url])
+        link_urls.append(["", proj.handover_doc_url if proj.handover_doc_url.startswith("http") else ""])
+
+    ops.extend([
+        {"op": "heading", "text": "🎯 1. Mục tiêu Dự án & Lộ trình 7 Mốc Triển khai", "level": "2", "font_family": "Roboto", "font_size": 14, "bold": True, "text_color": NAVY, "space_above": 10, "space_below": 4},
+        {"op": "append", "text": BRIEF_ANCHOR_GOALS, "font_family": "Roboto", "font_size": 9.5, "italic": True, "text_color": MUTED, "space_below": 4},
+        {
+            "op": "insert-table",
+            "table_data": link_rows,
+            "table_header_bg_color": HDR_BG,
+            "table_header_text_color": HDR_TXT,
+            "table_header_bold": True,
+            "table_font_family": "Roboto",
+            "table_font_size": 9,
+            "table_col_widths": [174, 294],
+            "table_cell_bold": [[False]] + [[True, False] for _ in range(len(link_rows) - 1)],
+            "table_cell_colors": [[""]] + [[SOFT_GRAY, ""] for _ in range(len(link_rows) - 1)],
+            "table_cell_urls": link_urls,
+            "table_border_color": BORDER,
+            "table_border_width": 0.5,
+        },
+    ])
+
+    # SECTION 2: Client Prep Checklist + 5-Folder Drive Map
+    ops.extend([
+        {"op": "heading", "text": "📦 2. Tư liệu Khách hàng Cần Chuẩn bị & Thư mục Lưu trữ", "level": "2", "font_family": "Roboto", "font_size": 14, "bold": True, "text_color": NAVY, "space_above": 12, "space_below": 4},
+        {"op": "append", "text": BRIEF_ANCHOR_CHECKLIST, "font_family": "Roboto", "font_size": 9.5, "italic": True, "text_color": MUTED, "space_below": 4},
+        {
+            "op": "rich-text",
+            "paragraph_bg_color": SOFT_RED,
+            "font_family": "Roboto",
+            "font_size": 9,
+            "space_above": 4,
+            "space_below": 6,
+            "runs": [
+                {"text": "🔒 LƯU Ý BẢO MẬT: ", "bold": True, "text_color": RED_TXT},
+                {"text": "Không ghi mật khẩu Hosting/Tên miền trực tiếp vào Google Docs hay Zalo thường; đội ngũ THIETKEVIP sẽ tiếp nhận qua kênh bảo mật riêng.", "bold": False, "text_color": BODY},
+            ],
+        },
+    ])
+
+    # SECTION 3: Rules & M1 Confirmation
+    sign_rows = [
+        ["ĐẠI DIỆN QUẢN LÝ DỰ ÁN — THIETKEVIP", f"XÁC NHẬN KHỞI ĐỘNG (M1) — {clean_cust.upper()}"],
+        [
+            f"Nguyễn Văn Hoài · Founder\nTrạng thái M1: {'✅ Đã duyệt' if getattr(proj, 'brief_approved', False) else '⏳ Chờ xác nhận'} · {date_str}",
+            "Đại diện khách hàng: ...........................................\nXác nhận phạm vi & tiến độ: ☐ Đồng ý triển khai M2\nNgày xác nhận: ........ / ........ / 2026",
+        ],
+    ]
+    ops.extend([
+        {"op": "heading", "text": "✅ 3. Nguyên tắc Phối hợp & Xác nhận Khởi động (Mốc M1)", "level": "2", "font_family": "Roboto", "font_size": 14, "bold": True, "text_color": NAVY, "space_above": 10, "space_below": 4},
+        {
+            "op": "rich-text",
+            "paragraph_bg_color": SOFT_BLUE,
+            "font_family": "Roboto",
+            "font_size": 9.5,
+            "space_below": 6,
+            "runs": [
+                {"text": "⚙️ Cam kết quy trình: ", "bold": True, "text_color": NAVY},
+                {"text": "2 vòng chỉnh sửa UI tại M3  •  Kiểm thử độc lập 6 tiêu chí trên Staging (A09)  •  Yêu cầu ngoài phạm vi luôn báo giá minh bạch trước khi làm (GĐ4).", "bold": False, "text_color": BODY},
+            ],
+        },
+        {
+            "op": "insert-table",
+            "table_data": sign_rows,
+            "table_header_bg_color": "#F1F3F4",
+            "table_header_text_color": NAVY,
+            "table_header_bold": True,
+            "table_font_family": "Roboto",
+            "table_font_size": 9,
+            "table_col_widths": [234, 234],
+            "table_border_color": BORDER,
+            "table_border_width": 0.5,
+        },
+        {"op": "horizontal-rule"},
+        {
+            "op": "append",
+            "text": "THIETKEVIP AI AGENCY  •  A10 Quản lý Dự án  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
+            "alignment": "CENTER",
+            "font_family": "Roboto",
+            "font_size": 8.5,
+            "italic": True,
+            "text_color": MUTED,
+            "space_above": 4,
+        },
+    ])
+    return ops
+

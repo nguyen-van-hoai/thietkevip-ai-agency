@@ -1031,3 +1031,168 @@ def render_device_showcase_visual(
     finally:
         if tmp_html:
             tmp_html.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------------------
+# VISUAL 8 & 9: Project Brief (M1) — Goals + 7-Milestone Roadmap & Client Prep
+# ---------------------------------------------------------------------------
+def build_project_brief_overview_html(proj: Any) -> str:
+    pkg = getattr(proj, "package_code", "RDS-1")
+    price = f"{int(getattr(proj, 'price_vnd', 0) or 0):,}".replace(",", ".") + " ₫"
+    audit_ref = getattr(proj, "audit_id", None) or "Theo khảo sát"
+    milestones = getattr(proj, "milestones", None) or []
+
+    ms_short = [
+        ("M1", "Brief", "A10"),
+        ("M2", "UX & Sitemap", "A05"),
+        ("M3", "UI Freeze", "A06"),
+        ("M4", "Staging", "A07"),
+        ("M5", "QA Độc lập", "A09"),
+        ("M6", "Gate 3", "Founder"),
+        ("M7", "Bàn giao", "A10"),
+    ]
+    ms_status_map = {m.code: getattr(m.status, "value", str(m.status)) for m in milestones}
+
+    steps_html = []
+    for idx, (code, label, owner) in enumerate(ms_short):
+        st = ms_status_map.get(code, "pending")
+        is_done = st == "done"
+        is_active = (code == "M1" and not is_done)
+        if is_done:
+            dot_bg, ring_bg = GREEN, GREEN_BG
+            inner = _svg_icon("check-circle", "#FFFFFF", 16)
+        elif is_active:
+            dot_bg, ring_bg = BLUE, BLUE_SOFT
+            inner = f'<span style="font-size:11px;font-weight:800;color:#FFF">{idx + 1}</span>'
+        else:
+            dot_bg, ring_bg = "#E2E8F0", SLATE_50
+            inner = f'<span style="font-size:11px;font-weight:800;color:{SLATE_700}">{idx + 1}</span>'
+        steps_html.append(
+            f'<div class="step">'
+            f'  <div class="step-ring" style="background:{ring_bg}"><div class="step-dot" style="background:{dot_bg}">{inner}</div></div>'
+            f'  <div class="step-code">{code}</div>'
+            f'  <div class="step-lbl">{label}</div>'
+            f'  <div class="step-own">{owner}</div>'
+            f'</div>'
+        )
+
+    goals = [
+        ("target", BLUE, BLUE_SOFT, "1. Định vị năng lực B2B trong 5 giây", f"Thiết kế lại giao diện rõ ngành nghề & sản phẩm chủ lực dựa trên bằng chứng Audit ({audit_ref})."),
+        ("smartphone", GREEN, GREEN_BG, "2. Chuẩn Di động & Core Web Vitals", "Khắc phục triệt để lỗi Viewport, nhảy bố cục (CLS ≤ 0.1) và tối ưu tốc độ tải LCP trên 4G."),
+        ("search", NAVY, SLATE_100, "3. Chuẩn hóa SEO Kỹ thuật", "1 thẻ H1 chuẩn định vị, đầy đủ mô tả Alt hình ảnh, URL Canonical và dữ liệu Schema Organization."),
+        ("mail", AMBER, AMBER_BG, "4. Tối ưu Luồng Nhận Báo giá", "Biểu mẫu yêu cầu 3 trường tối giản + nút Gọi điện / Zalo 1 chạm đồng bộ về CRM phản hồi nhanh."),
+    ]
+    goals_html = "".join(
+        f'<div class="gcard">'
+        f'  <div class="icon-box" style="background:{bg}">{_svg_icon(ic, col, 18)}</div>'
+        f'  <div><div class="g-t" style="color:{NAVY}">{_esc(t)}</div><div class="g-d">{_esc(d)}</div></div>'
+        f'</div>'
+        for ic, col, bg, t, d in goals
+    )
+
+    extra_css = f"""
+    .kpi {{ border-radius: 12px; padding: 10px 12px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
+    .kpi-val {{ font-size: 17px; font-weight: 800; line-height: 1.15; color: {NAVY}; }}
+    .kpi-lbl {{ font-size: 10.5px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
+    .kpi-sub {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 1px; }}
+    .ggrid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 10px; }}
+    .gcard {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px; padding: 10px 12px; display: flex; align-items: flex-start; gap: 10px; }}
+    .g-t {{ font-size: 11.5px; font-weight: 800; }}
+    .g-d {{ font-size: 10px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    .stepper-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 12px 14px 10px; }}
+    .stepper {{ display: grid; grid-template-columns: repeat(7, 1fr); position: relative; margin-top: 4px; }}
+    .stepper::before {{ content: ""; position: absolute; top: 19px; left: 7%; right: 7%; height: 3px; background: {BLUE_BORDER}; border-radius: 2px; z-index: 0; }}
+    .step {{ display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; z-index: 1; }}
+    .step-ring {{ width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-dot {{ width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-code {{ font-size: 10px; font-weight: 800; color: {NAVY}; margin-top: 4px; }}
+    .step-lbl {{ font-size: 10.5px; font-weight: 700; color: {SLATE_900}; margin-top: 1px; }}
+    .step-own {{ font-size: 9px; color: {SLATE_500}; margin-top: 2px; background: #FFF; border: 1px solid {SLATE_200}; border-radius: 99px; padding: 1px 7px; }}
+    """
+
+    body = f"""
+    <div class="grid-4">
+      <div class="kpi" style="border-color:{BLUE_BORDER};background:{BLUE_SOFT}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("box", BLUE, 19)}</div>
+        <div><div class="kpi-val" style="color:{BLUE}">{_esc(pkg)}</div><div class="kpi-lbl">{_esc(price)}</div><div class="kpi-sub">Gói thiết kế B2B</div></div>
+      </div>
+      <div class="kpi">
+        <div class="icon-box" style="background:{GREEN_BG}">{_svg_icon("target", GREEN, 19)}</div>
+        <div><div class="kpi-val">4 Mục tiêu</div><div class="kpi-lbl">UX · Mobile · SEO</div><div class="kpi-sub">Theo bằng chứng Audit</div></div>
+      </div>
+      <div class="kpi">
+        <div class="icon-box" style="background:{BLUE_SOFT}">{_svg_icon("shield-check", NAVY, 19)}</div>
+        <div><div class="kpi-val">7 Mốc chuẩn</div><div class="kpi-lbl">M1 → M7 khép kín</div><div class="kpi-sub">QA độc lập A09 duyệt</div></div>
+      </div>
+      <div class="kpi" style="border-color:{AMBER_BORDER};background:{AMBER_BG}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("refresh", AMBER, 19)}</div>
+        <div><div class="kpi-val" style="color:{AMBER}">2 Vòng sửa</div><div class="kpi-lbl">UI tại Mốc M3</div><div class="kpi-sub">+ Bảo hành 90 ngày</div></div>
+      </div>
+    </div>
+    <div class="ggrid">{goals_html}</div>
+    <div class="stepper-card">
+      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("activity", BLUE, 14)} Lộ trình 7 Mốc Nghiệm thu Dự án (M1 → M7)</div>
+      <div class="stepper">{''.join(steps_html)}</div>
+    </div>
+    """
+    return _base_page(body, width=960, extra_css=extra_css)
+
+
+def render_project_brief_overview_visual(proj: Any, output_path: Path) -> Path | None:
+    return render_html_to_png(build_project_brief_overview_html(proj), output_path, width=960, height=405)
+
+
+def build_project_brief_checklist_html(proj: Any) -> str:
+    prep = [
+        ("image", BLUE, BLUE_SOFT, "1. Nhận diện thương hiệu", "Logo vector (AI/SVG) hoặc PNG nền trong suốt & mã màu chính"),
+        ("factory", GREEN, GREEN_BG, "2. Sản phẩm & Nhà xưởng", "Danh mục sản phẩm, thông số kỹ thuật, ảnh xưởng & dự án thật"),
+        ("phone", AMBER, AMBER_BG, "3. Kênh liên hệ & CRM", "Hotline, Zalo, địa chỉ công khai & email nhận yêu cầu báo giá"),
+        ("lock", RED, RED_BG, "4. Hạ tầng kỹ thuật", "Tài khoản Tên miền / Hosting / Staging (gửi kênh bảo mật riêng)"),
+    ]
+    prep_html = "".join(
+        f'<div class="pbox">'
+        f'  <div class="icon-box" style="background:{bg};margin-bottom:7px">{_svg_icon(ic, col, 18)}</div>'
+        f'  <div style="font-size:11px;font-weight:800;color:{col}">{_esc(t)}</div>'
+        f'  <div style="font-size:9.8px;color:{SLATE_700};margin-top:3px;line-height:1.35">{_esc(d)}</div>'
+        f'</div>'
+        for ic, col, bg, t, d in prep
+    )
+
+    folders = [
+        ("01_Brief", "Hợp đồng & Brief"),
+        ("02_Audit", "Báo cáo kiểm toán"),
+        ("03_UX_UI", "Sitemap & Giao diện"),
+        ("04_Staging", "Bản dựng thử nghiệm"),
+        ("05_QA_Handover", "QA & Bàn giao"),
+    ]
+    folder_html = "".join(
+        f'<div class="fcard">'
+        f'  <div class="fcode">{_svg_icon("clipboard", BLUE, 13)} {_esc(code)}</div>'
+        f'  <div class="fdesc">{_esc(desc)}</div>'
+        f'</div>'
+        for code, desc in folders
+    )
+
+    extra_css = f"""
+    .pbox {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 12px; padding: 11px 12px; }}
+    .drive-box {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 11px 14px; }}
+    .fgrid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }}
+    .fcard {{ background: #FFF; border: 1px solid {BLUE_BORDER}; border-radius: 9px; padding: 8px 9px; text-align: center; }}
+    .fcode {{ font-size: 10px; font-weight: 800; color: {NAVY}; display: flex; align-items: center; justify-content: center; gap: 4px; }}
+    .fdesc {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 2px; }}
+    """
+
+    body = f"""
+    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("clipboard", BLUE, 14)} 4 Nhóm Tư liệu Khách hàng Cần Chuẩn bị để Bắt đầu Mốc M2</div>
+    <div class="grid-4">{prep_html}</div>
+    <div class="drive-box">
+      <div class="section-tag" style="margin-bottom:3px">{_svg_icon("layout", BLUE, 14)} Cấu trúc 5 Thư mục Google Drive Lưu trữ Chung của Dự án</div>
+      <div class="fgrid">{folder_html}</div>
+    </div>
+    """
+    return _base_page(body, width=960, extra_css=extra_css)
+
+
+def render_project_brief_checklist_visual(proj: Any, output_path: Path) -> Path | None:
+    return render_html_to_png(build_project_brief_checklist_html(proj), output_path, width=960, height=285)
+

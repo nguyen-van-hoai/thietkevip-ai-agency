@@ -218,13 +218,26 @@ def test_professional_handover_and_ux_ui_templates():
     # Pure HTML builders in doc_visuals produce crisp visual cards/charts without requiring Chrome
     from app.doc_visuals import (
         build_handover_overview_html,
+        build_project_brief_checklist_html,
+        build_project_brief_overview_html,
         build_qa_guide_aftercare_html,
         build_ux_design_system_html,
         build_ux_personas_html,
     )
+    from app.handover_templates import build_project_brief_gdocs_batch, render_project_brief_markdown
 
     assert "M1" in build_handover_overview_html(proj)
     assert "#0F3D6E" in build_ux_design_system_html(proj)
     assert "90 ngày" in build_qa_guide_aftercare_html(proj)
     assert "Chủ doanh nghiệp" in build_ux_personas_html(proj)
+    assert "4 Mục tiêu" in build_project_brief_overview_html(proj)
+    assert "01_Brief" in build_project_brief_checklist_html(proj)
+
+    brief_md = render_project_brief_markdown(proj)
+    assert "PROJECT BRIEF – M1" in brief_md
+    brief_batch = build_project_brief_gdocs_batch(proj)
+    assert brief_batch[0]["op"] == "set-default-style"
+    assert brief_batch[1]["op"] == "delete-bullets"
+    assert sum(1 for o in brief_batch if o["op"] == "insert-table") == 2
+    assert sum(1 for o in brief_batch if o["op"] == "horizontal-rule") == 2
 
