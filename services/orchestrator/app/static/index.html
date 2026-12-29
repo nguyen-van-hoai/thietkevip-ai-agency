@@ -344,6 +344,9 @@
       <a class="nav-link" id="link-budgets" href="#" target="_blank" rel="noopener">Ngân sách hạ tầng ↗</a>
       <button class="btn-ghost btn-sm" onclick="exportLeadsCsv()">📥 Xuất danh sách Excel (CSV)</button>
       <button class="btn-ghost btn-sm" id="btn-refresh">↻ Làm mới</button>
+      <span class="pill" id="hdr-auth-user" style="display:none;background:#1e3a5f;color:#e2e8f0;border:1px solid #334155">👤 —</span>
+      <button class="btn-ghost btn-sm" id="btn-change-pw" style="display:none" onclick="openChangePasswordModal()">🔑 Đổi mật khẩu</button>
+      <button class="btn-ghost btn-sm" id="btn-logout" style="display:none" onclick="logoutSession()">🚪 Đăng xuất</button>
     </div>
   </header>
 
@@ -969,6 +972,36 @@
     </div>
   </div>
 
+  <!-- MODAL 8: Change Founder Admin Password -->
+  <div class="modal-backdrop" id="password-modal" onclick="if(event.target===this)closeModal('password-modal')">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-hdr">
+        <h3>🔑 Đổi mật khẩu quản trị Giám đốc</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('password-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kcard-meta">Mật khẩu mới cần tối thiểu 10 ký tự (có chữ và số). Sau khi đổi, mọi phiên đăng nhập trên các thiết bị khác sẽ tự động đăng xuất.</div>
+        <div>
+          <label for="pw-cur">Mật khẩu hiện tại *</label>
+          <input id="pw-cur" type="password" autocomplete="current-password" />
+        </div>
+        <div>
+          <label for="pw-new">Mật khẩu mới *</label>
+          <input id="pw-new" type="password" autocomplete="new-password" placeholder="Tối thiểu 10 ký tự, có chữ cái & chữ số" />
+        </div>
+        <div>
+          <label for="pw-cfm">Nhập lại mật khẩu mới *</label>
+          <input id="pw-cfm" type="password" autocomplete="new-password" />
+        </div>
+        <div class="inline-err" id="pw-err"></div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('password-modal')">Hủy</button>
+        <button class="btn-primary" id="btn-submit-pw" onclick="submitChangePassword()">🔑 Cập nhật mật khẩu</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const $ = (id) => document.getElementById(id);
     const fmtVnd = (n) => (Number(n || 0)).toLocaleString('vi-VN') + ' ₫';
@@ -1197,6 +1230,11 @@
       'stage4.cr_completed_returned_to_stage3': 'Hoàn tất nâng cấp → về Bảo trì',
       'cr.created': 'Tạo yêu cầu nâng cấp GĐ4',
       'cr.completed': 'Hoàn tất nâng cấp → về Bảo trì',
+      'auth.login_success': 'Đăng nhập Giám đốc',
+      'auth.login_failed': 'Đăng nhập thất bại',
+      'auth.password_initialized': 'Thiết lập mật khẩu lần đầu',
+      'auth.password_changed': 'Đổi mật khẩu quản trị',
+      'auth.logout': 'Đăng xuất phiên làm việc',
     };
     const CHANNEL_VI = {
       call: '📞 Cuộc gọi', zalo: '💬 Zalo', email: '✉️ Email',
@@ -1224,6 +1262,10 @@
       const opts = { method, headers: { 'Content-Type': 'application/json' } };
       if (body !== undefined) opts.body = JSON.stringify(body);
       const res = await fetch(url, opts);
+      if (res.status === 401) {
+        window.location.replace('/login?expired=1');
+        throw new Error('Phiên đăng nhập đã hết hạn');
+      }
       const text = await res.text();
       let data = {};
       try { data = text ? JSON.parse(text) : {}; } catch { data = { detail: text }; }
@@ -1924,10 +1966,61 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       showToast(`Đã xuất ${leads.length} khách hàng B2B ra file CSV!`, 'ok');
     }
 
+    // --- Founder Session & Password Management ---
+    function openChangePasswordModal() {
+      $('pw-cur').value = '';
+      $('pw-new').value = '';
+      $('pw-cfm').value = '';
+      $('pw-err').classList.remove('show');
+      $('password-modal').classList.add('open');
+      $('pw-cur').focus();
+    }
+    async function submitChangePassword() {
+      const cur = $('pw-cur').value;
+      const nw = $('pw-new').value;
+      const cfm = $('pw-cfm').value;
+      const err = $('pw-err');
+      if (!cur || nw.length < 10 || !/[A-Za-z]/.test(nw) || !/[0-9]/.test(nw) || nw !== cfm) {
+        err.textContent = nw !== cfm
+          ? 'Mật khẩu mới và nhập lại chưa khớp.'
+          : 'Mật khẩu mới cần tối thiểu 10 ký tự, gồm cả chữ cái và chữ số.';
+        err.classList.add('show');
+        return;
+      }
+      err.classList.remove('show');
+      const btn = $('btn-submit-pw');
+      btn.disabled = true; btn.textContent = '⏳ Đang cập nhật…';
+      try {
+        const res = await apiPost('/auth/change-password', {
+          current_password: cur, new_password: nw, confirm_password: cfm,
+        });
+        closeModal('password-modal');
+        showToast(res.message || 'Đã đổi mật khẩu quản trị thành công!', 'ok');
+      } catch (e) {
+        err.textContent = e.message;
+        err.classList.add('show');
+      } finally {
+        btn.disabled = false; btn.textContent = '🔑 Cập nhật mật khẩu';
+      }
+    }
+    async function logoutSession() {
+      if (!confirm('Đăng xuất khỏi Trung tâm Điều hành CRM trên thiết bị này?')) return;
+      try {
+        await apiPost('/auth/logout', {});
+      } catch {}
+      window.location.replace('/login?logged_out=1');
+    }
+
     // --- Main Render ---
     function render(d) {
       __lastData = d;
       $('hdr-backend').textContent = `${d.storage_backend} · v${d.version}`;
+      if (d.auth_enabled) {
+        $('hdr-auth-user').style.display = 'inline-flex';
+        $('hdr-auth-user').textContent = `👤 ${d.founder_email || 'Giám đốc'}`;
+        $('btn-change-pw').style.display = 'inline-block';
+        $('btn-logout').style.display = 'inline-block';
+      }
       $('last-updated').textContent = `Cập nhật: ${shortTime(d.generated_at)}`;
       $('link-sheets').href = d.workspace_links.crm_sheets;
       $('link-drive').href = d.workspace_links.drive_root;
@@ -2353,6 +2446,10 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const btn = $('btn-refresh'); btn.disabled = true; btn.textContent = 'Đang tải…';
       try {
         const res = await fetch('/dashboard/full', { cache: 'no-store' });
+        if (res.status === 401) {
+          window.location.replace('/login?expired=1');
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         render(await res.json());
         $('hdr-status').textContent = '● TRỰC TUYẾN'; $('hdr-status').className = 'pill pill-live';

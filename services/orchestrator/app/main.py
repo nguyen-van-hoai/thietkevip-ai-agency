@@ -6,11 +6,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from urllib.parse import quote
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
+from .auth import (
+    ChangePasswordRequest,
+    DEFAULT_TTL_SECONDS,
+    FounderAuthManager,
+    LoginRequest,
+    REMEMBER_TTL_SECONDS,
+    SESSION_COOKIE_NAME,
+    SetupPasswordRequest,
+    is_same_origin_request,
+)
 from .audit_bridge import AuditExecutionError, AuditInputError, run_audit_auto, validate_public_url
 from .crm_models import (
     DiscoverWebsiteLeadRequest,
@@ -87,6 +99,10 @@ def create_app(
     workspace_publisher: Callable[..., dict[str, Any]] | None = None,
     maintenance_probe: Callable[..., dict[str, Any]] | None = None,
     adk_runner: Callable[..., Any] | None = None,
+    auth_mode: str | None = None,
+    signing_secret: str | None = None,
+    founder_api_key: str | None = None,
+    allowed_emails: str | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -96,6 +112,13 @@ def create_app(
         else:
             state_file = os.getenv("TKV_STATE_FILE")
             store = StateStore(Path(state_file) if state_file else None)
+    auth = FounderAuthManager(
+        store=store,
+        auth_mode=auth_mode,
+        allowed_emails=allowed_emails,
+        signing_secret=signing_secret,
+        founder_api_key=founder_api_key,
+    )
     engine = OrchestratorEngine(store)
     runner = audit_runner or run_audit_auto
     sales = SalesEngineService(store=store, audit_runner=runner)
@@ -105,7 +128,11 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP Orchestrator", version="0.13.0")
+    app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": "0.14.0"}
+    if auth.enabled:
+        app_kwargs.update({"docs_url": None, "redoc_url": None, "openapi_url": None})
+    app = FastAPI(**app_kwargs)
+    app.state.auth = auth
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -115,20 +142,218 @@ def create_app(
     app.state.change_requests = change_requests
     adk_exec = adk_runner or run_adk_reasoning
 
-    static_index = Path(__file__).resolve().parent / "static" / "index.html"
+    static_dir = Path(__file__).resolve().parent / "static"
+    static_index = static_dir / "index.html"
+    static_login = static_dir / "login.html"
+
+    def _client_ip(request: Request) -> str:
+        xff = request.headers.get("x-forwarded-for", "").strip()
+        if xff:
+            return xff.split(",")[0].strip()
+        return request.client.host if request.client else "unknown"
+
+    def _is_https(request: Request) -> bool:
+        proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+        return proto == "https" or request.url.scheme == "https"
+
+    def _request_host(request: Request) -> str:
+        return (
+            request.headers.get("x-forwarded-host", "").split(",")[0].strip()
+            or request.headers.get("host", "").strip()
+        )
+
+    def _set_session_cookie(response: Any, request: Request, token: str, max_age: int) -> None:
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token,
+            max_age=max_age,
+            httponly=True,
+            secure=_is_https(request),
+            samesite="lax",
+            path="/",
+        )
+
+    @app.middleware("http")
+    async def founder_security_middleware(request: Request, call_next: Any) -> Any:
+        path = request.url.path
+        method = request.method.upper()
+
+        if auth.enabled:
+            is_public_get = method == "GET" and path in ("/health", "/", "/login", "/auth/status")
+            is_public_post = method == "POST" and path in ("/auth/login", "/auth/logout", "/auth/setup-password")
+
+            if is_public_post:
+                if not is_same_origin_request(
+                    request.headers.get("origin"),
+                    request.headers.get("referer"),
+                    _request_host(request),
+                ):
+                    return JSONResponse(
+                        {"detail": "Yêu cầu bị chặn vì sai nguồn gốc trình duyệt (CSRF)."},
+                        status_code=403,
+                        headers={"Cache-Control": "no-store"},
+                    )
+            elif not is_public_get:
+                session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
+                api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
+                if not session and not api_key_ok:
+                    if method == "GET" and path.endswith("/preview") and "text/html" in request.headers.get("accept", ""):
+                        return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
+                    return JSONResponse(
+                        {"detail": "Vui lòng đăng nhập tài khoản Giám đốc THIETKEVIP để tiếp tục."},
+                        status_code=401,
+                        headers={"Cache-Control": "no-store"},
+                    )
+                if session and not api_key_ok and method in ("POST", "PUT", "PATCH", "DELETE"):
+                    if not is_same_origin_request(
+                        request.headers.get("origin"),
+                        request.headers.get("referer"),
+                        _request_host(request),
+                    ):
+                        return JSONResponse(
+                            {"detail": "Yêu cầu bị chặn vì sai nguồn gốc trình duyệt (CSRF)."},
+                            status_code=403,
+                            headers={"Cache-Control": "no-store"},
+                        )
+                request.state.founder_email = session["sub"] if session else sorted(auth.allowed_emails)[0]
+
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN" if path.endswith("/preview") else "DENY")
+        if path.startswith(("/auth/", "/dashboard/")) or path in ("/", "/login"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     @app.get("/", response_class=HTMLResponse)
-    def founder_control_center() -> HTMLResponse:
+    def founder_control_center(request: Request) -> HTMLResponse:
+        if auth.enabled:
+            session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
+            if not session:
+                if not static_login.exists():
+                    raise HTTPException(status_code=500, detail="Login UI bundle missing")
+                return HTMLResponse(content=static_login.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
         if not static_index.exists():
             raise HTTPException(status_code=500, detail="Control Center UI bundle missing")
-        return HTMLResponse(content=static_index.read_text(encoding="utf-8"))
+        return HTMLResponse(content=static_index.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(request: Request) -> Any:
+        if not auth.enabled:
+            return RedirectResponse(url="/", status_code=302)
+        if auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME)):
+            return RedirectResponse(url="/", status_code=302)
+        if not static_login.exists():
+            raise HTTPException(status_code=500, detail="Login UI bundle missing")
+        return HTMLResponse(content=static_login.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+    @app.get("/auth/status")
+    def auth_status(request: Request) -> dict[str, Any]:
+        if not auth.enabled:
+            return {
+                "auth_enabled": False,
+                "authenticated": True,
+                "setup_required": False,
+                "email": sorted(auth.allowed_emails)[0],
+            }
+        session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
+        setup_required = not auth.is_password_configured()
+        return {
+            "auth_enabled": True,
+            "authenticated": bool(session),
+            "setup_required": setup_required,
+            "email": session["sub"] if session else None,
+            "setup_email_hint": sorted(auth.allowed_emails)[0] if setup_required else None,
+        }
+
+    @app.get("/auth/me")
+    def auth_me(request: Request) -> dict[str, Any]:
+        if not auth.enabled:
+            return {"authenticated": True, "auth_enabled": False, "email": sorted(auth.allowed_emails)[0]}
+        email = getattr(request.state, "founder_email", None)
+        if not email:
+            raise HTTPException(status_code=401, detail="Chưa đăng nhập")
+        return {"authenticated": True, "auth_enabled": True, "email": email}
+
+    @app.post("/auth/setup-password")
+    def auth_setup_password(req: SetupPasswordRequest, request: Request) -> JSONResponse:
+        if not auth.enabled:
+            raise HTTPException(status_code=400, detail="Chế độ xác thực ứng dụng chưa được bật")
+        try:
+            res = auth.setup_initial_password(req.email, req.password, req.confirm_password)
+        except PermissionError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        token = auth.sign_session(res["email"], ttl_seconds=REMEMBER_TTL_SECONDS, epoch=res["session_epoch"])
+        resp = JSONResponse({"ok": True, "email": res["email"]})
+        _set_session_cookie(resp, request, token, REMEMBER_TTL_SECONDS)
+        return resp
+
+    @app.post("/auth/login")
+    def auth_login(req: LoginRequest, request: Request) -> JSONResponse:
+        if not auth.enabled:
+            return JSONResponse({"ok": True, "email": sorted(auth.allowed_emails)[0]})
+        ok, msg_or_email, status_code = auth.authenticate_credentials(req.email, req.password, _client_ip(request))
+        if not ok:
+            raise HTTPException(status_code=status_code, detail=msg_or_email)
+        ttl = REMEMBER_TTL_SECONDS if req.remember_me else DEFAULT_TTL_SECONDS
+        token = auth.sign_session(msg_or_email, ttl_seconds=ttl)
+        resp = JSONResponse({"ok": True, "email": msg_or_email})
+        _set_session_cookie(resp, request, token, ttl)
+        return resp
+
+    @app.post("/auth/logout")
+    def auth_logout(request: Request) -> JSONResponse:
+        session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME)) if auth.enabled else None
+        if session:
+            store.append_event({
+                "timestamp": utc_now_iso(),
+                "type": "auth.logout",
+                "severity": "info",
+                "actor": "founder",
+                "target_ref": session["sub"],
+                "details": "Founder signed out",
+            })
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+        return resp
+
+    @app.post("/auth/change-password")
+    def auth_change_password(req: ChangePasswordRequest, request: Request) -> JSONResponse:
+        if not auth.enabled:
+            raise HTTPException(status_code=400, detail="Chế độ xác thực ứng dụng chưa được bật")
+        email = getattr(request.state, "founder_email", sorted(auth.allowed_emails)[0])
+        try:
+            new_epoch = auth.change_password(email, req.current_password, req.new_password, req.confirm_password)
+        except PermissionError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        token = auth.sign_session(email, ttl_seconds=REMEMBER_TTL_SECONDS, epoch=new_epoch)
+        resp = JSONResponse({
+            "ok": True,
+            "email": email,
+            "message": "Đã cập nhật mật khẩu quản trị mới và đăng xuất tất cả thiết bị khác.",
+        })
+        _set_session_cookie(resp, request, token, REMEMBER_TTL_SECONDS)
+        return resp
 
     @app.get("/health")
     def health() -> dict[str, Any]:
+        if auth.enabled:
+            return {
+                "status": "ok",
+                "service": "tkv-orchestrator",
+                "version": "0.14.0",
+                "auth_mode": auth.mode,
+                "timestamp": utc_now_iso(),
+            }
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.13.0",
+            "version": "0.14.0",
+            "auth_mode": auth.mode,
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -744,8 +969,10 @@ def create_app(
 
         return {
             "data_type": "live_operational",
-            "version": "0.13.0",
+            "version": "0.14.0",
             "storage_backend": store.backend_name,
+            "auth_enabled": auth.enabled,
+            "founder_email": sorted(auth.allowed_emails)[0],
             "generated_at": utc_now_iso(),
             "workspace_links": {
                 "drive_root": "https://drive.google.com/drive/folders/1wCAhQxs6Wf5NvRrsmcap6roTyquj43Ln",

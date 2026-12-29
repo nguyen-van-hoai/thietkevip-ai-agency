@@ -34,6 +34,7 @@ class StateStore:
         self.maintenance_checks: dict[str, dict[str, Any]] = {}
         self.demo_packs: dict[str, dict[str, Any]] = {}
         self.change_requests: dict[str, dict[str, Any]] = {}
+        self.security_config: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -54,6 +55,7 @@ class StateStore:
         self.maintenance_checks = dict(raw.get("maintenance_checks", {}))
         self.demo_packs = dict(raw.get("demo_packs", {}))
         self.change_requests = dict(raw.get("change_requests", {}))
+        self.security_config = dict(raw.get("security_config", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -74,6 +76,7 @@ class StateStore:
             "maintenance_checks": self.maintenance_checks,
             "demo_packs": self.demo_packs,
             "change_requests": self.change_requests,
+            "security_config": self.security_config,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -228,6 +231,14 @@ class StateStore:
         from .change_request_service import ChangeRequestRecord
 
         return [ChangeRequestRecord(**v) for v in self.change_requests.values()]
+
+    # Security configuration (Founder auth hash & session epoch)
+    def get_security_config(self, doc_id: str) -> dict[str, Any] | None:
+        return self.security_config.get(doc_id)
+
+    def put_security_config(self, doc_id: str, data: dict[str, Any]) -> None:
+        self.security_config[doc_id] = dict(data)
+        self.save()
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -427,6 +438,13 @@ class FirestoreStore(StateStore):
         from .change_request_service import ChangeRequestRecord
 
         return [ChangeRequestRecord(**s.to_dict()) for s in self.client.collection("change_requests").limit(200).stream()]
+
+    def get_security_config(self, doc_id: str) -> dict[str, Any] | None:
+        snap = self.client.collection("security_config").document(doc_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def put_security_config(self, doc_id: str, data: dict[str, Any]) -> None:
+        self.client.collection("security_config").document(doc_id).set(dict(data))
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)
