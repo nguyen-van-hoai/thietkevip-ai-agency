@@ -43,7 +43,7 @@
 <body>
   <div class="hdr">
     <div>
-      <h1>🚀 THIETKEVIP Control</h1>
+      <h1>🚀 THIETKEVIP</h1>
       <small id="hdr-sub">Đang tải dữ liệu Sheets…</small>
     </div>
     <button class="btn btn-ghost" onclick="load()" style="padding:5px 8px">↻</button>
@@ -167,6 +167,21 @@
         .advanceChangeRequestStatus(crId, st);
     }
 
+    function updateCrPreview() {
+      const box = document.getElementById('c-preview');
+      if (!box) return;
+      const cat = (document.getElementById('c-cat') || {}).value || 'feature_upgrade';
+      const hrs = Math.max(0.5, parseFloat((document.getElementById('c-hrs') || {}).value) || 0.5);
+      const inc = Boolean((document.getElementById('c-inc') || {}).checked);
+      const free = inc && (cat === 'bug_fix' || cat === 'content_edit') && hrs <= 1.5;
+      const vnd = free ? 0 : Math.round(hrs * 500000);
+      box.style.background = free ? '#f0fdf4' : '#eff6ff';
+      box.style.color = free ? '#166534' : '#1e3a8a';
+      box.textContent = free
+        ? '💰 Tạm tính: 0 ₫ (Miễn phí trong gói bảo trì)'
+        : '💰 Tạm tính: ' + vnd.toLocaleString('vi-VN') + ' ₫ (' + hrs + ' giờ × 500k)';
+    }
+
     function render() {
       if (!STATE) return;
       const box = document.getElementById('content');
@@ -232,11 +247,13 @@
             <label>Domain website</label><input id="c-dom" value="cokhitantai.com" required />
             <label>Mô tả yêu cầu của khách</label><textarea id="c-sum" rows="2" required placeholder="VD: Thêm form nhận bản vẽ CAD ở trang Sản phẩm"></textarea>
             <label>Phân loại</label>
-            <select id="c-cat"><option value="feature_upgrade">Nâng cấp tính năng</option><option value="seo_perf">Tối ưu tốc độ / SEO</option><option value="content_edit">Chỉnh sửa nội dung</option><option value="bug_fix">Sửa lỗi</option></select>
-            <label>Ước lượng giờ công (500.000 ₫/giờ)</label><input id="c-hrs" type="number" step="0.5" value="2" />
-            <label style="display:flex;align-items:center;gap:6px"><input id="c-inc" type="checkbox" style="width:auto;margin:0" /> Miễn phí trong gói bảo trì (lỗi/nội dung ≤ 1.5h)</label>
-            <button class="btn btn-blue" type="submit" style="width:100%;margin-top:6px">Tạo CR & Mở Gate 4</button>
+            <select id="c-cat" onchange="updateCrPreview()"><option value="feature_upgrade">Nâng cấp tính năng</option><option value="seo_perf">Tối ưu tốc độ / Google</option><option value="content_edit">Chỉnh sửa nội dung</option><option value="bug_fix">Sửa lỗi vận hành</option></select>
+            <label>Ước lượng giờ công (500.000 ₫/giờ)</label><input id="c-hrs" type="number" step="0.5" min="0.5" value="2" oninput="updateCrPreview()" />
+            <label style="display:flex;align-items:center;gap:6px"><input id="c-inc" type="checkbox" style="width:auto;margin:0" onchange="updateCrPreview()" /> Miễn phí trong gói bảo trì (lỗi/nội dung ≤ 1,5 giờ)</label>
+            <div id="c-preview" style="padding:6px 8px;border-radius:7px;font-size:11px;font-weight:700;background:#eff6ff;color:#1e3a8a;margin:4px 0 6px">💰 Tạm tính: 1.000.000 ₫ (2 giờ × 500k)</div>
+            <button class="btn btn-blue" type="submit" style="width:100%;margin-top:4px">Tạo yêu cầu & Gửi duyệt</button>
           </form>`;
+        updateCrPreview();
       }
     }
 

@@ -299,12 +299,16 @@ def build_demo_packs_sheet_matrix(demo_packs: list[dict[str, Any]]) -> list[list
 
 def build_maintenance_sheet_matrix(checks: list[Any]) -> list[list[Any]]:
     ordered = sorted(checks, key=lambda m: str(m.checked_at), reverse=True)
-    # Keep latest check per domain first (plus full unique history up to 50)
+    # Keep latest check per canonical domain so CRM_Dashboard counts stay deduplicated
     rows: list[list[Any]] = [MAINTENANCE_HEADERS]
-    for m in ordered[:50]:
-        domain = str(m.url).replace("https://", "").replace("http://", "").split("/")[0]
+    seen_domains: set[str] = set()
+    for m in ordered:
+        domain = str(m.url).replace("https://", "").replace("http://", "").split("/")[0].lower().removeprefix("www.")
+        if not domain or domain in seen_domains:
+            continue
+        seen_domains.add(domain)
         note = "; ".join(m.findings) if m.findings else (
-            "Hoạt động ổn định (nội bộ)" if m.project_id == "PRJ-000-INTERNAL" else "Hoạt động ổn định"
+            "Hoạt động ổn định (nội bộ)" if m.project_id in ("PRJ-000-INTERNAL", "INTERNAL-TKV") else "Hoạt động ổn định"
         )
         rows.append([
             m.id,
@@ -319,6 +323,8 @@ def build_maintenance_sheet_matrix(checks: list[Any]) -> list[list[Any]]:
             str(m.checked_at)[:10],
             note,
         ])
+        if len(rows) >= 51:
+            break
     return rows
 
 

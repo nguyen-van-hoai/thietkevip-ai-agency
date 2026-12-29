@@ -28,14 +28,14 @@ const TKV_CONFIG = {
 /** Tạo menu riêng mỗi khi mở bảng tính */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🚀 THIETKEVIP Agency')
+    .createMenu('🚀 THIETKEVIP')
     .addItem('📋 Mở Bảng điều khiển 4 Giai đoạn (Sidebar)', 'openAgencySidebar')
     .addSeparator()
-    .addItem('🔍 Quét bảo trì sống ngay (GĐ3 Maintenance)', 'runMaintenanceScanAll')
-    .addItem('➕ Thêm Lead / Website mới (GĐ1)', 'promptAddLead')
-    .addItem('🔧 Tạo Yêu cầu nâng cấp mới (GĐ4 CR)', 'promptCreateChangeRequest')
+    .addItem('🔍 Quét bảo trì sống ngay (GĐ3 Bảo trì)', 'runMaintenanceScanAll')
+    .addItem('➕ Thêm Khách hàng / Website mới (GĐ1)', 'promptAddLead')
+    .addItem('🔧 Tạo Yêu cầu nâng cấp mới (GĐ4)', 'promptCreateChangeRequest')
     .addSeparator()
-    .addItem('🔄 Đẩy trạng thái Approval & CR lên Firestore', 'syncApprovalsAndCRsToFirestore')
+    .addItem('🔄 Đồng bộ Phê duyệt & Yêu cầu lên hệ thống', 'syncApprovalsAndCRsToFirestore')
     .addItem('🏠 Về tab CRM_Dashboard', 'goToDashboardTab')
     .addToUi();
 }
@@ -48,7 +48,7 @@ function goToDashboardTab() {
 
 function openAgencySidebar() {
   const html = HtmlService.createHtmlOutputFromFile('Sidebar')
-    .setTitle('THIETKEVIP · 4-Stage Control')
+    .setTitle('THIETKEVIP · Điều hành 4 Giai đoạn')
     .setWidth(360);
   SpreadsheetApp.getUi().showSidebar(html);
 }
@@ -359,12 +359,19 @@ function createChangeRequestFromSheet(projectId, domain, summary, category, estH
     '',
   ]);
 
-  const quoteLabel = covered ? '0 ₫ (Trong gói bảo trì)' : quoteVnd.toLocaleString('vi-VN') + ' ₫ (' + hours + 'h)';
+  const catMap = {
+    feature_upgrade: 'Nâng cấp tính năng',
+    seo_perf: 'Tối ưu tốc độ & Google',
+    content_edit: 'Chỉnh sửa nội dung',
+    bug_fix: 'Sửa lỗi vận hành',
+  };
+  const catVi = catMap[category || 'feature_upgrade'] || (category || 'Nâng cấp tính năng');
+  const quoteLabel = covered ? '0 ₫ (Trong gói bảo trì)' : quoteVnd.toLocaleString('vi-VN') + ' ₫ (' + hours + ' giờ)';
   apSheet.appendRow([
     aprId,
     'change_request_quote',
     'Change_Requests:' + crId,
-    '[GĐ4 ' + (category || 'feature_upgrade') + '] ' + (domain || projectId) + ': ' + String(summary).trim() + ' · Báo giá: ' + quoteLabel,
+    '[GĐ4 · ' + catVi + '] ' + (domain || projectId) + ': ' + String(summary).trim() + ' · Báo giá: ' + quoteLabel,
     'A10',
     today,
     'pending',
