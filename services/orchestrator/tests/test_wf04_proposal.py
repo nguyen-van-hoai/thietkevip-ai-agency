@@ -141,3 +141,80 @@ def test_wf04_03_workspace_failure_returns_502_without_saving_partial_proposal()
     })
     assert res.status_code == 502
     assert client.get("/proposals").json()["count"] == 0
+
+
+def test_wf04_04_visual_proposal_builders_and_gdocs_batch_structure():
+    from app.doc_visuals import (
+        build_proposal_audit_health_html,
+        build_proposal_boundaries_roadmap_html,
+        build_proposal_solution_options_html,
+    )
+    from app.proposal_service import PACKAGE_CATALOG, PackageCode, calculate_pricing
+    from app.proposal_templates import (
+        PROP_ANCHOR_AUDIT,
+        PROP_ANCHOR_BOUNDARIES,
+        PROP_ANCHOR_OPTIONS,
+        build_proposal_gdocs_batch,
+    )
+
+    audit = _fake_audit()
+    audit["psi"]["metrics"] = {"lcpMs": 2600, "cls": 0.798, "fcpMs": 1800, "tbtMs": 0}
+    items, total = calculate_pricing(PackageCode.RDS_1, extra_templates=1, extra_migrated_posts=10)
+    pkg = PACKAGE_CATALOG[PackageCode.RDS_1]
+
+    # 1) Pure HTML visual builders (with PSI & without PSI honesty fallback)
+    html_health = build_proposal_audit_health_html(audit, "RDS-1")
+    assert "63/100" in html_health and "0.798" in html_health and "20/30" in html_health
+
+    audit_no_psi = {**audit, "psi": {"skipped": True}}
+    html_no_psi = build_proposal_audit_health_html(audit_no_psi, "RDS-1")
+    assert "không ước đoán" in html_no_psi.lower()
+
+    html_opts = build_proposal_solution_options_html(
+        package_code="RDS-1",
+        package_name=pkg["name"],
+        total_vnd=total,
+        included_templates=11,
+        included_posts=30,
+        timeline_days=pkg["timeline_days"],
+        include_care_option=True,
+    )
+    assert "16.700.000 ₫" in html_opts and "AUD-2" in html_opts and "Trừ 100% phí Audit" in html_opts
+
+    html_bounds = build_proposal_boundaries_roadmap_html(
+        included_templates=11,
+        included_posts=30,
+        timeline_days=pkg["timeline_days"],
+        package_code="RDS-1",
+    )
+    assert "10 Ranh giới" in html_bounds and "301 Redirect" in html_bounds and "500.000 ₫/giờ" in html_bounds
+
+    # 2) Styled Google Docs batch payload
+    batch = build_proposal_gdocs_batch(
+        company_name="Công ty TNHH Cơ khí Mẫu",
+        domain="cokhimau.vn",
+        audit=audit,
+        package_code="RDS-1",
+        pkg=pkg,
+        line_items=items,
+        total_vnd=total,
+        include_care_option=True,
+        version=1,
+        proposal_id="PROP-TEST123",
+        status="approved",
+    )
+    assert batch[0]["op"] == "set-default-style"
+    assert batch[1]["op"] == "delete-bullets"
+    tables = [op for op in batch if op.get("op") == "insert-table"]
+    assert len(tables) == 3  # Findings table + Pricing table + Confirmation table
+    texts = " ".join(
+        str(op.get("text", ""))
+        + " ".join(str(r.get("text", "")) for r in op.get("runs", []))
+        for op in batch
+    )
+    assert PROP_ANCHOR_AUDIT in texts
+    assert PROP_ANCHOR_OPTIONS in texts
+    assert PROP_ANCHOR_BOUNDARIES in texts
+    assert "301 Redirect" in texts
+    assert "không đưa ra cam kết vô căn cứ" in texts
+    assert "500.000 ₫/giờ" in texts

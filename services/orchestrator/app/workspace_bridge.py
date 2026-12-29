@@ -126,7 +126,7 @@ def create_proposal_google_doc(
             doc_id = m_id.group(1)
             doc_url = m_link.group(1) if m_link else f"https://docs.google.com/document/d/{doc_id}/edit"
             _run_with_retry([gdocs, "mutate", "batch", doc_id, "-f", str(tmp_path)], timeout=90)
-            _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+            _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id, "--target-width", "468"], timeout=60)
             _insert_doc_images(doc_id, images_after)
             if folder_id:
                 _run_with_retry([gdrive, "mutate", "mv", doc_id, folder_id], timeout=45)
@@ -170,7 +170,7 @@ def update_styled_google_doc(
         tmp_path = Path(tmp.name)
     try:
         _run_with_retry([gdocs, "mutate", "batch", doc_id, "--replace-all", "-f", str(tmp_path)], timeout=90)
-        _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id], timeout=60)
+        _run_with_retry([gdocs, "mutate", "auto-fit-tables", doc_id, "--target-width", "468"], timeout=60)
         _insert_doc_images(doc_id, images_after)
         return {"doc_id": doc_id, "doc_url": f"https://docs.google.com/document/d/{doc_id}/edit"}
     finally:

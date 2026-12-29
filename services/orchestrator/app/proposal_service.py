@@ -9,13 +9,16 @@ Strict guardrails:
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from enum import Enum
+from pathlib import Path
 from typing import Any, Callable
 
 from pydantic import BaseModel, Field
 
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .models import AgentId, Priority, TaskCreateRequest, utc_now_iso
+from .proposal_templates import build_proposal_gdocs_batch, build_proposal_visual_specs
 from .store import StateStore
 from .workspace_bridge import publish_workspace_artifacts
 
@@ -205,7 +208,7 @@ def render_proposal_markdown(
 
     finding_rows = "\n".join(
         f"| {f.get('id')} | {f.get('severity')} | {str(f.get('issue', '')).replace('|', '/')} | "
-        f"{str(f.get('evidence', '')).replace('|', '/')} | {str(f.get('recommendation', '')).replace('|', '/')} |"
+        f"{str(f.get('evidence', '')).replace('|', '/').replace('<', '‹').replace('>', '›')} | {str(f.get('recommendation', '')).replace('|', '/')} |"
         for f in top_findings
     ) or "| — | — | Không có lỗi kỹ thuật tự động | — | Tiếp tục kiểm tra UX thủ công |"
 
@@ -410,13 +413,44 @@ class ProposalService:
         draft_id: str | None = None
         draft_to: str | None = None
         if req.publish_workspace:
-            ws = self.workspace_publisher(
-                title=f"PROPOSAL_{domain}_v{req.version}",
-                proposal_markdown=prop_md,
-                email_to=req.draft_recipient_email,
-                email_subject=f"[THIETKEVIP Proposal Draft] De xuat nang cap website {domain} ({pkg_code.value})",
-                email_markdown=email_md,
-            )
+            pub_kwargs: dict[str, Any] = {
+                "title": f"PROPOSAL_{domain}_v{req.version}",
+                "proposal_markdown": prop_md,
+                "email_to": req.draft_recipient_email,
+                "email_subject": f"[THIETKEVIP Proposal Draft] De xuat nang cap website {domain} ({pkg_code.value})",
+                "email_markdown": email_md,
+            }
+            if self.workspace_publisher is publish_workspace_artifacts:
+                with tempfile.TemporaryDirectory(prefix="tkv_prop_vis_") as tmp_dir:
+                    vis_specs = build_proposal_visual_specs(
+                        audit=audit,
+                        package_code=pkg_code.value,
+                        pkg=PACKAGE_CATALOG[pkg_code],
+                        line_items=line_items,
+                        total_vnd=total_vnd,
+                        include_care_option=req.include_care_option,
+                        output_dir=Path(tmp_dir),
+                        care_monthly_vnd=CARE_BUSINESS_MONTHLY_VND,
+                    )
+                    pub_kwargs["doc_batch_ops"] = build_proposal_gdocs_batch(
+                        company_name=company_name,
+                        domain=domain,
+                        audit=audit,
+                        package_code=pkg_code.value,
+                        pkg=PACKAGE_CATALOG[pkg_code],
+                        line_items=line_items,
+                        total_vnd=total_vnd,
+                        include_care_option=req.include_care_option,
+                        version=req.version,
+                        proposal_id=proposal_id,
+                        status="needs_review",
+                        care_monthly_vnd=CARE_BUSINESS_MONTHLY_VND,
+                    )
+                    if vis_specs:
+                        pub_kwargs["doc_images_after"] = vis_specs
+                    ws = self.workspace_publisher(**pub_kwargs)
+            else:
+                ws = self.workspace_publisher(**pub_kwargs)
             doc_id = ws.get("doc_id")
             doc_url = ws.get("doc_url", "")
             draft_id = ws.get("draft_id")

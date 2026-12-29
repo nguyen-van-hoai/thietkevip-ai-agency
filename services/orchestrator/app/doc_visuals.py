@@ -144,6 +144,8 @@ def _svg_icon(name: str, color: str = BLUE, size: int = 18) -> str:
         "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
         "bar-chart": '<line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/>',
         "globe": '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+        "wallet": '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+        "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
     }
     body = paths.get(name, paths["check-circle"])
     return (
@@ -1195,4 +1197,444 @@ def build_project_brief_checklist_html(proj: Any) -> str:
 
 def render_project_brief_checklist_visual(proj: Any, output_path: Path) -> Path | None:
     return render_html_to_png(build_project_brief_checklist_html(proj), output_path, width=960, height=285)
+
+
+# ---------------------------------------------------------------------------
+# VISUAL 10, 11 & 12: WF04 Sales Proposal — Audit Health, Options & 10 Boundaries
+# ---------------------------------------------------------------------------
+def _score_palette(score: int | float | None) -> tuple[str, str, str]:
+    if score is None:
+        return SLATE_500, SLATE_100, SLATE_200
+    v = float(score)
+    if v >= 90:
+        return GREEN, GREEN_BG, GREEN_BORDER
+    if v >= 50:
+        return AMBER, AMBER_BG, AMBER_BORDER
+    return RED, RED_BG, RED_BORDER
+
+
+def build_proposal_audit_health_html(
+    audit: dict[str, Any],
+    package_code: str,
+) -> str:
+    """Visual 1 for WF04 Proposal: Measured Mobile PSI gauges + CWV pills + Severity mix."""
+    psi = audit.get("psi") or {}
+    scores = psi.get("scores") or {}
+    metrics = psi.get("metrics") or {}
+    has_psi = bool(psi and not psi.get("skipped") and scores)
+
+    findings = audit.get("findings") or []
+    high_cnt = sum(1 for f in findings if f.get("severity") in ("critical", "high"))
+    med_cnt = sum(1 for f in findings if f.get("severity") == "medium")
+    low_cnt = sum(1 for f in findings if f.get("severity") not in ("critical", "high", "medium"))
+    total_f = len(findings)
+    opp_score = int(audit.get("opportunity_score") or 0)
+
+    perf = scores.get("performance") if has_psi else None
+    a11y = scores.get("accessibility") if has_psi else None
+    bp = scores.get("best-practices") if has_psi else None
+    seo = scores.get("seo") if has_psi else None
+
+    lcp_ms = metrics.get("lcpMs")
+    lcp_s = round(float(lcp_ms) / 1000.0, 2) if lcp_ms is not None else None
+    fcp_ms = metrics.get("fcpMs")
+    fcp_s = round(float(fcp_ms) / 1000.0, 2) if fcp_ms is not None else None
+    tbt_ms = metrics.get("tbtMs")
+    cls_v = metrics.get("cls")
+    cls_str = f"{float(cls_v):.3f}".rstrip("0").rstrip(".") if cls_v is not None else "n/a"
+
+    perf_col, perf_bg, perf_bd = _score_palette(perf)
+    if cls_v is not None:
+        cls_f = float(cls_v)
+        cls_col, cls_bg, cls_bd = (RED, RED_BG, RED_BORDER) if cls_f > 0.25 else ((AMBER, AMBER_BG, AMBER_BORDER) if cls_f > 0.1 else (GREEN, GREEN_BG, GREEN_BORDER))
+        cls_status = "Vượt ngưỡng xấu (>0.25)" if cls_f > 0.25 else ("Cần tối ưu (>0.1)" if cls_f > 0.1 else "Đạt chuẩn Google ✓")
+    else:
+        cls_col, cls_bg, cls_bd = SLATE_500, SLATE_100, SLATE_200
+        cls_status = "Chưa có dữ liệu PSI"
+
+    lcp_col, lcp_bg = (GREEN, GREEN_BG) if (lcp_s is not None and lcp_s <= 2.5) else ((AMBER, AMBER_BG) if (lcp_s is not None and lcp_s <= 4.0) else (RED, RED_BG))
+    if lcp_s is None:
+        lcp_col, lcp_bg = SLATE_500, SLATE_100
+
+    if has_psi:
+        bar_defs = [
+            ("Hiệu năng Mobile (Performance)", perf),
+            ("Khả năng truy cập (Accessibility)", a11y),
+            ("Chuẩn kỹ thuật web (Best Practices)", bp),
+            ("SEO kỹ thuật (On-page)", seo),
+        ]
+        bar_rows = []
+        for lbl, val in bar_defs:
+            col, bg, _ = _score_palette(val)
+            w = max(5, min(100, int(val or 0)))
+            status_txt = "Tốt ≥90" if (val or 0) >= 90 else ("Cần cải thiện" if (val or 0) >= 50 else "Kém <50")
+            bar_rows.append(
+                f'<div class="brow">'
+                f'  <div class="blbl"><span>{_esc(lbl)}</span><span class="btag" style="color:{col};background:{bg}">{val}/100 · {status_txt}</span></div>'
+                f'  <div class="btrack"><div class="bfill" style="width:{w}%;background:{col}"></div></div>'
+                f'</div>'
+            )
+        psi_panel_inner = "".join(bar_rows)
+    else:
+        psi_panel_inner = (
+            f'<div style="background:{SLATE_50};border:1.5px dashed {SLATE_200};border-radius:10px;padding:24px 16px;text-align:center;color:{SLATE_500};font-size:11.5px;line-height:1.5">'
+            f'  <div style="margin-bottom:6px">{_svg_icon("activity", SLATE_500, 22)}</div>'
+            f'  <b>Chưa chạy đo PageSpeed Insights cho báo cáo này</b><br/>'
+            f'  THIETKEVIP tuyệt đối không ước đoán điểm tốc độ — chỉ trình bày các lỗi cấu trúc HTML đo được thực tế.'
+            f'</div>'
+        )
+
+    safe_total = max(total_f, 1)
+    w_hi = round((high_cnt / safe_total) * 100)
+    w_med = round((med_cnt / safe_total) * 100)
+    w_low = max(0, 100 - w_hi - w_med) if total_f > 0 else 0
+
+    extra_css = f"""
+    .kpi {{ border-radius: 12px; padding: 11px 13px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
+    .kpi-val {{ font-size: 20px; font-weight: 800; line-height: 1.1; color: {NAVY}; }}
+    .kpi-lbl {{ font-size: 11px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
+    .kpi-sub {{ font-size: 9.8px; color: {SLATE_500}; margin-top: 2px; }}
+    .charts {{ display: grid; grid-template-columns: 1.32fr 1fr; gap: 12px; margin-top: 10px; }}
+    .brow {{ margin-bottom: 10px; }}
+    .brow:last-child {{ margin-bottom: 0; }}
+    .blbl {{ display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: {NAVY}; margin-bottom: 4px; }}
+    .btag {{ font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; }}
+    .btrack {{ height: 11px; background: {SLATE_100}; border-radius: 99px; overflow: hidden; }}
+    .bfill {{ height: 100%; border-radius: 99px; }}
+    .cwv-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }}
+    .cwv-box {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 10px; padding: 8px 10px; }}
+    .cwv-k {{ font-size: 9.8px; font-weight: 700; color: {SLATE_500}; }}
+    .cwv-v {{ font-size: 16px; font-weight: 800; margin-top: 2px; }}
+    .cwv-s {{ font-size: 9.2px; color: {SLATE_500}; margin-top: 1px; }}
+    .sev-bar {{ display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: {SLATE_100}; margin: 6px 0 8px; }}
+    .sev-pills {{ display: flex; justify-content: space-between; gap: 6px; font-size: 9.8px; font-weight: 700; }}
+    """
+
+    body = f"""
+    <div class="grid-4">
+      <div class="kpi" style="border-color:{perf_bd};background:{perf_bg}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("zap", perf_col, 19)}</div>
+        <div>
+          <div class="kpi-val" style="color:{perf_col}">{f'{perf}/100' if perf is not None else 'Chưa đo'}</div>
+          <div class="kpi-lbl">Hiệu năng Mobile</div>
+          <div class="kpi-sub">Google PageSpeed thật</div>
+        </div>
+      </div>
+      <div class="kpi" style="border-color:{cls_bd};background:{cls_bg}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("smartphone", cls_col, 19)}</div>
+        <div>
+          <div class="kpi-val" style="color:{cls_col}">{_esc(cls_str)}</div>
+          <div class="kpi-lbl">Nhảy bố cục (CLS)</div>
+          <div class="kpi-sub">{_esc(cls_status)}</div>
+        </div>
+      </div>
+      <div class="kpi" style="border-color:{RED_BORDER if high_cnt else SLATE_200};background:{RED_BG if high_cnt else '#FFF'}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("alert", RED if high_cnt else AMBER, 19)}</div>
+        <div>
+          <div class="kpi-val" style="color:{RED if high_cnt else NAVY}">{total_f} Lỗi</div>
+          <div class="kpi-lbl">Phát hiện kỹ thuật</div>
+          <div class="kpi-sub">{high_cnt} Cao · {med_cnt} TB · {low_cnt} Thấp</div>
+        </div>
+      </div>
+      <div class="kpi" style="border-color:{BLUE_BORDER};background:{BLUE_SOFT}">
+        <div class="icon-box" style="background:#FFF">{_svg_icon("target", BLUE, 19)}</div>
+        <div>
+          <div class="kpi-val" style="color:{BLUE}">{opp_score}/30</div>
+          <div class="kpi-lbl">Cơ hội cải thiện</div>
+          <div class="kpi-sub">Khuyến nghị gói {_esc(package_code)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="card">
+        <div class="section-tag">{_svg_icon("bar-chart", BLUE, 14)} Biểu đồ 4 Chỉ số Google PageSpeed Mobile (Đo thực tế)</div>
+        {psi_panel_inner}
+      </div>
+      <div class="card">
+        <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Core Web Vitals & Phân bổ Mức độ Lỗi</div>
+        <div class="cwv-grid">
+          <div class="cwv-box" style="background:{lcp_bg}">
+            <div class="cwv-k">LCP (Hiển thị chính)</div>
+            <div class="cwv-v" style="color:{lcp_col}">{f'{lcp_s}s' if lcp_s is not None else 'n/a'}</div>
+            <div class="cwv-s">Chuẩn tốt ≤ 2.5s</div>
+          </div>
+          <div class="cwv-box" style="background:{cls_bg}">
+            <div class="cwv-k">CLS (Ổn định khung)</div>
+            <div class="cwv-v" style="color:{cls_col}">{_esc(cls_str)}</div>
+            <div class="cwv-s">Chuẩn tốt ≤ 0.1</div>
+          </div>
+          <div class="cwv-box">
+            <div class="cwv-k">FCP (Khung đầu tiên)</div>
+            <div class="cwv-v" style="color:{NAVY}">{f'{fcp_s}s' if fcp_s is not None else 'n/a'}</div>
+            <div class="cwv-s">Chuẩn tốt ≤ 1.8s</div>
+          </div>
+          <div class="cwv-box">
+            <div class="cwv-k">TBT (Chờ phản hồi)</div>
+            <div class="cwv-v" style="color:{GREEN if (tbt_ms is not None and tbt_ms <= 200) else NAVY}">{f'{int(tbt_ms)} ms' if tbt_ms is not None else 'n/a'}</div>
+            <div class="cwv-s">Chuẩn tốt ≤ 200ms</div>
+          </div>
+        </div>
+        <div style="font-size:10.5px;font-weight:700;color:{NAVY}">Tỷ lệ {total_f} lỗi phát hiện tự động:</div>
+        <div class="sev-bar">
+          <div style="width:{w_hi}%;background:{RED}"></div>
+          <div style="width:{w_med}%;background:#F59E0B"></div>
+          <div style="width:{w_low}%;background:#94A3B8"></div>
+        </div>
+        <div class="sev-pills">
+          <span style="color:{RED}">● Cao/Nghiêm trọng: {high_cnt}</span>
+          <span style="color:{AMBER}">● Trung bình: {med_cnt}</span>
+          <span style="color:{SLATE_500}">● Thấp: {low_cnt}</span>
+        </div>
+      </div>
+    </div>
+    """
+    return _base_page(body, width=960, extra_css=extra_css)
+
+
+def render_proposal_audit_health_visual(
+    audit: dict[str, Any],
+    package_code: str,
+    output_path: Path,
+) -> Path | None:
+    return render_html_to_png(build_proposal_audit_health_html(audit, package_code), output_path, width=960, height=378)
+
+
+def build_proposal_solution_options_html(
+    package_code: str,
+    package_name: str,
+    total_vnd: int,
+    included_templates: int,
+    included_posts: int,
+    timeline_days: str,
+    include_care_option: bool,
+    care_monthly_vnd: int = 1_000_000,
+) -> str:
+    """Visual 2 for WF04 Proposal: Recommended Package vs Zero-Risk AUD-2 Entry Offer + Care Strip."""
+    price_str = f"{int(total_vnd):,}".replace(",", ".") + " ₫"
+    care_str = f"{int(care_monthly_vnd):,}".replace(",", ".") + " ₫/tháng"
+
+    if include_care_option:
+        care_strip = (
+            f'<div class="care-strip">'
+            f'  <div style="display:flex;align-items:center;gap:9px">'
+            f'    <div class="icon-box" style="background:{GREEN_BG};width:30px;height:30px">{_svg_icon("shield-check", GREEN, 16)}</div>'
+            f'    <div>'
+            f'      <div style="font-size:11.5px;font-weight:800;color:{NAVY}">Tùy chọn Bảo trì Định kỳ — Website Care Business ({_esc(care_str)})</div>'
+            f'      <div style="font-size:10px;color:{SLATE_700}">Sao lưu tự động · Cập nhật kiểm thử trên Staging trước · Giám sát Uptime / SSL / Form · Báo cáo hàng tháng</div>'
+            f'    </div>'
+            f'  </div>'
+            f'  <span class="care-tag">Kích hoạt sau bàn giao</span>'
+            f'</div>'
+        )
+    else:
+        care_strip = (
+            f'<div class="care-strip" style="background:{SLATE_50};border-color:{SLATE_200}">'
+            f'  <div style="font-size:10.5px;color:{SLATE_700}">ℹ️ Chưa bao gồm gói Website Care định kỳ hàng tháng (có thể bổ sung bất cứ lúc nào sau bàn giao).</div>'
+            f'</div>'
+        )
+
+    mig_txt = f"Chuyển đổi ≤ {included_posts} bài viết/SP & 301 Redirect giữ SEO" if included_posts else "Báo cáo chẩn đoán & backlog ưu tiên sửa chữa"
+
+    extra_css = f"""
+    .opts {{ display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }}
+    .opt-main {{
+      background: linear-gradient(180deg, #FFFFFF 0%, {BLUE_SOFT} 100%);
+      border: 2px solid {BLUE}; border-radius: 14px; padding: 14px 16px; position: relative;
+    }}
+    .opt-entry {{
+      background: #FFFFFF; border: 1.5px solid {AMBER_BORDER}; border-radius: 14px; padding: 14px 16px;
+    }}
+    .badge {{ display: inline-flex; align-items: center; gap: 5px; font-size: 9.8px; font-weight: 800; padding: 3px 9px; border-radius: 99px; letter-spacing: 0.3px; }}
+    .price {{ font-size: 26px; font-weight: 900; line-height: 1.1; margin-top: 8px; }}
+    .sub-p {{ font-size: 10px; color: {SLATE_500}; margin-top: 2px; }}
+    .olist {{ margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }}
+    .oitem {{ display: flex; align-items: center; gap: 7px; font-size: 10.8px; color: {SLATE_900}; font-weight: 600; }}
+    .credit-pill {{
+      margin-top: 10px; background: {GREEN_BG}; border: 1px solid {GREEN_BORDER}; color: {GREEN};
+      border-radius: 9px; padding: 7px 10px; font-size: 10.2px; font-weight: 800;
+      display: flex; align-items: center; gap: 6px; line-height: 1.3;
+    }}
+    .care-strip {{
+      margin-top: 10px; background: {GREEN_BG}; border: 1.5px solid {GREEN_BORDER}; border-radius: 12px;
+      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }}
+    .care-tag {{ background: #FFF; color: {GREEN}; border: 1px solid {GREEN_BORDER}; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 99px; white-space: nowrap; }}
+    .flow-bar {{
+      margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 11px;
+      padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 10.5px; font-weight: 700; color: {NAVY};
+    }}
+    .fdot {{ background: {NAVY}; color: #FFF; font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; margin-right: 5px; }}
+    """
+
+    body = f"""
+    <div class="opts">
+      <div class="opt-main">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="badge" style="background:{BLUE};color:#FFF">{_svg_icon("award", "#FFFFFF", 12)} PHƯƠNG ÁN KHUYẾN NGHỊ CHÍNH</span>
+          <span style="font-size:11px;font-weight:800;color:{NAVY}">{_esc(package_code)}</span>
+        </div>
+        <div style="font-size:14px;font-weight:800;color:{NAVY};margin-top:7px">{_esc(package_name)}</div>
+        <div class="price" style="color:{BLUE}">{_esc(price_str)}</div>
+        <div class="sub-p">Tổng chi phí dự kiến (chưa VAT) · Tiến độ: {_esc(timeline_days)}</div>
+        <div class="olist">
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Thiết kế tối đa ≤ {included_templates} template trang chuẩn UX/UI B2B</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>{_esc(mig_txt)}</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Tối đa 2 vòng chỉnh sửa Figma + Kiểm thử QA độc lập A09 (6 tiêu chí)</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Triển khai Staging an toàn + Bảo hành lỗi kỹ thuật 3 tháng (90 ngày)</span></div>
+        </div>
+      </div>
+
+      <div class="opt-entry">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="badge" style="background:{AMBER_BG};color:{AMBER};border:1px solid {AMBER_BORDER}">{_svg_icon("shield-check", AMBER, 12)} LỰA CHỌN GIẢM RỦI RO</span>
+          <span style="font-size:11px;font-weight:800;color:{AMBER}">AUD-2</span>
+        </div>
+        <div style="font-size:14px;font-weight:800;color:{NAVY};margin-top:7px">Website Audit Business (Đánh giá Chuyên sâu)</div>
+        <div class="price" style="color:{AMBER}">3.000.000 ₫</div>
+        <div class="sub-p">Triển khai nhanh trong 5–7 ngày làm việc</div>
+        <div class="olist">
+          <div class="oitem">{_svg_icon("search", AMBER, 15)}<span>Kiểm toán chi tiết đến 15 trang + Phân tích 3 đối thủ ngành</span></div>
+          <div class="oitem">{_svg_icon("clipboard", AMBER, 15)}<span>Hành trình khách mua B2B & backlog ưu tiên sửa theo tác động</span></div>
+        </div>
+        <div class="credit-pill">
+          {_svg_icon("check-circle", GREEN, 16)}
+          <span>Trừ 100% phí Audit (3.000.000 ₫) vào hợp đồng Redesign nếu triển khai trong 30 ngày!</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-bar">
+      <span><b class="fdot">M1</b>Brief & Tư liệu</span>
+      {_svg_icon("arrow-right", BLUE, 14)}
+      <span><b class="fdot">M2–M3</b>UX/UI (2 vòng sửa)</span>
+      {_svg_icon("arrow-right", BLUE, 14)}
+      <span><b class="fdot">M4–M5</b>Staging & QA Độc lập</span>
+      {_svg_icon("arrow-right", BLUE, 14)}
+      <span><b class="fdot">M6–M7</b>Go-live & Bảo hành 90 ngày</span>
+    </div>
+
+    {care_strip}
+    """
+    return _base_page(body, width=1040, extra_css=extra_css)
+
+
+def render_proposal_solution_options_visual(
+    package_code: str,
+    package_name: str,
+    total_vnd: int,
+    included_templates: int,
+    included_posts: int,
+    timeline_days: str,
+    include_care_option: bool,
+    output_path: Path,
+    care_monthly_vnd: int = 1_000_000,
+) -> Path | None:
+    return render_html_to_png(
+        build_proposal_solution_options_html(
+            package_code=package_code,
+            package_name=package_name,
+            total_vnd=total_vnd,
+            included_templates=included_templates,
+            included_posts=included_posts,
+            timeline_days=timeline_days,
+            include_care_option=include_care_option,
+            care_monthly_vnd=care_monthly_vnd,
+        ),
+        output_path,
+        width=1040,
+        height=354,
+    )
+
+
+def build_proposal_boundaries_roadmap_html(
+    included_templates: int,
+    included_posts: int,
+    timeline_days: str,
+    package_code: str,
+) -> str:
+    """Visual 3 for WF04 Proposal: All 10 Mandatory Service Boundaries (MP §3.2) + 3-Step Next Actions."""
+    boundaries = [
+        ("layout", BLUE, BLUE_SOFT, "1. Trang & Template", f"Tối đa {included_templates} template tiêu chuẩn (+ bổ sung nếu ghi bảng giá)."),
+        ("file-text", NAVY, SLATE_100, "2. Nội dung & Migrate", f"Chuyển tối đa {included_posts} bài/SP sẵn có; chưa viết mới/chụp ảnh."),
+        ("sliders", BLUE, BLUE_SOFT, "3. Chỉnh sửa UI", "Tối đa 2 vòng sửa trên thiết kế Figma trước khi lập trình."),
+        ("mail", GREEN, GREEN_BG, "4. Tích hợp Kỹ thuật", "Form báo giá, SMTP, Zalo/Gọi, GA4/GTM; chưa gồm ERP/CRM."),
+        ("search", AMBER, AMBER_BG, "5. Phạm vi SEO", "Heading, Schema, 301 Redirect. Không cam kết thứ hạng/doanh thu."),
+        ("globe", GREEN, GREEN_BG, "6. Hosting & Domain", "Khách giữ 100% quyền sở hữu; dựng Staging duyệt trước Go-live."),
+        ("image", NAVY, SLATE_100, "7. Tư liệu Khách gửi", "Logo gốc, thông tin pháp lý, danh mục SP, ảnh thật, đầu mối duyệt."),
+        ("clock", BLUE, BLUE_SOFT, "8. Tiến độ Dự kiến", f"{timeline_days}, tùy tiến độ gửi tư liệu & duyệt giao diện."),
+        ("shield-check", GREEN, GREEN_BG, "9. Bảo hành & Bảo trì", "Bảo hành lỗi kỹ thuật 3 tháng (0 ₫); cập nhật định kỳ theo Care."),
+        ("wrench", RED, RED_BG, "10. Phát sinh (CR)", "Ngoài phạm vi báo giá 500.000 ₫/giờ; chỉ làm khi chốt văn bản."),
+    ]
+    tiles_html = "".join(
+        f'<div class="btile">'
+        f'  <div class="bhead"><div class="bico" style="background:{bg}">{_svg_icon(ic, col, 14)}</div><span class="bt" style="color:{NAVY}">{_esc(t)}</span></div>'
+        f'  <div class="bd">{_esc(d)}</div>'
+        f'</div>'
+        for ic, col, bg, t, d in boundaries
+    )
+
+    extra_css = f"""
+    .bgrid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }}
+    .btile {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px; padding: 9px 10px; }}
+    .bhead {{ display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }}
+    .bico {{ width: 25px; height: 25px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
+    .bt {{ font-size: 10.2px; font-weight: 800; line-height: 1.15; }}
+    .bd {{ font-size: 9.4px; color: {SLATE_700}; line-height: 1.35; }}
+    .next-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 11px 14px; }}
+    .nrow {{ display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; align-items: center; gap: 6px; }}
+    .nbox {{ background: #FFF; border: 1.5px solid {BLUE_BORDER}; border-radius: 10px; padding: 9px 11px; }}
+    .nbadge {{ display: inline-block; background: {NAVY}; color: #FFF; font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-bottom: 4px; }}
+    .nt {{ font-size: 11px; font-weight: 800; color: {NAVY}; display: flex; align-items: center; gap: 5px; }}
+    .nd {{ font-size: 9.6px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    """
+
+    body = f"""
+    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("shield-check", BLUE, 14)} 10 Ranh giới Dịch vụ & Điều khoản Minh bạch Bắt buộc (Chống phát sinh ẩn)</div>
+    <div class="bgrid">{tiles_html}</div>
+    <div class="next-card">
+      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("refresh", BLUE, 14)} 3 Bước Tiếp theo Nhanh gọn (Không ràng buộc)</div>
+      <div class="nrow">
+        <div class="nbox">
+          <div class="nbadge">BƯỚC 1</div>
+          <div class="nt">{_svg_icon("phone", BLUE, 13)} Trao đổi 20–30 phút</div>
+          <div class="nd">Rà soát trực tiếp các lỗi đã đo được & xác nhận mục tiêu kinh doanh của Quý công ty.</div>
+        </div>
+        <div style="text-align:center">{_svg_icon("arrow-right", BLUE, 16)}</div>
+        <div class="nbox" style="border-color:{AMBER_BORDER}">
+          <div class="nbadge" style="background:{AMBER}">BƯỚC 2</div>
+          <div class="nt">{_svg_icon("clipboard", AMBER, 13)} Chốt phương án phù hợp</div>
+          <div class="nd">Chọn bắt đầu với Audit AUD-2 (trừ 100%) hoặc ký triển khai thẳng gói {_esc(package_code)}.</div>
+        </div>
+        <div style="text-align:center">{_svg_icon("arrow-right", GREEN, 16)}</div>
+        <div class="nbox" style="border-color:{GREEN_BORDER}">
+          <div class="nbadge" style="background:{GREEN}">BƯỚC 3</div>
+          <div class="nt">{_svg_icon("zap", GREEN, 13)} Khởi động Mốc M1</div>
+          <div class="nd">Mở thư mục Drive chung 5 cấp, tiếp nhận tư liệu & lên bản thiết kế trên môi trường Staging.</div>
+        </div>
+      </div>
+    </div>
+    """
+    return _base_page(body, width=1040, extra_css=extra_css)
+
+
+def render_proposal_boundaries_roadmap_visual(
+    included_templates: int,
+    included_posts: int,
+    timeline_days: str,
+    package_code: str,
+    output_path: Path,
+) -> Path | None:
+    return render_html_to_png(
+        build_proposal_boundaries_roadmap_html(
+            included_templates=included_templates,
+            included_posts=included_posts,
+            timeline_days=timeline_days,
+            package_code=package_code,
+        ),
+        output_path,
+        width=1040,
+        height=354,
+    )
 
