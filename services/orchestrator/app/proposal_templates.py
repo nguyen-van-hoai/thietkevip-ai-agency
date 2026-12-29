@@ -1,11 +1,10 @@
-"""Visual-first, concise WF04 Sales Proposal template (Google Docs batch + Visual PNGs + Markdown).
+"""Non-tech, visual-first WF04 Sales Proposal template (Google Docs batch + 3 Retina Visuals).
 
-Design principle (Founder-approved — unified across all 5 client-facing docs):
-- Preserve 100% of measured audit facts, deterministic pricing, zero-risk AUD-2 entry offer,
+Design principle (Founder-approved — 100% understandable for non-technical business owners):
+- Preserve 100% of measured facts, deterministic pricing, low-risk AUD-2 entry offer,
   and all 10 mandatory service boundaries (Master Plan §3.2).
-- Replace walls of plain text & raw unstyled tables with crisp icons, visual PageSpeed/CWV charts,
-  side-by-side investment cards, and a 10-tile service boundary grid embedded as 2x Retina PNGs.
-- Strictly zero fabricated metrics or unfounded SEO/traffic/revenue guarantees (MP §9 & §31.8).
+- Translate all technical audit jargon (viewport, CLS, LCP, H1, script, Staging, CR) into
+  warm, plain Vietnamese while keeping mandatory compliance terms intact.
 """
 from __future__ import annotations
 
@@ -13,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from .doc_visuals import (
+    plain_evidence_vi,
+    plain_finding_vi,
     render_proposal_audit_health_visual,
     render_proposal_boundaries_roadmap_visual,
     render_proposal_solution_options_visual,
@@ -31,21 +32,27 @@ from .handover_templates import (
     SOFT_AMBER,
     SOFT_BLUE,
     SOFT_GRAY,
-    SOFT_GREEN,
     SOFT_GREEN_BG,
     SOFT_RED,
 )
 from .models import utc_now_iso
 
-PROP_ANCHOR_AUDIT = "Biểu đồ đo lường thực tế sức khỏe website trên di động (Google PageSpeed Insights & THIETKEVIP Audit Engine):"
-PROP_ANCHOR_OPTIONS = "So sánh trực quan phương án triển khai chính, lựa chọn khởi đầu giảm rủi ro (AUD-2) và tùy chọn chăm sóc định kỳ:"
-PROP_ANCHOR_BOUNDARIES = "10 ranh giới dịch vụ minh bạch (chống phát sinh ẩn) và 3 bước hợp tác tiếp theo:"
+PROP_ANCHOR_AUDIT = "Biểu đồ sức khỏe website hiện tại khi khách mở bằng điện thoại (đo thực tế từ công cụ Google):"
+PROP_ANCHOR_OPTIONS = "So sánh trực quan 2 lựa chọn đầu tư (làm trọn gói hoặc đánh giá thử ít rủi ro) và gói chăm sóc hàng tháng:"
+PROP_ANCHOR_BOUNDARIES = "10 cam kết rõ ràng về phạm vi thực hiện (không chi phí ẩn) và 3 bước bắt đầu đơn giản:"
 
 _SEV_VI: dict[str, tuple[str, str, str]] = {
-    "critical": ("🔴 NGHIÊM TRỌNG", SOFT_RED, RED_TXT),
-    "high": ("🔴 CAO", SOFT_RED, RED_TXT),
-    "medium": ("🟡 TRUNG BÌNH", SOFT_AMBER, AMBER_TXT),
-    "low": ("⚪ THẤP", SOFT_GRAY, MUTED),
+    "critical": ("🔴 NẶNG", SOFT_RED, RED_TXT),
+    "high": ("🔴 NẶNG", SOFT_RED, RED_TXT),
+    "medium": ("🟡 VỪA", SOFT_AMBER, AMBER_TXT),
+    "low": ("⚪ NHẸ", SOFT_GRAY, MUTED),
+}
+
+_PLAIN_PKG_NAME: dict[str, str] = {
+    "AUD-1": "Đánh giá nhanh Website (Gói Cơ bản)",
+    "AUD-2": "Đánh giá Chuyên sâu Website & Đối thủ",
+    "RDS-1": "Làm mới & Thiết kế lại Website Doanh nghiệp Trọn gói",
+    "RDS-2": "Làm mới Website Doanh nghiệp Mở rộng & Đa ngôn ngữ",
 }
 
 
@@ -69,6 +76,20 @@ def _total_posts(pkg: dict[str, Any], line_items: list[Any]) -> int:
     return int(pkg.get("included_migrated_posts", 0)) + extra
 
 
+def _plain_line_desc(it: Any, pkg: dict[str, Any]) -> str:
+    code = str(getattr(it, "code", ""))
+    if code in _PLAIN_PKG_NAME:
+        tpl = int(pkg.get("included_templates", 0))
+        posts = int(pkg.get("included_migrated_posts", 0))
+        extra_str = f", chuyển sẵn ≤{posts} bài/sản phẩm cũ" if posts else ""
+        return f"{_PLAIN_PKG_NAME[code]} (gồm ≤{tpl} mẫu trang{extra_str})"
+    if code == "ADD-TPL":
+        return "Thiết kế thêm mẫu trang bổ sung ngoài gói tiêu chuẩn"
+    if code == "ADD-MIG":
+        return "Chuyển thêm bài viết / sản phẩm cũ sang website mới"
+    return str(getattr(it, "description", ""))
+
+
 def build_proposal_visual_specs(
     audit: dict[str, Any],
     package_code: str,
@@ -80,13 +101,14 @@ def build_proposal_visual_specs(
     *,
     care_monthly_vnd: int = 1_000_000,
 ) -> list[dict[str, str]]:
-    """Render the 3 visual PNGs for WF04 Sales Proposal (gracefully skips if headless Chrome unavailable)."""
+    """Render the 3 plain-Vietnamese visual PNGs for WF04 Sales Proposal."""
     output_dir.mkdir(parents=True, exist_ok=True)
     specs: list[dict[str, str]] = []
 
     inc_tpl = _total_templates(pkg, line_items)
     inc_posts = _total_posts(pkg, line_items)
     timeline = str(pkg.get("timeline_days") or "3–5 tuần làm việc")
+    plain_name = _PLAIN_PKG_NAME.get(package_code, str(pkg.get("name") or package_code))
 
     p1 = render_proposal_audit_health_visual(audit, package_code, output_dir / "prop_audit_health.png")
     if p1:
@@ -94,7 +116,7 @@ def build_proposal_visual_specs(
 
     p2 = render_proposal_solution_options_visual(
         package_code=package_code,
-        package_name=str(pkg.get("name") or package_code),
+        package_name=plain_name,
         total_vnd=total_vnd,
         included_templates=inc_tpl,
         included_posts=inc_posts,
@@ -135,11 +157,9 @@ def build_proposal_gdocs_batch(
     date_str: str | None = None,
     care_monthly_vnd: int = 1_000_000,
 ) -> list[dict[str, Any]]:
-    """Build a concise, visual-first `gdocs mutate batch` JSON payload for WF04 Sales Proposal."""
+    """Build a crisp 2-page, 100% non-tech `gdocs mutate batch` payload for WF04 Sales Proposal."""
     site_url = str(audit.get("final_url") or f"https://{domain}")
     audit_id = str(audit.get("audit_id") or "—")
-    audit_scope = str(audit.get("scope") or "single_page")
-    http_status = audit.get("http_status", "n/a")
     date_lbl = date_str or utc_now_iso()[:10]
     findings = audit.get("findings") or []
     top_f = _top_findings(audit, limit=6)
@@ -148,10 +168,10 @@ def build_proposal_gdocs_batch(
     ops: list[dict[str, Any]] = [
         {"op": "set-default-style", "font_family": "Roboto", "font_size": 10, "text_color": BODY, "line_spacing": 115},
         {"op": "delete-bullets", "start": 1, "end": 2},
-        # Compact Executive Header
+        # Compact Single-Line Executive Header
         {
             "op": "heading",
-            "text": "💼 ĐỀ XUẤT NÂNG CẤP & THIẾT KẾ LẠI WEBSITE",
+            "text": "💼 ĐỀ XUẤT NÂNG CẤP & LÀM MỚI WEBSITE",
             "level": "1",
             "font_family": "Roboto",
             "font_size": 18,
@@ -164,7 +184,7 @@ def build_proposal_gdocs_batch(
             "op": "rich-text",
             "font_family": "Roboto",
             "font_size": 11,
-            "space_below": 4,
+            "space_below": 3,
             "runs": [
                 {"text": "🏢 ", "bold": False, "text_color": NAVY},
                 {"text": company_name, "bold": True, "text_color": BLUE},
@@ -175,14 +195,14 @@ def build_proposal_gdocs_batch(
         {
             "op": "rich-text",
             "font_family": "Roboto",
-            "font_size": 9,
-            "space_below": 6,
+            "font_size": 8.8,
+            "space_below": 5,
             "runs": [
                 {
                     "text": (
-                        f"{f'Mã: {proposal_id}  •  ' if proposal_id else ''}"
-                        f"Phiên bản: v{version}  •  📅 {date_lbl}  •  "
-                        f"Audit kiểm chứng: {audit_id} ({audit_scope} · HTTP {http_status} · approved)"
+                        f"{f'Mã hồ sơ: {proposal_id}  •  ' if proposal_id else ''}"
+                        f"Phiên bản: v{version}  •  📅 Ngày lập: {date_lbl}  •  "
+                        f"Dữ liệu kiểm tra thực tế từ Google (Mã: {audit_id})"
                     ),
                     "bold": False,
                     "text_color": MUTED,
@@ -196,14 +216,14 @@ def build_proposal_gdocs_batch(
             "op": "rich-text",
             "paragraph_bg_color": SOFT_GREEN_BG,
             "font_family": "Roboto",
-            "font_size": 9.5,
-            "space_below": 6,
+            "font_size": 9.2,
+            "space_below": 5,
             "runs": [
-                {"text": "✅ ĐỀ XUẤT ĐÃ PHÊ DUYỆT NỘI BỘ: ", "bold": True, "text_color": GREEN_TXT},
+                {"text": "✅ ĐỀ XUẤT CHÍNH THỨC: ", "bold": True, "text_color": GREEN_TXT},
                 {
                     "text": (
-                        f"Đề xuất gói {package_code} ({_fmt_vnd(total_vnd)}) lập trên dữ liệu đo thực tế từ Audit {audit_id} "
-                        "— sẵn sàng trình bày cùng Quý công ty."
+                        f"Phương án gói {package_code} ({_fmt_vnd(total_vnd)}) lập trên số liệu đo thực tế website Quý công ty "
+                        "— đã được Giám đốc THIETKEVIP kiểm duyệt."
                     ),
                     "bold": False,
                     "text_color": BODY,
@@ -215,12 +235,12 @@ def build_proposal_gdocs_batch(
             "op": "rich-text",
             "paragraph_bg_color": SOFT_AMBER,
             "font_family": "Roboto",
-            "font_size": 9.5,
-            "space_below": 6,
+            "font_size": 9.2,
+            "space_below": 5,
             "runs": [
-                {"text": "⏳ BẢN NHÁP CHỜ FOUNDER DUYỆT: ", "bold": True, "text_color": AMBER_TXT},
+                {"text": "⏳ BẢN NHÁP CHỜ KIỂM DUYỆT: ", "bold": True, "text_color": AMBER_TXT},
                 {
-                    "text": "Hồ sơ báo giá dự kiến chờ Founder THIETKEVIP phê duyệt cổng final_quote trước khi gửi chính thức tới khách hàng.",
+                    "text": "Hồ sơ báo giá dự kiến chờ Giám đốc THIETKEVIP xác nhận trước khi gửi chính thức tới Quý công ty.",
                     "bold": False,
                     "text_color": BODY,
                 },
@@ -229,25 +249,23 @@ def build_proposal_gdocs_batch(
 
     ops.append({"op": "horizontal-rule"})
 
-    # SECTION 1: Measured Website Health Visual + Compact Findings Table
-    find_rows: list[list[str]] = [["Mức độ", "Vấn đề đo được (Mã)", "Bằng chứng thực tế", "Giải pháp khắc phục"]]
+    # SECTION 1: Measured Website Health Visual + Plain-Vietnamese Findings Table
+    find_rows: list[list[str]] = [["Mức độ", "Vấn đề trên website hiện tại", "Thực tế ghi nhận", "Cách chúng tôi xử lý"]]
     find_bg: list[list[str]] = [[""]]
     find_tc: list[list[str]] = [[""]]
     find_bold: list[list[bool]] = [[False]]
 
     if top_f:
         for f in top_f:
-            sev_lbl, s_bg, s_tc = _SEV_VI.get(str(f.get("severity", "low")).lower(), ("⚪ THẤP", SOFT_GRAY, MUTED))
-            issue_txt = f"{f.get('issue', '')} ({f.get('id', '')})"
-            ev_raw = str(f.get("evidence", "")).split(";")[0].strip()
-            ev_txt = ev_raw.replace("<", "‹").replace(">", "›")
-            rec_txt = str(f.get("recommendation", ""))
-            find_rows.append([sev_lbl, issue_txt, ev_txt, rec_txt])
+            sev_lbl, s_bg, s_tc = _SEV_VI.get(str(f.get("severity", "low")).lower(), ("⚪ NHẸ", SOFT_GRAY, MUTED))
+            plain_issue, _, plain_fix = plain_finding_vi(f)
+            ev_txt = plain_evidence_vi(f)
+            find_rows.append([sev_lbl, plain_issue, ev_txt, plain_fix])
             find_bg.append([s_bg, "", "", ""])
             find_tc.append([s_tc, NAVY, MUTED, BODY])
             find_bold.append([True, True, False, False])
     else:
-        find_rows.append(["⚪ THẤP", "Không có lỗi kỹ thuật tự động", "—", "Tiếp tục đánh giá UX/chuyển đổi thủ công"])
+        find_rows.append(["⚪ NHẸ", "Không có lỗi kỹ thuật tự động", "Website hoạt động cơ bản", "Đánh giá thêm bố cục bán hàng trực tiếp"])
         find_bg.append([SOFT_GRAY, "", "", ""])
         find_tc.append([MUTED, NAVY, MUTED, BODY])
         find_bold.append([True, True, False, False])
@@ -255,23 +273,23 @@ def build_proposal_gdocs_batch(
     ops.extend([
         {
             "op": "heading",
-            "text": f"📊 1. Chẩn đoán Hiện trạng Website ({len(findings)} phát hiện đo thực tế)",
+            "text": f"📊 1. Hiện trạng Website Quý công ty ({len(findings)} điểm cần cải thiện)",
             "level": "2",
             "font_family": "Roboto",
             "font_size": 13.5,
             "bold": True,
             "text_color": NAVY,
             "space_above": 8,
-            "space_below": 3,
+            "space_below": 2,
         },
         {
             "op": "append",
             "text": PROP_ANCHOR_AUDIT,
             "font_family": "Roboto",
-            "font_size": 9,
+            "font_size": 8.8,
             "italic": True,
             "text_color": MUTED,
-            "space_below": 3,
+            "space_below": 2,
         },
         {
             "op": "insert-table",
@@ -281,7 +299,7 @@ def build_proposal_gdocs_batch(
             "table_header_bold": True,
             "table_font_family": "Roboto",
             "table_font_size": 8.2,
-            "table_col_widths": [76, 144, 108, 140],
+            "table_col_widths": [62, 134, 122, 150],
             "table_cell_bold": find_bold,
             "table_cell_colors": find_bg,
             "table_cell_text_colors": find_tc,
@@ -290,15 +308,15 @@ def build_proposal_gdocs_batch(
         },
     ])
 
-    # SECTION 2: Visual Solution Options + Compact Pricing Breakdown Table
-    price_rows: list[list[str]] = [["Mã", "Hạng mục triển khai", "SL", "Đơn giá", "Thành tiền"]]
+    # SECTION 2: Visual Solution Options + Plain-Vietnamese Pricing Breakdown Table
+    price_rows: list[list[str]] = [["Mã", "Hạng mục thực hiện", "SL", "Đơn giá", "Thành tiền"]]
     price_bold: list[list[bool]] = [[False]]
     price_bg: list[list[str]] = [[""]]
     price_tc: list[list[str]] = [[""]]
 
     for it in line_items:
         code = str(getattr(it, "code", ""))
-        desc = str(getattr(it, "description", ""))
+        desc = _plain_line_desc(it, pkg)
         qty = str(getattr(it, "quantity", 1))
         unit = _fmt_vnd(getattr(it, "unit_vnd", 0))
         sub = _fmt_vnd(getattr(it, "subtotal_vnd", 0))
@@ -315,7 +333,7 @@ def build_proposal_gdocs_batch(
     if include_care_option:
         price_rows.append([
             "CARE",
-            "Tùy chọn Website Care Business / tháng (Backup · Cập nhật Staging · Uptime/SSL/Form)",
+            "Tùy chọn Chăm sóc & Bảo trì / tháng (Sao lưu · Cập nhật an toàn · Theo dõi 24/7)",
             "Tùy chọn",
             _fmt_vnd(care_monthly_vnd),
             _fmt_vnd(care_monthly_vnd),
@@ -327,7 +345,7 @@ def build_proposal_gdocs_batch(
     ops.extend([
         {
             "op": "heading",
-            "text": f"💎 2. Giải pháp Đề xuất & Báo giá Dự kiến ({package_code})",
+            "text": f"💎 2. Giải pháp Đề xuất & Báo giá Dự kiến (Gói {package_code})",
             "level": "2",
             "font_family": "Roboto",
             "font_size": 13.5,
@@ -340,7 +358,7 @@ def build_proposal_gdocs_batch(
             "op": "append",
             "text": PROP_ANCHOR_OPTIONS,
             "font_family": "Roboto",
-            "font_size": 8.8,
+            "font_size": 8.6,
             "italic": True,
             "text_color": MUTED,
             "space_below": 2,
@@ -352,7 +370,7 @@ def build_proposal_gdocs_batch(
             "table_header_text_color": HDR_TXT,
             "table_header_bold": True,
             "table_font_family": "Roboto",
-            "table_font_size": 8.4,
+            "table_font_size": 8.3,
             "table_col_widths": [54, 224, 34, 78, 78],
             "table_cell_bold": price_bold,
             "table_cell_colors": price_bg,
@@ -362,19 +380,19 @@ def build_proposal_gdocs_batch(
         },
     ])
 
-    # SECTION 3: 10 Mandatory Boundaries Visual + Honesty Banner + Next Step / Confirmation Table
+    # SECTION 3: 10 Plain-Vietnamese Service Commitments + Honesty Banner + Confirmation Box
     confirm_rows = [
         ["ĐƠN VỊ ĐỀ XUẤT — THIETKEVIP.COM", "XÁC NHẬN PHƯƠNG ÁN — ĐẠI DIỆN KHÁCH HÀNG"],
         [
-            "Nguyễn Văn Hoài · Founder THIETKEVIP\n📞 0908 253 547  •  ✉️ vanhoai@gmail.com",
-            f"☐ Hẹn trao đổi 20–30'  |  ☐ AUD-2 (trừ 100%)  |  ☐ {package_code}\nĐại diện / Ngày xác nhận: ........................................",
+            "Nguyễn Văn Hoài · Giám đốc THIETKEVIP\n📞 0908 253 547  •  ✉️ vanhoai@gmail.com",
+            f"☐ Hẹn trao đổi 20–30'  |  ☐ AUD-2 (trừ 100%)  |  ☐ Gói {package_code}\nĐại diện / Ngày xác nhận: ........................................",
         ],
     ]
 
     ops.extend([
         {
             "op": "heading",
-            "text": "🛡️ 3. Ranh giới Dịch vụ Minh bạch & Bước tiếp theo",
+            "text": "🛡️ 3. 10 Cam kết Minh bạch & Bước tiếp theo",
             "level": "2",
             "font_family": "Roboto",
             "font_size": 13.5,
@@ -400,11 +418,11 @@ def build_proposal_gdocs_batch(
             "space_above": 2,
             "space_below": 3,
             "runs": [
-                {"text": "⚠️ MINH BẠCH: ", "bold": True, "text_color": AMBER_TXT},
+                {"text": "⚠️ CAM KẾT TRUNG THỰC: ", "bold": True, "text_color": AMBER_TXT},
                 {
                     "text": (
-                        "Chuẩn hóa SEO kỹ thuật & 301 Redirect, không đưa ra cam kết vô căn cứ về thứ hạng/doanh thu. "
-                        "Phát sinh ngoài phạm vi báo giá 500.000 ₫/giờ khi hai bên xác nhận văn bản."
+                        "Tối ưu chuẩn Google & giữ nguyên link cũ (301 Redirect), không đưa ra cam kết vô căn cứ về thứ hạng hay doanh thu. "
+                        "Yêu cầu làm thêm ngoài hợp đồng báo giá rõ 500.000 ₫/giờ khi hai bên xác nhận bằng văn bản."
                     ),
                     "bold": False,
                     "text_color": BODY,

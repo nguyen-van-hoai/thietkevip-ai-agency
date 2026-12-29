@@ -122,8 +122,8 @@ def test_compare_audits_and_report_use_only_measured_numbers():
     assert cmp["severity_points_new"] == 0
     p = parse_site_profile(SAMPLE, "https://abc.vn/")
     md = render_comparison_markdown(p, build_redesign_content(p, llm=lambda _: "x"), cmp, "https://demo.web.app/", "manufacturing")
-    assert "| Hiệu năng di động (Performance) | 55 | 98 | +43 điểm ✓ |" in md
-    assert "Chẩn đoán Hạn chế Hiện tại" in md and "Lợi ích Kinh doanh" in md and "Mức độ Phù hợp" in md
+    assert "| Tốc độ mở trang trên điện thoại | 55 | 98 | +43 điểm ✓ |" in md
+    assert "Những Hạn chế Hiện tại" in md and "Phù hợp Doanh nghiệp" in md and "Cam kết Minh bạch" in md
 
 
 def test_demo_pack_gate1_and_approval_propagation(tmp_path: Path):
@@ -493,9 +493,9 @@ def test_executive_comparison_report_ux_ui_template():
     demo_url = "https://thietkevip--d-test.web.app/"
 
     md = render_comparison_markdown(p, content, comp, demo_url, "manufacturing")
-    assert "BÁO CÁO PHÂN TÍCH UX/UI & SO SÁNH BẢN REDESIGN DEMO" in md
-    assert "Hiệu năng di động (Performance)" in md
-    assert "Định vị 5 giây đầu (Hero)" in md
+    assert "BÁO CÁO ĐÁNH GIÁ WEBSITE & BẢN MẪU NÂNG CẤP" in md
+    assert "Tốc độ mở trang trên điện thoại" in md
+    assert "Ấn tượng 5 giây đầu" in md
     assert "noindex" in md
 
     batch = build_comparison_report_gdocs_batch(p, content, comp, demo_url, "Sản xuất / Cơ khí / Công nghiệp", "Phòng mua hàng, kỹ sư, chủ doanh nghiệp B2B")
@@ -503,10 +503,14 @@ def test_executive_comparison_report_ux_ui_template():
     assert batch[1]["op"] == "delete-bullets"
     assert sum(1 for o in batch if o["op"] == "insert-table") == 1
     assert sum(1 for o in batch if o["op"] == "horizontal-rule") == 2
+    # Non-tech regression check: no raw technical error IDs leaked in client table
+    tbl = next(o for o in batch if o["op"] == "insert-table")
+    flat_tbl = " ".join(" ".join(r) for r in tbl["table_data"])
+    assert "MOB-VIEWPORT" not in flat_tbl and "CWV-CLS-POOR" not in flat_tbl
 
     from app.doc_visuals import build_comparison_scores_html, build_comparison_ux_roadmap_html
 
-    assert "Hiệu năng Mobile" in build_comparison_scores_html(comp)
+    assert "Tốc độ điện thoại" in build_comparison_scores_html(comp)
     assert "Lộ trình Hợp tác" in build_comparison_ux_roadmap_html(comp)
 
 

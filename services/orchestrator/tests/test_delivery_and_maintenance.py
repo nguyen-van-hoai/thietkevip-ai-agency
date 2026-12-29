@@ -199,23 +199,27 @@ def test_professional_handover_and_ux_ui_templates():
     )
 
     ho_md = render_handover_markdown(proj, "https://minhphat.vn/")
-    assert "TÀI LIỆU BÀN GIAO DỰ ÁN WEBSITE & HỆ THỐNG UX/UI" in ho_md
-    assert "Design Tokens" in ho_md and "QUY TẮC BẢO MẬT" in ho_md and "ĐẠI DIỆN KHÁCH HÀNG" in ho_md
+    assert "HỒ SƠ BÀN GIAO WEBSITE & HƯỚNG DẪN SỬ DỤNG" in ho_md
+    assert "Bảng màu" in ho_md and "QUY TẮC BẢO MẬT" in ho_md and "ĐẠI DIỆN KHÁCH HÀNG" in ho_md
 
     ho_batch = build_handover_gdocs_batch(proj, "https://minhphat.vn/", include_preview_anchor=True)
     assert ho_batch[0]["op"] == "set-default-style"
     assert ho_batch[1]["op"] == "delete-bullets"
     assert sum(1 for o in ho_batch if o["op"] == "insert-table") == 4
     assert sum(1 for o in ho_batch if o["op"] == "horizontal-rule") == 2
+    ho_text = " ".join(str(o.get("text", "")) + " ".join(str(r.get("text", "")) for r in o.get("runs", [])) for o in ho_batch)
+    assert "astra-child-tkv" not in ho_text and "Gate 3" not in ho_text
 
     ux_md = render_ux_ui_spec_markdown(proj)
-    assert "TÀI LIỆU ĐẶC TẢ & BÀN GIAO THIẾT KẾ UX/UI" in ux_md
+    assert "BẢN CHỐT GIAO DIỆN & BỐ CỤC WEBSITE" in ux_md
     ux_batch = build_ux_ui_spec_gdocs_batch(proj, include_preview_anchor=True)
     assert ux_batch[0]["op"] == "set-default-style"
     assert ux_batch[1]["op"] == "delete-bullets"
     assert sum(1 for o in ux_batch if o["op"] == "horizontal-rule") == 2
+    ux_text = " ".join(str(o.get("text", "")) + " ".join(str(r.get("text", "")) for r in o.get("runs", [])) for o in ux_batch)
+    assert "Design Freeze" not in ux_text and "MOB-VIEWPORT" not in ux_text
 
-    # Pure HTML builders in doc_visuals produce crisp visual cards/charts without requiring Chrome
+    # Pure HTML builders in doc_visuals produce crisp non-tech visual cards/charts without requiring Chrome
     from app.doc_visuals import (
         build_handover_overview_html,
         build_project_brief_checklist_html,
@@ -226,15 +230,16 @@ def test_professional_handover_and_ux_ui_templates():
     )
     from app.handover_templates import build_project_brief_gdocs_batch, render_project_brief_markdown
 
-    assert "M1" in build_handover_overview_html(proj)
+    ho_html = build_handover_overview_html(proj)
+    assert "Bước 1" in ho_html and "A05" not in ho_html and "A09" not in ho_html
     assert "#0F3D6E" in build_ux_design_system_html(proj)
     assert "90 ngày" in build_qa_guide_aftercare_html(proj)
     assert "Chủ doanh nghiệp" in build_ux_personas_html(proj)
     assert "4 Mục tiêu" in build_project_brief_overview_html(proj)
-    assert "01_Brief" in build_project_brief_checklist_html(proj)
+    assert "01 · Hợp đồng" in build_project_brief_checklist_html(proj)
 
     brief_md = render_project_brief_markdown(proj)
-    assert "PROJECT BRIEF – M1" in brief_md
+    assert "KẾ HOẠCH KHỞI ĐỘNG DỰ ÁN WEBSITE" in brief_md
     brief_batch = build_project_brief_gdocs_batch(proj)
     assert brief_batch[0]["op"] == "set-default-style"
     assert brief_batch[1]["op"] == "delete-bullets"

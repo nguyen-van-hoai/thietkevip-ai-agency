@@ -1,21 +1,13 @@
-# MẪU CHUẨN: BÁO CÁO PHÂN TÍCH UX/UI & SO SÁNH BẢN REDESIGN DEMO (VISUAL-FIRST)
+# MẪU CHUẨN NON-TECH: BÁO CÁO ĐÁNH GIÁ WEBSITE & BẢN MẪU NÂNG CẤP (GĐ1)
 
-> **Áp dụng cho:** Toàn bộ hồ sơ tiếp cận khách hàng B2B ở Giai đoạn 1 (`DemoService.finalize`, `scripts/run_stage1_demo.py`).  
-> **Nguồn sinh tự động:** `services/orchestrator/app/comparison_templates.py` + `services/orchestrator/app/doc_visuals.py` (tự động vẽ biểu đồ điểm Google PageSpeed, chụp ảnh so sánh Trước/Sau thật và nhúng trực tiếp vào Google Docs).
+> **Chuẩn ngôn ngữ:** 100% tiếng Việt đời thường cho chủ doanh nghiệp, phòng mua hàng và người không chuyên IT — không dùng mã lỗi lập trình (`MOB-VIEWPORT`, `CLS`, `LCP`, `H1`, `Schema`, `noindex`) khi chưa giải thích bằng lợi ích thực tế.  
+> **Nguồn sinh tự động:** `services/orchestrator/app/comparison_templates.py` + `services/orchestrator/app/doc_visuals.py`.
 
----
-
-## Nguyên tắc thiết kế: Đọc hiểu trong 60 giây · 100% số liệu đo thật · Không bịa đặt
-
-1. **Khối Tiêu đề & Liên kết Sống:**
-   - Tên doanh nghiệp, link Website hiện tại, link Bản Demo đề xuất (riêng tư `noindex`), ngày đo, ngành & nhóm khách mua chính.
-2. **📈 Phần 1 — Kết quả Đo lường Thực tế trên Di động:**
-   - **Hình ảnh 1 (`cmp_scores.png`):** 4 thẻ KPI chênh lệch nổi bật (`Performance`, `Accessibility`, `CLS`, `Điểm rủi ro`) + **Biểu đồ cột ngang so sánh Trước vs Sau** (thang 100) + 3 thẻ tốc độ thực tế (`LCP`, `CLS`, `Số lỗi`).
-   - Callout xanh giải thích minh bạch lý do điểm SEO bản demo bị trừ do chủ đích gắn thẻ `noindex`.
-3. **🖼️ Phần 2 — Trực quan Trước & Sau Redesign:**
-   - **Hình ảnh 2 (`cmp_before_after.png`):** Hai khung trình duyệt đặt song song hiển thị **ảnh chụp thật** của Website hiện tại (viền đỏ + 3 điểm hạn chế) vs Bản Redesign Demo mới (viền xanh + 3 điểm vượt trội).
-4. **🔍 Phần 3 — Chẩn đoán Lỗi & Lộ trình Nâng cấp:**
-   - Bảng chẩn đoán ngắn gọn mã màu biểu tượng (`🔴 CAO`, `🟡 TRUNG BÌNH`, `⚪ THẤP` → `✅ Đã khắc phục` / `🔧 Khi go-live`) + dải danh mục sản phẩm/dịch vụ đã tái cấu trúc.
-   - **Hình ảnh 3 (`cmp_ux_roadmap.png`):** 6 thẻ biểu tượng nâng cấp UX/UI B2B + Sơ đồ Lộ trình Hợp tác 3 Bước (`Trao đổi 20 phút` → `Triển khai & QA GĐ2` → `Bảo trì GĐ3 ⇄ Nâng cấp GĐ4`).
-5. **🛡️ Phần 4 — Phù hợp Doanh nghiệp & Cam kết Minh bạch:**
-   - 3 gạch đầu dòng ngắn phù hợp ngành + Hộp cam kết trung thực (`0% bịa số liệu`, công bố số vị trí `[Cần khách cung cấp]`, link demo `noindex` miễn phí 30 ngày).
+1. **Trang 1 — Nhìn là hiểu ngay trong 1 phút:**
+   - Tiêu đề gọn 1 dòng + Link bấm trực tiếp Website hiện tại & Bản mẫu mới (chế độ riêng tư tạm ẩn Google).
+   - **Biểu đồ 1 (`cmp_scores.png`):** 4 thẻ KPI tiếng Việt (`Tốc độ điện thoại`, `Độ dễ đọc & dễ dùng`, `Ổn định màn hình`, `Số lỗi cần xử lý`) + Biểu đồ thanh ngang điểm Google + Hộp ghi chú riêng tư Google + Trải nghiệm thực tế (số giây mở trang, hết giật màn hình).
+   - **Hình ảnh 2 (`cmp_before_after.png`):** Ảnh chụp thật đặt cạnh nhau Website hiện tại (trái) và Bản mẫu mới (phải).
+2. **Trang 2 — Hạn chế cũ, 6 nâng cấp cốt lõi & 3 bước hợp tác:**
+   - Bảng 4 cột hoàn toàn dễ hiểu (`Mức độ · Điểm yếu website hiện tại · Ảnh hưởng tới khách hàng · Bản mẫu mới`).
+   - **Biểu đồ 3 (`cmp_ux_roadmap.png`):** 6 nâng cấp đáng giá + Quy trình 3 bước hợp tác đơn giản.
+   - Hộp Cam kết Trung thực (không bịa số năm/chứng chỉ, link miễn phí & gỡ ngay nếu yêu cầu).

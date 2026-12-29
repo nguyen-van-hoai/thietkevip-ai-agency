@@ -179,7 +179,7 @@ def test_wf04_04_visual_proposal_builders_and_gdocs_batch_structure():
         timeline_days=pkg["timeline_days"],
         include_care_option=True,
     )
-    assert "16.700.000 ₫" in html_opts and "AUD-2" in html_opts and "Trừ 100% phí Audit" in html_opts
+    assert "16.700.000 ₫" in html_opts and "AUD-2" in html_opts and "Trừ 100% phí" in html_opts
 
     html_bounds = build_proposal_boundaries_roadmap_html(
         included_templates=11,
@@ -187,9 +187,9 @@ def test_wf04_04_visual_proposal_builders_and_gdocs_batch_structure():
         timeline_days=pkg["timeline_days"],
         package_code="RDS-1",
     )
-    assert "10 Ranh giới" in html_bounds and "301 Redirect" in html_bounds and "500.000 ₫/giờ" in html_bounds
+    assert "10 Cam kết Minh bạch" in html_bounds and "301 Redirect" in html_bounds and "500.000 ₫/giờ" in html_bounds
 
-    # 2) Styled Google Docs batch payload
+    # 2) Styled Google Docs batch payload (non-tech plain Vietnamese + compliance preserved)
     batch = build_proposal_gdocs_batch(
         company_name="Công ty TNHH Cơ khí Mẫu",
         domain="cokhimau.vn",
@@ -207,6 +207,9 @@ def test_wf04_04_visual_proposal_builders_and_gdocs_batch_structure():
     assert batch[1]["op"] == "delete-bullets"
     tables = [op for op in batch if op.get("op") == "insert-table"]
     assert len(tables) == 3  # Findings table + Pricing table + Confirmation table
+    find_tbl_flat = " ".join(" ".join(r) for r in tables[0]["table_data"])
+    assert "MOB-VIEWPORT" not in find_tbl_flat and "CWV-CLS-POOR" not in find_tbl_flat
+    assert "Không tự co giãn trên điện thoại" in find_tbl_flat
     texts = " ".join(
         str(op.get("text", ""))
         + " ".join(str(r.get("text", "")) for r in op.get("runs", []))

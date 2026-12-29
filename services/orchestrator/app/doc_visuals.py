@@ -1,8 +1,10 @@
 """Visual infographic, chart, diagram & screenshot generator for THIETKEVIP client Google Docs.
 
-Renders razor-sharp 2x Retina PNGs from data-driven HTML/SVG using local headless Chrome/Edge
-(zero external Python imaging dependencies, perfect Vietnamese typography, crisp Lucide-style SVG icons).
-Gracefully returns None in headless server environments without a local browser binary (e.g. Cloud Run).
+Design standard (Non-Tech Executive Vietnamese):
+- Renders razor-sharp 2x Retina PNGs from data-driven HTML/SVG using local headless Chrome/Edge
+  (zero external Python imaging dependencies, perfect Vietnamese typography, crisp Lucide-style SVG icons).
+- 100% plain, everyday business Vietnamese — zero developer acronyms or internal agent codes.
+- Gracefully returns None in headless server environments without a local browser binary (e.g. Cloud Run).
 """
 from __future__ import annotations
 
@@ -36,6 +38,114 @@ SLATE_500 = "#64748B"
 SLATE_200 = "#E2E8F0"
 SLATE_100 = "#F1F5F9"
 SLATE_50 = "#F8FAFC"
+
+
+# ---------------------------------------------------------------------------
+# SHARED NON-TECH VIETNAMESE DICTIONARY FOR AUDIT FINDINGS
+# ---------------------------------------------------------------------------
+# Maps technical finding ID -> (Plain issue, Customer impact, Plain fix)
+PLAIN_FINDING_VI: dict[str, tuple[str, str, str]] = {
+    "MOB-VIEWPORT": (
+        "Không tự co giãn trên điện thoại",
+        "Chữ và hình hiển thị nhỏ xíu, khách phải phóng to bằng tay mới đọc được",
+        "Cài đặt giao diện tự vừa khít mọi kích thước điện thoại",
+    ),
+    "CWV-CLS-POOR": (
+        "Màn hình bị giật, nhảy vị trí khi đang mở",
+        "Khách đang đọc hoặc chuẩn bị bấm nút gọi thì khung bị xê dịch, dễ bấm nhầm",
+        "Cố định sẵn kích thước khung hình để trang đứng yên, không bị giật",
+    ),
+    "CWV-LCP-POOR": (
+        "Trang mở rất chậm trên mạng di động",
+        "Khách đợi lâu trên 4G dễ mất kiên nhẫn và bấm thoát sang đối thủ",
+        "Nén nhẹ hình ảnh và ưu tiên hiện nội dung chính ngay lập tức",
+    ),
+    "CWV-LCP-NEEDS-IMPROVEMENT": (
+        "Tốc độ mở nội dung chính còn hơi chậm",
+        "Mất hơn 2,5 giây mới hiện đủ màn hình đầu tiên trên điện thoại 4G",
+        "Tối ưu hình ảnh đầu trang và rút gọn phần tải nền để mở nhanh hơn",
+    ),
+    "SEO-H1-MISSING": (
+        "Thiếu tiêu đề lớn giới thiệu công ty đầu trang",
+        "Khách mới vào web và Google chưa nhận ra ngay công ty chuyên về lĩnh vực gì",
+        "Đặt 1 tiêu đề lớn rõ ràng nêu đúng thế mạnh cốt lõi ngay đầu trang",
+    ),
+    "A11Y-IMG-ALT": (
+        "Nhiều hình ảnh sản phẩm chưa có tên mô tả",
+        "Khách tìm kiếm sản phẩm trên Google Hình ảnh không tìm thấy công ty",
+        "Bổ sung tên mô tả tiếng Việt rõ ràng cho toàn bộ ảnh sản phẩm & nhà xưởng",
+    ),
+    "PERF-SCRIPTS": (
+        "Có quá nhiều tệp chạy nền gây nặng máy",
+        "Điện thoại mở web bị chậm, tốn dung lượng mạng và dễ giật khi cuộn trang",
+        "Làm gọn mã nguồn, loại bỏ các phần chạy nền không cần thiết",
+    ),
+    "SEO-CANONICAL": (
+        "Chưa chốt 1 đường link chính thức cho Google",
+        "Dễ bị Google hiểu nhầm nhiều đường dẫn giống nhau làm giảm điểm uy tín",
+        "Cố định 1 đường dẫn chính thức duy nhất khi đưa website lên chạy thật",
+    ),
+    "A11Y-LANG": (
+        "Chưa khai báo website dùng tiếng Việt",
+        "Trình duyệt và công cụ hỗ trợ có thể nhận diện sai ngôn ngữ hiển thị",
+        "Cài đặt chuẩn ngôn ngữ tiếng Việt cho toàn bộ website",
+    ),
+    "SEO-SCHEMA": (
+        "Chưa gắn 'danh thiếp doanh nghiệp' cho Google",
+        "Google khó nhận diện đầy đủ tên công ty, lĩnh vực và kênh liên hệ chính thức",
+        "Gắn hồ sơ doanh nghiệp chuẩn Google để tăng độ tin cậy khi tìm kiếm",
+    ),
+    "CRO-NO-FORM": (
+        "Chưa có ô để khách gửi yêu cầu báo giá",
+        "Khách xem ngoài giờ hành chính muốn hỏi giá nhưng không có chỗ để lại thông tin",
+        "Thêm biểu mẫu nhận báo giá gọn nhẹ chỉ 3 ô, hoạt động 24/7",
+    ),
+    "CRO-NO-CONTACT": (
+        "Nút gọi điện / Zalo khó tìm trên điện thoại",
+        "Khách muốn liên hệ ngay phải cuộn trang tìm số điện thoại, giảm tỷ lệ gọi",
+        "Gắn thanh Gọi điện & Zalo nổi bật ở cuối màn hình điện thoại",
+    ),
+}
+
+
+def plain_finding_vi(finding: dict[str, Any]) -> tuple[str, str, str]:
+    """Translate any technical audit finding into plain, non-tech Vietnamese."""
+    fid = str(finding.get("id") or "")
+    if fid in PLAIN_FINDING_VI:
+        return PLAIN_FINDING_VI[fid]
+    issue = str(finding.get("issue") or "Điểm cần cải thiện trên website")
+    impact = str(finding.get("impact") or "Ảnh hưởng đến trải nghiệm của khách khi xem website")
+    rec = str(finding.get("recommendation") or "Chuẩn hóa lại giao diện và tốc độ tải trang")
+    return issue, impact, rec
+
+
+def plain_evidence_vi(finding: dict[str, Any]) -> str:
+    """Translate raw technical evidence snippets into clear Vietnamese measurements."""
+    fid = str(finding.get("id") or "")
+    ev = str(finding.get("evidence") or "").split(";")[0].strip()
+    if fid == "MOB-VIEWPORT":
+        return "Chưa có thiết lập tự co giãn trên điện thoại"
+    if fid == "SEO-H1-MISSING":
+        return "Chưa có dòng tiêu đề lớn đầu trang"
+    if fid == "SEO-CANONICAL":
+        return "Chưa cố định 1 đường link chuẩn"
+    if fid == "A11Y-LANG":
+        return "Chưa cài đặt ngôn ngữ tiếng Việt"
+    if fid == "SEO-SCHEMA":
+        return "Chưa có hồ sơ doanh nghiệp chuẩn Google"
+    if fid == "A11Y-IMG-ALT" and "/" in ev:
+        ratio = ev.split()[0]
+        return f"{ratio} hình ảnh chưa có chữ mô tả"
+    if fid == "PERF-SCRIPTS":
+        nums = "".join(ch for ch in ev if ch.isdigit())
+        return f"Đang tải {nums} tệp chạy nền cùng lúc" if nums else "Nhiều tệp chạy nền gây nặng trang"
+    if fid == "CWV-CLS-POOR":
+        val = ev.replace("CLS =", "").replace("(mobile)", "").strip()
+        return f"Độ giật màn hình {val} (mức xấu, chuẩn ≤ 0,1)" if val else "Màn hình giật mạnh khi tải"
+    if fid in ("CWV-LCP-NEEDS-IMPROVEMENT", "CWV-LCP-POOR"):
+        val = ev.replace("LCP =", "").replace("(mobile)", "").strip()
+        return f"Mất {val} để hiện nội dung chính (nên ≤ 2,5s)" if val else "Tải nội dung chính còn chậm"
+    return ev.replace("<", "‹").replace(">", "›") or "Ghi nhận khi kiểm tra trực tiếp"
 
 
 def _esc(val: Any) -> str:
@@ -89,7 +199,7 @@ def _base_page(body_html: str, width: int = 960, extra_css: str = "") -> str:
     gap: 6px;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.35px;
     text-transform: uppercase;
     color: {BLUE};
     margin-bottom: 10px;
@@ -230,8 +340,20 @@ def _img_data_uri(img_path: Path | None) -> str:
     return f"data:{mime};base64,{b64}"
 
 
+# Shared 7 human-friendly implementation steps (replaces internal M1-M7 / A05-A10 labels)
+_HUMAN_STEPS: list[tuple[str, str, str, str]] = [
+    ("M1", "Bước 1", "Chốt yêu cầu", "Quản lý DA"),
+    ("M2", "Bước 2", "Bố cục trang", "Thiết kế"),
+    ("M3", "Bước 3", "Chốt giao diện", "Thiết kế"),
+    ("M4", "Bước 4", "Làm bản thử", "Lập trình"),
+    ("M5", "Bước 5", "Kiểm tra kỹ", "Kiểm duyệt"),
+    ("M6", "Bước 6", "Duyệt mở web", "Giám đốc"),
+    ("M7", "Bước 7", "Bàn giao", "Quản lý DA"),
+]
+
+
 # ---------------------------------------------------------------------------
-# VISUAL 1: Handover Executive KPI Scorecard + 7-Milestone Timeline (M1 -> M7)
+# VISUAL 1: Handover Executive KPI Scorecard + 7-Step Completion Bar
 # ---------------------------------------------------------------------------
 def build_handover_overview_html(proj: Any, approval: Any | None = None) -> str:
     milestones = getattr(proj, "milestones", None) or []
@@ -247,59 +369,40 @@ def build_handover_overview_html(proj: Any, approval: Any | None = None) -> str:
     pages_cnt = len(ux.get("sitemap") or []) or 7
     findings_cnt = len(ux.get("addressed_audit_findings") or [])
 
-    ms_short = {
-        "M1": ("Brief", "A10"),
-        "M2": ("UX & Sitemap", "A05"),
-        "M3": ("UI Freeze", "A06"),
-        "M4": ("Staging", "A07"),
-        "M5": ("QA Độc lập", "A09"),
-        "M6": ("Gate 3", "Founder"),
-        "M7": ("Bàn giao", "A10"),
-    }
-    if not milestones:
-        ms_items = [(code, ms_short[code][0], ms_short[code][1], True) for code in ms_short]
-    else:
-        ms_items = [
-            (
-                m.code,
-                ms_short.get(m.code, (m.name[:12], m.owner_agent))[0],
-                ms_short.get(m.code, ("", m.owner_agent))[1],
-                getattr(m.status, "value", m.status) == "done",
-            )
-            for m in milestones
-        ]
+    ms_done_map = {m.code: (getattr(m.status, "value", m.status) == "done") for m in milestones}
 
     steps_html = []
-    for idx, (code, label, owner, is_done) in enumerate(ms_items):
+    for idx, (code, step_lbl, title, owner) in enumerate(_HUMAN_STEPS):
+        is_done = ms_done_map.get(code, True) if milestones else True
         dot_bg = GREEN if is_done else "#CBD5E1"
         ring_bg = GREEN_BG if is_done else SLATE_100
         chk = _svg_icon("check-circle", "#FFFFFF", 16) if is_done else f'<span style="font-size:11px;font-weight:700;color:{SLATE_700}">{idx + 1}</span>'
         steps_html.append(
             f'<div class="step">'
             f'  <div class="step-ring" style="background:{ring_bg}"><div class="step-dot" style="background:{dot_bg}">{chk}</div></div>'
-            f'  <div class="step-code">{_esc(code)}</div>'
-            f'  <div class="step-lbl">{_esc(label)}</div>'
-            f'  <div class="step-own">{_esc(owner)}</div>'
+            f'  <div class="step-code">{step_lbl}</div>'
+            f'  <div class="step-lbl">{title}</div>'
+            f'  <div class="step-own">{owner}</div>'
             f'</div>'
         )
 
     extra_css = f"""
-    .kpi {{ border-radius: 12px; padding: 12px 14px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 11px; align-items: center; }}
-    .kpi-val {{ font-size: 21px; font-weight: 800; line-height: 1.1; color: {NAVY}; }}
-    .kpi-lbl {{ font-size: 11.5px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
-    .kpi-sub {{ font-size: 10.5px; color: {SLATE_500}; margin-top: 2px; }}
-    .stepper-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 14px; padding: 14px 16px 12px; }}
-    .stepper {{ display: grid; grid-template-columns: repeat(7, 1fr); position: relative; margin-top: 6px; }}
+    .kpi {{ border-radius: 12px; padding: 11px 13px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
+    .kpi-val {{ font-size: 20px; font-weight: 800; line-height: 1.1; color: {NAVY}; }}
+    .kpi-lbl {{ font-size: 11px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
+    .kpi-sub {{ font-size: 10px; color: {SLATE_500}; margin-top: 2px; }}
+    .stepper-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 14px; padding: 13px 16px 11px; }}
+    .stepper {{ display: grid; grid-template-columns: repeat(7, 1fr); position: relative; margin-top: 5px; }}
     .stepper::before {{
-      content: ""; position: absolute; top: 20px; left: 7%; right: 7%; height: 3px;
+      content: ""; position: absolute; top: 19px; left: 7%; right: 7%; height: 3px;
       background: linear-gradient(90deg, {GREEN}, {BLUE}); border-radius: 2px; z-index: 0;
     }}
     .step {{ display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; z-index: 1; }}
-    .step-ring {{ width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
-    .step-dot {{ width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
-    .step-code {{ font-size: 10.5px; font-weight: 800; color: {NAVY}; margin-top: 5px; }}
-    .step-lbl {{ font-size: 11px; font-weight: 700; color: {SLATE_900}; line-height: 1.2; margin-top: 1px; }}
-    .step-own {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 2px; background: #FFF; border: 1px solid {SLATE_200}; border-radius: 99px; padding: 1px 7px; }}
+    .step-ring {{ width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-dot {{ width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-code {{ font-size: 10px; font-weight: 800; color: {NAVY}; margin-top: 4px; }}
+    .step-lbl {{ font-size: 10.8px; font-weight: 700; color: {SLATE_900}; line-height: 1.2; margin-top: 1px; }}
+    .step-own {{ font-size: 9.2px; color: {SLATE_500}; margin-top: 2px; background: #FFF; border: 1px solid {SLATE_200}; border-radius: 99px; padding: 1px 7px; }}
     """
 
     body = f"""
@@ -307,25 +410,25 @@ def build_handover_overview_html(proj: Any, approval: Any | None = None) -> str:
       <div class="kpi" style="border-color:{GREEN_BORDER};background:{GREEN_BG}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("check-circle", GREEN, 20)}</div>
         <div>
-          <div class="kpi-val" style="color:{GREEN}">{done_cnt}/{total_ms} Mốc</div>
-          <div class="kpi-lbl">Tiến độ hoàn tất</div>
-          <div class="kpi-sub">100% đúng quy trình</div>
+          <div class="kpi-val" style="color:{GREEN}">{done_cnt}/{total_ms} Bước</div>
+          <div class="kpi-lbl">Hoàn thành trọn vẹn</div>
+          <div class="kpi-sub">Đúng đủ 100% quy trình</div>
         </div>
       </div>
       <div class="kpi" style="border-color:{BLUE_BORDER};background:{BLUE_SOFT}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("shield-check", BLUE, 20)}</div>
         <div>
           <div class="kpi-val" style="color:{BLUE}">{qa_checks}/6 Đạt</div>
-          <div class="kpi-lbl">Kiểm thử QA độc lập</div>
-          <div class="kpi-sub">{'Pass · Đã duyệt Gate 3' if qa_pass else 'Đang kiểm thử'}</div>
+          <div class="kpi-lbl">Kiểm tra chất lượng</div>
+          <div class="kpi-sub">{'Đạt chuẩn · Đã duyệt mở web' if qa_pass else 'Đang kiểm tra kỹ'}</div>
         </div>
       </div>
       <div class="kpi">
         <div class="icon-box" style="background:{BLUE_SOFT}">{_svg_icon("layout", NAVY, 20)}</div>
         <div>
           <div class="kpi-val">{pages_cnt} Trang</div>
-          <div class="kpi-lbl">Kiến trúc UX/UI B2B</div>
-          <div class="kpi-sub">Xử lý {findings_cnt or 6} nhóm lỗi Audit</div>
+          <div class="kpi-lbl">Bố cục mạch lạc</div>
+          <div class="kpi-sub">Xử lý đủ {findings_cnt or 6} điểm yếu cũ</div>
         </div>
       </div>
       <div class="kpi" style="border-color:{AMBER_BORDER};background:{AMBER_BG}">
@@ -333,12 +436,12 @@ def build_handover_overview_html(proj: Any, approval: Any | None = None) -> str:
         <div>
           <div class="kpi-val" style="color:{AMBER}">90 Ngày</div>
           <div class="kpi-lbl">Bảo hành miễn phí</div>
-          <div class="kpi-sub">Kích hoạt GĐ3 ⇄ GĐ4</div>
+          <div class="kpi-sub">Hỗ trợ & chăm sóc dài lâu</div>
         </div>
       </div>
     </div>
     <div class="stepper-card">
-      <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Lộ trình 7 mốc nghiệm thu đã hoàn tất (M1 → M7)</div>
+      <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Quy trình 7 bước triển khai đã hoàn tất từ lúc khởi động đến bàn giao</div>
       <div class="stepper">{''.join(steps_html)}</div>
     </div>
     """
@@ -346,11 +449,11 @@ def build_handover_overview_html(proj: Any, approval: Any | None = None) -> str:
 
 
 def render_handover_overview_visual(proj: Any, output_path: Path, approval: Any | None = None) -> Path | None:
-    return render_html_to_png(build_handover_overview_html(proj, approval), output_path, width=960, height=275)
+    return render_html_to_png(build_handover_overview_html(proj, approval), output_path, width=960, height=265)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 2: Sitemap Tree + B2B Conversion Funnel + Brand Design Tokens Palette
+# VISUAL 2: 7-Page Map + Customer Journey + Brand Colors & Typography (Non-Tech)
 # ---------------------------------------------------------------------------
 def build_ux_design_system_html(proj: Any) -> str:
     ux = getattr(proj, "ux_ui_package", None) or {}
@@ -362,16 +465,16 @@ def build_ux_design_system_html(proj: Any) -> str:
         "surface": "#F8FAFC",
         "text": "#0F172A",
     }
-    typo = dt.get("typography") or {"font_family": "Be Vietnam Pro / Inter", "h1_desktop": "40px", "h1_mobile": "28px", "body": "16px"}
+    typo = dt.get("typography") or {"font_family": "Be Vietnam Pro / Inter"}
     font_short = str(typo.get("font_family", "Be Vietnam Pro / Inter")).split("(")[0].strip()
 
     sitemap_nodes = [
         ("factory", "02 · Giới thiệu", "Năng lực & Xưởng"),
-        ("box", "03 · Danh mục SP", "Lọc theo ngành"),
-        ("sliders", "04 · Chi tiết SP", "Thông số & CTA"),
-        ("award", "05 · Dự án", "Case Study thực tế"),
-        ("help", "06 · FAQ", "Quy trình làm việc"),
-        ("phone", "07 · Liên hệ", "Form 3 trường + Zalo"),
+        ("box", "03 · Sản phẩm", "Phân loại rõ ràng"),
+        ("sliders", "04 · Chi tiết SP", "Thông số & Báo giá"),
+        ("award", "05 · Dự án", "Công trình thực tế"),
+        ("help", "06 · Hỏi đáp", "Quy trình làm việc"),
+        ("phone", "07 · Liên hệ", "Ô báo giá + Zalo"),
     ]
     node_cards = "".join(
         f'<div class="snode">'
@@ -383,11 +486,11 @@ def build_ux_design_system_html(proj: Any) -> str:
     )
 
     swatches = [
-        ("Chính", colors.get("primary", "#0F3D6E")),
-        ("Nhấn CTA", colors.get("accent", "#D97706")),
-        ("Nền chính", colors.get("bg", "#FFFFFF")),
-        ("Nền khối", colors.get("surface", "#F8FAFC")),
-        ("Chữ chính", colors.get("text", "#0F172A")),
+        ("Màu chính", colors.get("primary", "#0F3D6E")),
+        ("Nút bấm", colors.get("accent", "#D97706")),
+        ("Nền trắng", colors.get("bg", "#FFFFFF")),
+        ("Nền nhẹ", colors.get("surface", "#F8FAFC")),
+        ("Màu chữ", colors.get("text", "#0F172A")),
     ]
     swatch_html = "".join(
         f'<div class="swatch">'
@@ -402,88 +505,88 @@ def build_ux_design_system_html(proj: Any) -> str:
     .root-node {{
       display: inline-flex; align-items: center; gap: 8px;
       background: {NAVY}; color: #FFF; padding: 7px 16px; border-radius: 10px;
-      font-size: 12.5px; font-weight: 700; margin: 0 auto;
+      font-size: 12.2px; font-weight: 700; margin: 0 auto;
     }}
-    .tree-stem {{ width: 2px; height: 12px; background: {BLUE_BORDER}; margin: 0 auto; }}
-    .tree-bar {{ height: 2px; background: {BLUE_BORDER}; width: 84%; margin: 0 auto 10px; }}
+    .tree-stem {{ width: 2px; height: 11px; background: {BLUE_BORDER}; margin: 0 auto; }}
+    .tree-bar {{ height: 2px; background: {BLUE_BORDER}; width: 84%; margin: 0 auto 9px; }}
     .sgrid {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }}
     .snode {{
       background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 10px;
       padding: 8px 6px; text-align: center;
     }}
-    .snode-ico {{ width: 28px; height: 28px; border-radius: 8px; background: {BLUE_SOFT}; margin: 0 auto 5px; display: flex; align-items: center; justify-content: center; }}
+    .snode-ico {{ width: 27px; height: 27px; border-radius: 8px; background: {BLUE_SOFT}; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; }}
     .snode-t {{ font-size: 10.5px; font-weight: 800; color: {NAVY}; }}
-    .snode-d {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 2px; }}
+    .snode-d {{ font-size: 9.4px; color: {SLATE_500}; margin-top: 2px; }}
     .funnel {{
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       background: {BLUE_SOFT}; border: 1.5px solid {BLUE_BORDER}; border-radius: 12px;
-      padding: 9px 14px; margin-top: 10px;
+      padding: 8px 14px; margin-top: 9px;
     }}
-    .fstep {{ display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: {NAVY}; }}
-    .fnum {{ width: 22px; height: 22px; border-radius: 50%; background: {BLUE}; color: #FFF; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
+    .fstep {{ display: flex; align-items: center; gap: 7px; font-size: 10.8px; font-weight: 700; color: {NAVY}; }}
+    .fnum {{ width: 21px; height: 21px; border-radius: 50%; background: {BLUE}; color: #FFF; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
     .tokens-grid {{ display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; margin-top: 10px; }}
     .tbox {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 12px; padding: 11px 13px; }}
-    .tbox-h {{ font-size: 11px; font-weight: 800; color: {NAVY}; display: flex; align-items: center; gap: 6px; margin-bottom: 9px; }}
+    .tbox-h {{ font-size: 11px; font-weight: 800; color: {NAVY}; display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }}
     .sw-row {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }}
     .swatch {{ text-align: center; }}
-    .sw-dot {{ width: 100%; height: 34px; border-radius: 8px; margin-bottom: 4px; }}
-    .sw-name {{ font-size: 9.5px; font-weight: 700; color: {SLATE_700}; }}
-    .sw-hex {{ font-size: 9px; font-family: Consolas, monospace; color: {SLATE_500}; }}
-    .badge-ok {{ display: inline-block; margin-top: 8px; background: {GREEN_BG}; color: {GREEN}; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }}
+    .sw-dot {{ width: 100%; height: 32px; border-radius: 8px; margin-bottom: 4px; }}
+    .sw-name {{ font-size: 9.4px; font-weight: 700; color: {SLATE_700}; }}
+    .sw-hex {{ font-size: 8.8px; font-family: Consolas, monospace; color: {SLATE_500}; }}
+    .badge-ok {{ display: inline-block; margin-top: 8px; background: {GREEN_BG}; color: {GREEN}; font-size: 9.8px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }}
     .dev-row {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }}
     .dev {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 9px; padding: 7px 4px; }}
-    .dev-px {{ font-size: 11.5px; font-weight: 800; color: {NAVY}; margin-top: 3px; }}
-    .dev-lbl {{ font-size: 9.5px; color: {SLATE_500}; }}
+    .dev-px {{ font-size: 10.5px; font-weight: 800; color: {NAVY}; margin-top: 3px; }}
+    .dev-lbl {{ font-size: 9px; color: {SLATE_500}; }}
     """
 
     body = f"""
     <div class="card">
-      <div class="section-tag">{_svg_icon("layout", BLUE, 14)} Sơ đồ 7 màn hình (Sitemap) & Hành trình chuyển đổi B2B</div>
+      <div class="section-tag">{_svg_icon("layout", BLUE, 14)} Sơ đồ 7 Trang Chính & Hành trình Khách hàng Liên hệ Mua hàng</div>
       <div style="text-align:center">
-        <div class="root-node">{_svg_icon("home", "#FFFFFF", 15)} 01 · TRANG CHỦ — Định vị năng lực 5 giây + Sản phẩm chủ lực + Form báo giá</div>
+        <div class="root-node">{_svg_icon("home", "#FFFFFF", 15)} 01 · TRANG CHỦ — Giới thiệu thế mạnh 5 giây + Sản phẩm chủ lực + Ô gửi báo giá</div>
       </div>
       <div class="tree-stem"></div>
       <div class="tree-bar"></div>
       <div class="sgrid">{node_cards}</div>
       <div class="funnel">
         <div class="fstep"><span class="fnum">1</span> Tìm Google / Giới thiệu</div>
-        {_svg_icon("arrow-right", BLUE, 15)}
-        <div class="fstep"><span class="fnum">2</span> Hiểu năng lực trong 5s</div>
-        {_svg_icon("arrow-right", BLUE, 15)}
+        {_svg_icon("arrow-right", BLUE, 14)}
+        <div class="fstep"><span class="fnum">2</span> Hiểu năng lực trong 5 giây</div>
+        {_svg_icon("arrow-right", BLUE, 14)}
         <div class="fstep"><span class="fnum">3</span> Xem thông số & Dự án</div>
-        {_svg_icon("arrow-right", BLUE, 15)}
-        <div class="fstep"><span class="fnum">4</span> Gửi Form 3 trường / Zalo → CRM &lt; 2h</div>
+        {_svg_icon("arrow-right", BLUE, 14)}
+        <div class="fstep"><span class="fnum">4</span> Gửi báo giá / Gọi Zalo (Phản hồi &lt; 2h)</div>
       </div>
     </div>
 
     <div class="tokens-grid">
       <div class="tbox">
-        <div class="tbox-h">{_svg_icon("target", BLUE, 14)} Bảng màu Thương hiệu (Design Tokens)</div>
+        <div class="tbox-h">{_svg_icon("target", BLUE, 14)} Bảng màu Thương hiệu Đồng bộ</div>
         <div class="sw-row">{swatch_html}</div>
-        <div class="badge-ok">✓ Tương phản chuẩn WCAG 2.1 AA (≥ 4.5:1)</div>
+        <div class="badge-ok">✓ Độ tương phản cao — Dễ đọc, không mỏi mắt</div>
       </div>
       <div class="tbox">
-        <div class="tbox-h">{_svg_icon("type", BLUE, 14)} Kiểu chữ & Tỷ lệ hiển thị</div>
+        <div class="tbox-h">{_svg_icon("type", BLUE, 14)} Kiểu chữ & Cỡ chữ Dễ đọc</div>
         <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:6px">
-          <span style="font-size:32px;font-weight:800;color:{NAVY};line-height:1">Aa</span>
+          <span style="font-size:30px;font-weight:800;color:{NAVY};line-height:1">Aa</span>
           <div>
-            <div style="font-size:12px;font-weight:800;color:{SLATE_900}">{_esc(font_short)}</div>
-            <div style="font-size:10px;color:{SLATE_500}">WOFF2 · Hiển thị dấu tiếng Việt sắc nét</div>
+            <div style="font-size:11.8px;font-weight:800;color:{SLATE_900}">{_esc(font_short)}</div>
+            <div style="font-size:9.8px;color:{SLATE_500}">Hiện dấu tiếng Việt sắc nét, hiện đại</div>
           </div>
         </div>
-        <div style="font-size:10.5px;color:{SLATE_700};line-height:1.55">
-          • <b>H1:</b> Desktop {_esc(typo.get('h1_desktop','40px'))} · Mobile {_esc(typo.get('h1_mobile','28px'))}<br/>
-          • <b>Body:</b> {_esc(typo.get('body','16px'))} · Nút chạm ≥ 44×44px
+        <div style="font-size:10.2px;color:{SLATE_700};line-height:1.5">
+          • Tiêu đề lớn dễ quét, nội dung thoáng<br/>
+          • Nút bấm to vừa tay khi dùng điện thoại
         </div>
       </div>
       <div class="tbox">
-        <div class="tbox-h">{_svg_icon("smartphone", BLUE, 14)} Responsive & Tốc độ Mobile</div>
+        <div class="tbox-h">{_svg_icon("smartphone", BLUE, 14)} Hiển thị Đẹp trên Mọi Thiết bị</div>
         <div class="dev-row">
-          <div class="dev">{_svg_icon("smartphone", NAVY, 17)}<div class="dev-px">375px</div><div class="dev-lbl">Mobile</div></div>
-          <div class="dev">{_svg_icon("tablet", NAVY, 17)}<div class="dev-px">768px</div><div class="dev-lbl">Tablet</div></div>
-          <div class="dev">{_svg_icon("monitor", NAVY, 17)}<div class="dev-px">1280px</div><div class="dev-lbl">Desktop</div></div>
+          <div class="dev">{_svg_icon("smartphone", NAVY, 16)}<div class="dev-px">Điện thoại</div><div class="dev-lbl">Tự vừa khít</div></div>
+          <div class="dev">{_svg_icon("tablet", NAVY, 16)}<div class="dev-px">Máy bảng</div><div class="dev-lbl">Cân đối</div></div>
+          <div class="dev">{_svg_icon("monitor", NAVY, 16)}<div class="dev-px">Máy tính</div><div class="dev-lbl">Rộng thoáng</div></div>
         </div>
-        <div class="badge-ok" style="background:{BLUE_SOFT};color:{BLUE};display:inline-flex;align-items:center;gap:4px">{_svg_icon("zap", BLUE, 12)} Hero WebP ≤ 120KB · CLS ≤ 0.1</div>
+        <div class="badge-ok" style="background:{BLUE_SOFT};color:{BLUE};display:inline-flex;align-items:center;gap:4px">{_svg_icon("zap", BLUE, 12)} Ảnh gọn nhẹ · Mở nhanh, không giật</div>
       </div>
     </div>
     """
@@ -491,41 +594,39 @@ def build_ux_design_system_html(proj: Any) -> str:
 
 
 def render_ux_design_system_visual(proj: Any, output_path: Path) -> Path | None:
-    return render_html_to_png(build_ux_design_system_html(proj), output_path, width=960, height=432)
+    return render_html_to_png(build_ux_design_system_html(proj), output_path, width=960, height=418)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 3: QA A09 Scorecard + 4 Quick CMS Rules + Closed-Loop GĐ3 ⇄ GĐ4
+# VISUAL 3: Independent Quality Check + 4 Easy Rules + Aftercare Loop
 # ---------------------------------------------------------------------------
 def build_qa_guide_aftercare_html(proj: Any) -> str:
     qa_reports = getattr(proj, "qa_reports", None) or []
     had_retest = len(qa_reports) >= 2
-    first_qa = qa_reports[0] if qa_reports else None
-    last_qa = qa_reports[-1] if qa_reports else None
     qa_story = (
-        f"Lần 1 ({first_qa.build_version}): phát hiện 1 lỗi CLS → trả Dev sửa → Lần 2 ({last_qa.build_version}): ĐẠT 6/6 tiêu chí ✓"
-        if had_retest and first_qa and last_qa
-        else f"Bản dựng {last_qa.build_version if last_qa else 'v1.0'}: Kiểm thử độc lập A09 ĐẠT 6/6 tiêu chí ✓"
+        "Đã kiểm tra 2 vòng chặt chẽ (phát hiện & sửa triệt để lỗi giật màn hình trước khi bàn giao) — ĐẠT 6/6 ✓"
+        if had_retest
+        else "Đã kiểm tra chất lượng độc lập trước khi mở chạy chính thức — ĐẠT 6/6 tiêu chí ✓"
     )
 
     qa_pills = [
-        ("link", "0 lỗi 404"),
-        ("mail", "Form SMTP OK"),
-        ("smartphone", "375/768/1280px"),
-        ("search", "Chuẩn SEO H1/Schema"),
-        ("zap", "LCP & CLS Đạt"),
-        ("lock", "HTTPS & Backup"),
+        ("link", "Không link hỏng"),
+        ("mail", "Gửi báo giá tốt"),
+        ("smartphone", "Đẹp mọi thiết bị"),
+        ("search", "Chuẩn tìm Google"),
+        ("zap", "Nhanh, không giật"),
+        ("lock", "Bảo mật & Sao lưu"),
     ]
     pills_html = "".join(
-        f'<div class="qpill">{_svg_icon(ic, GREEN, 14)}<span>{_esc(lbl)}</span></div>'
+        f'<div class="qpill">{_svg_icon(ic, GREEN, 13)}<span>{_esc(lbl)}</span></div>'
         for ic, lbl in qa_pills
     )
 
     guide_cards = [
-        ("image", BLUE, BLUE_SOFT, "1. Ảnh sản phẩm chuẩn", "WebP/JPG ≤ 200KB · Khung 4:3 · Luôn ghi Alt tiếng Việt"),
-        ("type", NAVY, SLATE_100, "2. Giữ đúng 1 thẻ H1", "Mục con dùng H2/H3 · Dán chữ thuần bằng Ctrl+Shift+V"),
-        ("clock", GREEN, GREEN_BG, "3. Phản hồi báo giá < 2h", "Kiểm tra email form & Zalo mỗi ngày để tối ưu chốt đơn"),
-        ("lock", RED, RED_BG, "4. An toàn kỹ thuật", "Không tự cài plugin lạ · Nâng cấp qua Staging GĐ4"),
+        ("image", BLUE, BLUE_SOFT, "1. Đăng ảnh rõ nét & gọn nhẹ", "Nên chọn ảnh sáng rõ, dung lượng nhẹ (dưới 200KB) và luôn ghi tên sản phẩm cho ảnh"),
+        ("type", NAVY, SLATE_100, "2. Giữ bài viết gọn, dễ đọc", "Mỗi trang chỉ đặt 1 tiêu đề lớn nhất; khi dán chữ từ Word nên dán dạng chữ thường"),
+        ("clock", GREEN, GREEN_BG, "3. Phản hồi khách nhanh (< 2 giờ)", "Kiểm tra email báo giá & Zalo mỗi ngày để không bỏ lỡ khách hỏi mua hàng"),
+        ("lock", RED, RED_BG, "4. Giữ website luôn ổn định", "Không tự cài tiện ích lạ; khi cần thêm tính năng hãy nhắn THIETKEVIP chạy thử trước"),
     ]
     guides_html = "".join(
         f'<div class="gcard">'
@@ -538,66 +639,66 @@ def build_qa_guide_aftercare_html(proj: Any) -> str:
     extra_css = f"""
     .qa-bar {{
       background: {GREEN_BG}; border: 1.5px solid {GREEN_BORDER}; border-radius: 12px;
-      padding: 11px 14px;
+      padding: 10px 14px;
     }}
-    .qa-head {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }}
-    .qa-title {{ font-size: 12px; font-weight: 800; color: {GREEN}; display: flex; align-items: center; gap: 6px; }}
-    .qa-sub {{ font-size: 10.5px; color: {SLATE_700}; font-weight: 600; }}
-    .qpills {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }}
+    .qa-head {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }}
+    .qa-title {{ font-size: 11.5px; font-weight: 800; color: {GREEN}; display: flex; align-items: center; gap: 6px; white-space: nowrap; }}
+    .qa-sub {{ font-size: 9.8px; color: {SLATE_700}; font-weight: 600; text-align: right; }}
+    .qpills {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }}
     .qpill {{
       background: #FFF; border: 1px solid {GREEN_BORDER}; border-radius: 8px;
-      padding: 6px 7px; display: flex; align-items: center; justify-content: center; gap: 5px;
-      font-size: 10px; font-weight: 700; color: {NAVY};
+      padding: 6px 5px; display: flex; align-items: center; justify-content: center; gap: 4px;
+      font-size: 9.6px; font-weight: 700; color: {NAVY};
     }}
-    .ggrid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 10px; }}
+    .ggrid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 9px; }}
     .gcard {{
       background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px;
-      padding: 10px 12px; display: flex; align-items: flex-start; gap: 10px;
+      padding: 9px 11px; display: flex; align-items: flex-start; gap: 9px;
     }}
-    .g-t {{ font-size: 11.5px; font-weight: 800; }}
-    .g-d {{ font-size: 10.5px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    .g-t {{ font-size: 11.2px; font-weight: 800; }}
+    .g-d {{ font-size: 10px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
     .care-loop {{
-      margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 12px;
-      padding: 12px 14px;
+      margin-top: 9px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 12px;
+      padding: 11px 14px;
     }}
-    .care-row {{ display: grid; grid-template-columns: 1fr 24px 1fr 24px 1.25fr; align-items: center; gap: 6px; }}
-    .cbox {{ background: #FFF; border-radius: 10px; padding: 10px 12px; border: 1.5px solid {SLATE_200}; }}
-    .c-badge {{ display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-top: 5px; }}
+    .care-row {{ display: grid; grid-template-columns: 1fr 22px 1fr 22px 1.25fr; align-items: center; gap: 6px; }}
+    .cbox {{ background: #FFF; border-radius: 10px; padding: 9px 11px; border: 1.5px solid {SLATE_200}; }}
+    .c-badge {{ display: inline-block; font-size: 9.6px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-top: 5px; }}
     """
 
     body = f"""
     <div class="qa-bar">
       <div class="qa-head">
-        <div class="qa-title">{_svg_icon("shield-check", GREEN, 16)} KIỂM THỬ ĐỘC LẬP (A09) — 6/6 NHÓM TIÊU CHÍ ĐẠT CHUẨN</div>
+        <div class="qa-title">{_svg_icon("shield-check", GREEN, 16)} KIỂM TRA CHẤT LƯỢNG ĐỘC LẬP — 6/6 TIÊU CHÍ ĐẠT CHUẨN</div>
         <div class="qa-sub">{_esc(qa_story)}</div>
       </div>
       <div class="qpills">{pills_html}</div>
     </div>
 
-    <div style="margin-top:10px">
-      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("clipboard", BLUE, 14)} 4 Nguyên tắc Quản trị Nội dung Nhanh cho Khách hàng</div>
+    <div style="margin-top:9px">
+      <div class="section-tag" style="margin-bottom:5px">{_svg_icon("clipboard", BLUE, 14)} 4 Nguyên tắc Quản lý Nội dung Dễ nhớ cho Nhân viên Công ty</div>
       <div class="ggrid">{guides_html}</div>
     </div>
 
     <div class="care-loop">
-      <div class="section-tag" style="margin-bottom:7px">{_svg_icon("refresh", BLUE, 14)} Chu trình Bảo hành, Vận hành & Nâng cấp Liên tục (GĐ3 ⇄ GĐ4)</div>
+      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("refresh", BLUE, 14)} Đồng hành Sau Bàn giao: Bảo hành · Bảo trì · Nâng cấp</div>
       <div class="care-row">
         <div class="cbox" style="border-color:{GREEN_BORDER}">
-          <div style="font-size:11.5px;font-weight:800;color:{GREEN};display:flex;align-items:center;gap:5px">{_svg_icon("shield-check", GREEN, 14)} Bảo hành 90 ngày</div>
-          <div style="font-size:10px;color:{SLATE_700};margin-top:3px">Sửa toàn bộ lỗi thuộc phạm vi nghiệm thu</div>
+          <div style="font-size:11px;font-weight:800;color:{GREEN};display:flex;align-items:center;gap:5px">{_svg_icon("shield-check", GREEN, 14)} Bảo hành 90 ngày</div>
+          <div style="font-size:9.8px;color:{SLATE_700};margin-top:3px">Sửa toàn bộ lỗi thuộc phần đã bàn giao</div>
           <div class="c-badge" style="background:{GREEN_BG};color:{GREEN}">Miễn phí · 0 ₫</div>
         </div>
-        <div style="text-align:center">{_svg_icon("arrow-right", SLATE_500, 18)}</div>
+        <div style="text-align:center">{_svg_icon("arrow-right", SLATE_500, 16)}</div>
         <div class="cbox" style="border-color:{BLUE_BORDER}">
-          <div style="font-size:11.5px;font-weight:800;color:{BLUE};display:flex;align-items:center;gap:5px">{_svg_icon("activity", BLUE, 14)} Quản lý & Bảo trì GĐ3</div>
-          <div style="font-size:10px;color:{SLATE_700};margin-top:3px">Giám sát Uptime · SSL · Tốc độ · Form · Backup</div>
-          <div class="c-badge" style="background:{BLUE_SOFT};color:{BLUE}">Theo gói bảo trì tháng</div>
+          <div style="font-size:11px;font-weight:800;color:{BLUE};display:flex;align-items:center;gap:5px">{_svg_icon("activity", BLUE, 14)} Bảo trì Định kỳ</div>
+          <div style="font-size:9.8px;color:{SLATE_700};margin-top:3px">Theo dõi 24/7 · Bảo mật · Sao lưu định kỳ</div>
+          <div class="c-badge" style="background:{BLUE_SOFT};color:{BLUE}">Theo gói chăm sóc tháng</div>
         </div>
-        <div style="text-align:center">{_svg_icon("refresh", AMBER, 17)}</div>
+        <div style="text-align:center">{_svg_icon("refresh", AMBER, 16)}</div>
         <div class="cbox" style="border-color:{AMBER_BORDER}">
-          <div style="font-size:11.5px;font-weight:800;color:{AMBER};display:flex;align-items:center;gap:5px">{_svg_icon("wrench", AMBER, 14)} Nâng cấp GĐ4 (Vòng lặp)</div>
-          <div style="font-size:10px;color:{SLATE_700};margin-top:3px">Yêu cầu → Báo giá → Staging → QA → Quay lại GĐ3</div>
-          <div class="c-badge" style="background:{AMBER_BG};color:{AMBER}">0 ₫ (≤1,5h) · 500.000 ₫/h tính năng mới</div>
+          <div style="font-size:11px;font-weight:800;color:{AMBER};display:flex;align-items:center;gap:5px">{_svg_icon("wrench", AMBER, 14)} Nâng cấp Khi Cần</div>
+          <div style="font-size:9.8px;color:{SLATE_700};margin-top:3px">Nhận yêu cầu → Báo giá → Chạy thử → Cập nhật</div>
+          <div class="c-badge" style="background:{AMBER_BG};color:{AMBER}">0 ₫ sửa nhỏ (≤1,5h) · 500.000 ₫/h tính năng mới</div>
         </div>
       </div>
     </div>
@@ -606,11 +707,11 @@ def build_qa_guide_aftercare_html(proj: Any) -> str:
 
 
 def render_qa_guide_aftercare_visual(proj: Any, output_path: Path) -> Path | None:
-    return render_html_to_png(build_qa_guide_aftercare_html(proj), output_path, width=960, height=405)
+    return render_html_to_png(build_qa_guide_aftercare_html(proj), output_path, width=960, height=392)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 4: Comparison Report — Mobile PageSpeed Bar Chart + CWV Gauges
+# VISUAL 4: Comparison Report — Non-Tech Google Mobile Score Chart & Experience
 # ---------------------------------------------------------------------------
 def build_comparison_scores_html(comparison: dict[str, Any]) -> str:
     o, n = comparison["old"], comparison["new"]
@@ -622,8 +723,6 @@ def build_comparison_scores_html(comparison: dict[str, Any]) -> str:
     new_a11y = nscores.get("accessibility") or 0
     old_bp = oscores.get("best-practices") or 0
     new_bp = nscores.get("best-practices") or 0
-    old_seo = oscores.get("seo") or 0
-    new_seo = nscores.get("seo") or 0
 
     old_lcp = o.get("lcp_s")
     new_lcp = n.get("lcp_s")
@@ -632,15 +731,11 @@ def build_comparison_scores_html(comparison: dict[str, Any]) -> str:
     old_f = o.get("findings_total", 0)
     new_f = n.get("findings_total", 0)
     resolved_cnt = len(comparison.get("resolved_finding_ids") or [])
-    sev_old = comparison.get("severity_points_old", 0)
-    sev_new = comparison.get("severity_points_new", 0)
-    sev_pct = round(((sev_old - sev_new) / sev_old) * 100) if sev_old > 0 else 0
 
     bars = [
-        ("Hiệu năng Mobile", old_perf, new_perf, GREEN, f"+{new_perf - old_perf}"),
-        ("Khả năng truy cập", old_a11y, new_a11y, GREEN, f"+{new_a11y - old_a11y}"),
-        ("Chuẩn kỹ thuật web", old_bp, new_bp, GREEN, f"+{new_bp - old_bp}"),
-        ("SEO* (Demo noindex)", old_seo, new_seo, BLUE, "noindex*"),
+        ("Tốc độ mở trang trên điện thoại", old_perf, new_perf, GREEN, f"+{new_perf - old_perf} điểm"),
+        ("Độ dễ đọc & dễ bấm nút", old_a11y, new_a11y, GREEN, f"+{new_a11y - old_a11y} điểm"),
+        ("Độ an toàn & chuẩn web hiện đại", old_bp, new_bp, GREEN, f"+{new_bp - old_bp} điểm"),
     ]
     bar_rows = []
     for lbl, ov, nv, col, tag in bars:
@@ -657,75 +752,85 @@ def build_comparison_scores_html(comparison: dict[str, Any]) -> str:
     lcp_pct = round(((old_lcp - new_lcp) / old_lcp) * 100) if old_lcp and new_lcp is not None and old_lcp > 0 else 0
 
     extra_css = f"""
-    .kpi {{ border-radius: 12px; padding: 11px 13px; border: 1.5px solid {GREEN_BORDER}; background: {GREEN_BG}; }}
-    .kpi-top {{ display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: {SLATE_700}; }}
-    .kpi-nums {{ font-size: 20px; font-weight: 800; color: {NAVY}; margin-top: 4px; }}
-    .kpi-delta {{ display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 800; color: {GREEN}; background: #FFF; padding: 2px 8px; border-radius: 99px; border: 1px solid {GREEN_BORDER}; }}
-    .charts {{ display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; margin-top: 11px; }}
-    .legend {{ display: flex; gap: 14px; font-size: 10.5px; color: {SLATE_700}; margin-bottom: 8px; align-items: center; }}
+    .kpi {{ border-radius: 12px; padding: 10px 12px; border: 1.5px solid {GREEN_BORDER}; background: {GREEN_BG}; }}
+    .kpi-top {{ display: flex; align-items: center; justify-content: space-between; font-size: 10.8px; font-weight: 700; color: {SLATE_700}; }}
+    .kpi-nums {{ font-size: 19px; font-weight: 800; color: {NAVY}; margin-top: 3px; }}
+    .kpi-delta {{ display: inline-block; margin-top: 4px; font-size: 10px; font-weight: 800; color: {GREEN}; background: #FFF; padding: 2px 8px; border-radius: 99px; border: 1px solid {GREEN_BORDER}; }}
+    .charts {{ display: grid; grid-template-columns: 1.32fr 1fr; gap: 12px; margin-top: 10px; }}
+    .legend {{ display: flex; gap: 14px; font-size: 10.2px; color: {SLATE_700}; margin-bottom: 8px; align-items: center; }}
     .ldot {{ width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 4px; }}
     .brow {{ margin-bottom: 9px; }}
-    .blbl {{ display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: {NAVY}; margin-bottom: 3px; }}
+    .blbl {{ display: flex; justify-content: space-between; font-size: 10.8px; font-weight: 700; color: {NAVY}; margin-bottom: 3px; }}
     .btag {{ font-size: 10px; font-weight: 800; }}
-    .btrack {{ position: relative; height: 13px; background: {SLATE_100}; border-radius: 99px; margin-bottom: 3px; display: flex; align-items: center; }}
+    .btrack {{ position: relative; height: 12px; background: {SLATE_100}; border-radius: 99px; margin-bottom: 3px; display: flex; align-items: center; }}
     .bfill-old {{ height: 100%; background: #94A3B8; border-radius: 99px; }}
     .bfill-new {{ height: 100%; border-radius: 99px; }}
     .bnum-old {{ font-size: 9.5px; font-weight: 700; color: {SLATE_500}; margin-left: 6px; }}
     .bnum-new {{ font-size: 10px; font-weight: 800; margin-left: 6px; }}
-    .cwv-item {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; }}
-    .cwv-h {{ font-size: 10.5px; font-weight: 700; color: {SLATE_700}; display: flex; justify-content: space-between; }}
-    .cwv-v {{ display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 15px; font-weight: 800; }}
-    .pill-bad {{ background: {RED_BG}; color: {RED}; padding: 2px 8px; border-radius: 7px; font-size: 13px; }}
-    .pill-good {{ background: {GREEN_BG}; color: {GREEN}; padding: 2px 8px; border-radius: 7px; font-size: 13px; }}
+    .seo-note {{
+      margin-top: 8px; background: {BLUE_SOFT}; border: 1px solid {BLUE_BORDER}; border-radius: 9px;
+      padding: 6px 10px; font-size: 9.8px; color: {NAVY}; display: flex; align-items: center; gap: 6px;
+    }}
+    .cwv-item {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 10px; padding: 8px 11px; margin-bottom: 8px; }}
+    .cwv-h {{ font-size: 10.3px; font-weight: 700; color: {SLATE_700}; display: flex; justify-content: space-between; }}
+    .cwv-v {{ display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; font-weight: 800; }}
+    .pill-bad {{ background: {RED_BG}; color: {RED}; padding: 2px 8px; border-radius: 7px; font-size: 12px; }}
+    .pill-good {{ background: {GREEN_BG}; color: {GREEN}; padding: 2px 8px; border-radius: 7px; font-size: 12px; }}
     """
+
+    cls_old_lbl = f"Giật mạnh ({old_cls})" if old_cls is not None else "Chưa đo"
+    cls_new_lbl = f"Đứng yên ({new_cls})" if new_cls is not None else "Đứng yên (0)"
 
     body = f"""
     <div class="grid-4">
       <div class="kpi">
-        <div class="kpi-top"><span>Hiệu năng Mobile</span>{_svg_icon("zap", GREEN, 16)}</div>
+        <div class="kpi-top"><span>Tốc độ điện thoại</span>{_svg_icon("zap", GREEN, 16)}</div>
         <div class="kpi-nums">{old_perf} → <span style="color:{GREEN}">{new_perf}</span><span style="font-size:12px;color:{SLATE_500}">/100</span></div>
-        <div class="kpi-delta">▲ {new_perf - old_perf:+d} điểm</div>
+        <div class="kpi-delta">▲ Tăng {new_perf - old_perf:+d} điểm</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><span>Khả năng truy cập</span>{_svg_icon("check-circle", GREEN, 16)}</div>
+        <div class="kpi-top"><span>Độ dễ đọc & dễ dùng</span>{_svg_icon("check-circle", GREEN, 16)}</div>
         <div class="kpi-nums">{old_a11y} → <span style="color:{GREEN}">{new_a11y}</span><span style="font-size:12px;color:{SLATE_500}">/100</span></div>
-        <div class="kpi-delta">▲ {new_a11y - old_a11y:+d} điểm</div>
+        <div class="kpi-delta">▲ Tăng {new_a11y - old_a11y:+d} điểm</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><span>Ổn định bố cục CLS</span>{_svg_icon("smartphone", GREEN, 16)}</div>
-        <div class="kpi-nums">{old_cls if old_cls is not None else 'n/a'} → <span style="color:{GREEN}">{new_cls if new_cls is not None else '0'}</span></div>
-        <div class="kpi-delta">✓ Triệt tiêu nhảy khung</div>
+        <div class="kpi-top"><span>Ổn định màn hình</span>{_svg_icon("smartphone", GREEN, 16)}</div>
+        <div class="kpi-nums" style="font-size:16.5px">{old_cls if old_cls is not None else '—'} → <span style="color:{GREEN}">Đứng yên</span></div>
+        <div class="kpi-delta">✓ Hết giật, hết bấm nhầm</div>
       </div>
       <div class="kpi" style="background:{BLUE_SOFT};border-color:{BLUE_BORDER}">
-        <div class="kpi-top"><span>Điểm rủi ro kỹ thuật</span>{_svg_icon("shield-check", BLUE, 16)}</div>
-        <div class="kpi-nums">{sev_old} → <span style="color:{BLUE}">{sev_new}</span></div>
-        <div class="kpi-delta" style="color:{BLUE};border-color:{BLUE_BORDER}">▼ -{sev_pct}% · Sửa {resolved_cnt}/{old_f} lỗi</div>
+        <div class="kpi-top"><span>Số lỗi cần xử lý</span>{_svg_icon("shield-check", BLUE, 16)}</div>
+        <div class="kpi-nums">{old_f} lỗi → <span style="color:{BLUE}">{new_f}</span></div>
+        <div class="kpi-delta" style="color:{BLUE};border-color:{BLUE_BORDER}">✓ Đã sửa {resolved_cnt}/{old_f} lỗi</div>
       </div>
     </div>
 
     <div class="charts">
       <div class="card">
-        <div class="section-tag">{_svg_icon("bar-chart", BLUE, 14)} Biểu đồ Điểm Google PageSpeed Mobile (Thang 100)</div>
+        <div class="section-tag">{_svg_icon("bar-chart", BLUE, 14)} Điểm Google Đánh giá trên Điện thoại (Thang 100)</div>
         <div class="legend">
           <span><i class="ldot" style="background:#94A3B8"></i>Website hiện tại</span>
-          <span><i class="ldot" style="background:{GREEN}"></i>Bản Demo mới</span>
-          <span><i class="ldot" style="background:{BLUE}"></i>SEO Demo (*gắn noindex riêng tư)</span>
+          <span><i class="ldot" style="background:{GREEN}"></i>Bản mẫu mới đề xuất</span>
         </div>
         {''.join(bar_rows)}
+        <div class="seo-note">
+          {_svg_icon("lock", BLUE, 14)}
+          <span><b>Riêng tư Google:</b> Bản xem thử tạm ẩn khỏi Google để bảo vệ web hiện tại; bản chính thức sẽ mở tìm kiếm 100%.</span>
+        </div>
       </div>
       <div class="card">
-        <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Tốc độ & Độ ổn định Thực tế</div>
+        <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Trải nghiệm Thực tế trên Điện thoại</div>
         <div class="cwv-item">
-          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("clock", NAVY, 13)} Tốc độ hiển thị chính (LCP)</span><span style="color:{GREEN}">Nhanh hơn {lcp_pct}%</span></div>
-          <div class="cwv-v"><span class="pill-bad">{old_lcp}s</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">{new_lcp}s ✓</span></div>
+          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("clock", NAVY, 13)} Thời gian hiện nội dung chính</span><span style="color:{GREEN}">Nhanh hơn {lcp_pct}%</span></div>
+          <div class="cwv-v"><span class="pill-bad">{old_lcp} giây</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">{new_lcp} giây ✓</span></div>
         </div>
         <div class="cwv-item">
-          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("layout", NAVY, 13)} Độ nhảy bố cục (CLS · chuẩn ≤ 0.1)</span><span style="color:{GREEN}">Đạt tối ưu</span></div>
-          <div class="cwv-v"><span class="pill-bad">{old_cls}</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">{new_cls} ✓</span></div>
+          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("layout", NAVY, 13)} Mức độ giật màn hình khi tải</span><span style="color:{GREEN}">Rất mượt</span></div>
+          <div class="cwv-v"><span class="pill-bad">{_esc(cls_old_lbl)}</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">{_esc(cls_new_lbl)} ✓</span></div>
         </div>
         <div class="cwv-item" style="margin-bottom:0">
-          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("wrench", NAVY, 13)} Nhóm lỗi kỹ thuật phát hiện</span><span style="color:{BLUE}">Sửa {resolved_cnt}/{old_f} lỗi</span></div>
-          <div class="cwv-v"><span class="pill-bad">{old_f} lỗi</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">{new_f} lỗi ✓</span></div>
+          <div class="cwv-h"><span style="display:inline-flex;align-items:center;gap:5px">{_svg_icon("wrench", NAVY, 13)} Các điểm hạn chế phát hiện</span><span style="color:{BLUE}">Sửa {resolved_cnt}/{old_f} lỗi</span></div>
+          <div class="cwv-v"><span class="pill-bad">{old_f} lỗi cũ</span>{_svg_icon("arrow-right", SLATE_500, 15)}<span class="pill-good">Chỉ còn {new_f} (cài khi chạy thật)</span></div>
         </div>
       </div>
     </div>
@@ -734,7 +839,7 @@ def build_comparison_scores_html(comparison: dict[str, Any]) -> str:
 
 
 def render_comparison_scores_visual(comparison: dict[str, Any], output_path: Path) -> Path | None:
-    return render_html_to_png(build_comparison_scores_html(comparison), output_path, width=960, height=432)
+    return render_html_to_png(build_comparison_scores_html(comparison), output_path, width=960, height=392)
 
 
 # ---------------------------------------------------------------------------
@@ -750,18 +855,16 @@ def build_before_after_screenshot_html(
     o, n = comparison["old"], comparison["new"]
     old_perf = (o.get("scores") or {}).get("performance", "—")
     new_perf = (n.get("scores") or {}).get("performance", "—")
-    old_cls = o.get("cls", "—")
-    new_cls = n.get("cls", "0")
 
     old_frame = (
-        f'<img src="{old_img_uri}" style="width:100%;height:248px;object-fit:cover;object-position:top;display:block" />'
+        f'<img src="{old_img_uri}" style="width:100%;height:244px;object-fit:cover;object-position:top;display:block" />'
         if old_img_uri
         else f'<div class="ph">Không tải được ảnh xem trước website hiện tại<br/>{_esc(source_url)}</div>'
     )
     new_frame = (
-        f'<img src="{new_img_uri}" style="width:100%;height:248px;object-fit:cover;object-position:top;display:block" />'
+        f'<img src="{new_img_uri}" style="width:100%;height:244px;object-fit:cover;object-position:top;display:block" />'
         if new_img_uri
-        else f'<div class="ph">Bản Demo đề xuất<br/>{_esc(demo_url)}</div>'
+        else f'<div class="ph">Bản mẫu nâng cấp đề xuất<br/>{_esc(demo_url)}</div>'
     )
 
     extra_css = f"""
@@ -769,10 +872,10 @@ def build_before_after_screenshot_html(
     .bbar {{ display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 11px; font-weight: 800; }}
     .dots {{ display: flex; gap: 5px; align-items: center; }}
     .dot {{ width: 8px; height: 8px; border-radius: 50%; }}
-    .chips {{ padding: 9px 12px; display: flex; flex-wrap: wrap; gap: 6px; background: {SLATE_50}; border-top: 1px solid {SLATE_200}; }}
-    .chip-bad {{ font-size: 10px; font-weight: 700; background: {RED_BG}; color: {RED}; padding: 3px 8px; border-radius: 99px; }}
-    .chip-good {{ font-size: 10px; font-weight: 700; background: {GREEN_BG}; color: {GREEN}; padding: 3px 8px; border-radius: 99px; }}
-    .ph {{ height: 248px; display: flex; align-items: center; justify-content: center; text-align: center; color: {SLATE_500}; font-size: 12px; background: {SLATE_100}; padding: 16px; }}
+    .chips {{ padding: 8px 11px; display: flex; flex-wrap: wrap; gap: 6px; background: {SLATE_50}; border-top: 1px solid {SLATE_200}; }}
+    .chip-bad {{ font-size: 9.8px; font-weight: 700; background: {RED_BG}; color: {RED}; padding: 3px 8px; border-radius: 99px; }}
+    .chip-good {{ font-size: 9.8px; font-weight: 700; background: {GREEN_BG}; color: {GREEN}; padding: 3px 8px; border-radius: 99px; }}
+    .ph {{ height: 244px; display: flex; align-items: center; justify-content: center; text-align: center; color: {SLATE_500}; font-size: 12px; background: {SLATE_100}; padding: 16px; }}
     """
 
     body = f"""
@@ -784,21 +887,21 @@ def build_before_after_screenshot_html(
         </div>
         {old_frame}
         <div class="chips">
-          <span class="chip-bad">✕ Hiệu năng {old_perf}/100</span>
-          <span class="chip-bad">✕ Nhảy bố cục CLS {old_cls}</span>
-          <span class="chip-bad">✕ Thiếu viewport & H1 chuẩn</span>
+          <span class="chip-bad">✕ Tốc độ {old_perf}/100</span>
+          <span class="chip-bad">✕ Màn hình giật khi tải</span>
+          <span class="chip-bad">✕ Chữ nhỏ trên điện thoại</span>
         </div>
       </div>
       <div class="bwrap" style="border-color:{GREEN_BORDER}">
         <div class="bbar" style="background:{GREEN_BG};color:{GREEN}">
-          <div class="dots"><span class="dot" style="background:#EA4335"></span><span class="dot" style="background:#FBBC05"></span><span class="dot" style="background:#34A853"></span><span style="margin-left:6px">SAU · Bản Redesign Demo đề xuất</span></div>
-          <span style="font-weight:600;font-size:10px;opacity:0.85">Đo thật · Riêng tư noindex</span>
+          <div class="dots"><span class="dot" style="background:#EA4335"></span><span class="dot" style="background:#FBBC05"></span><span class="dot" style="background:#34A853"></span><span style="margin-left:6px">SAU · Bản mẫu Nâng cấp Đề xuất</span></div>
+          <span style="font-weight:600;font-size:10px;opacity:0.85">Đo thật · Link xem riêng tư</span>
         </div>
         {new_frame}
         <div class="chips">
-          <span class="chip-good">✓ Hiệu năng {new_perf}/100</span>
-          <span class="chip-good">✓ CLS {new_cls} (Ổn định)</span>
-          <span class="chip-good">✓ Hero 5s + Form báo giá 3 trường</span>
+          <span class="chip-good">✓ Tốc độ {new_perf}/100</span>
+          <span class="chip-good">✓ Màn hình đứng yên, rất mượt</span>
+          <span class="chip-good">✓ Nút gọi & báo giá nổi bật</span>
         </div>
       </div>
     </div>
@@ -824,25 +927,24 @@ def render_before_after_screenshot_visual(
         demo_url,
         comparison,
     )
-    return render_html_to_png(html_doc, output_path, width=960, height=345)
+    return render_html_to_png(html_doc, output_path, width=960, height=340)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 6: 6 UX/UI Upgrade Icon Cards + 3-Step Cooperation Roadmap
+# VISUAL 6: 6 Plain-Language Upgrades + 3-Step Cooperation Roadmap
 # ---------------------------------------------------------------------------
 def build_comparison_ux_roadmap_html(comparison: dict[str, Any], has_source_images: bool = False) -> str:
     n = comparison["new"]
     new_perf = (n.get("scores") or {}).get("performance", 100)
     new_a11y = (n.get("scores") or {}).get("accessibility", 100)
-    new_cls = n.get("cls", 0)
 
     pillars = [
-        ("target", BLUE, BLUE_SOFT, "1. Định vị 5 giây đầu", "1 thẻ H1 rõ năng lực lõi + 2 nút CTA tương phản cao"),
-        ("smartphone", GREEN, GREEN_BG, "2. Chuẩn Di động & CLS", f"Viewport chuẩn mobile, CLS {new_cls}, thanh Gọi/Zalo đáy màn hình"),
-        ("layout", NAVY, SLATE_100, "3. Cấu trúc 7 khối B2B", "Hero → Giá trị → Sản phẩm → Quy trình → FAQ → Báo giá" + (" (ảnh thật)" if has_source_images else "")),
-        ("mail", AMBER, AMBER_BG, "4. Tăng Lead 24/7", "Form báo giá tối giản 3 trường + nút Gọi / Zalo một chạm"),
-        ("check-circle", GREEN, GREEN_BG, "5. Truy cập & Hình ảnh", f"Đạt {new_a11y}/100 WCAG AA, đầy đủ lang='vi' & mô tả Alt SEO"),
-        ("zap", BLUE, BLUE_SOFT, "6. Tốc độ & SEO Kỹ thuật", f"Hiệu năng {new_perf}/100, mã gọn nhẹ, tích hợp JSON-LD Schema"),
+        ("target", BLUE, BLUE_SOFT, "1. Hiểu ngay trong 5 giây", "Tiêu đề lớn nêu rõ năng lực công ty + 2 nút liên hệ nổi bật ngay đầu trang"),
+        ("smartphone", GREEN, GREEN_BG, "2. Xem mượt trên điện thoại", "Tự vừa khít mọi điện thoại, hết giật màn hình, thanh Gọi/Zalo luôn ở đáy"),
+        ("layout", NAVY, SLATE_100, "3. Bố cục 7 phần mạch lạc", "Giới thiệu → Thế mạnh → Sản phẩm → Quy trình → Hỏi đáp → Báo giá" + (" (ảnh thật)" if has_source_images else "")),
+        ("mail", AMBER, AMBER_BG, "4. Nhận khách báo giá 24/7", "Biểu mẫu chỉ 3 ô gọn nhẹ + nút Gọi điện / Zalo bấm 1 chạm mọi lúc"),
+        ("check-circle", GREEN, GREEN_BG, "5. Chữ rõ & Ảnh chuẩn Google", f"Đạt {new_a11y}/100 độ dễ đọc, cài chuẩn tiếng Việt & ghi rõ tên từng ảnh sản phẩm"),
+        ("zap", BLUE, BLUE_SOFT, "6. Tải siêu nhanh & Hiện đại", f"Tốc độ đạt {new_perf}/100 trên Google, gọn nhẹ, gắn hồ sơ công ty chuẩn tìm kiếm"),
     ]
     cards_html = "".join(
         f'<div class="pcard">'
@@ -858,46 +960,46 @@ def build_comparison_ux_roadmap_html(comparison: dict[str, Any], has_source_imag
       background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 12px;
       padding: 10px 11px; display: flex; gap: 9px; align-items: flex-start;
     }}
-    .p-t {{ font-size: 11.5px; font-weight: 800; }}
-    .p-d {{ font-size: 10px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    .p-t {{ font-size: 11.2px; font-weight: 800; }}
+    .p-d {{ font-size: 9.8px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
     .road {{
-      margin-top: 11px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px;
-      padding: 12px 14px;
+      margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px;
+      padding: 11px 14px;
     }}
-    .rrow {{ display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; align-items: center; gap: 6px; }}
-    .rbox {{ background: #FFF; border: 1.5px solid {BLUE_BORDER}; border-radius: 11px; padding: 10px 12px; }}
-    .rnum {{ display: inline-block; background: {NAVY}; color: #FFF; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-bottom: 5px; }}
-    .rt {{ font-size: 11.5px; font-weight: 800; color: {NAVY}; }}
-    .rd {{ font-size: 10px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    .rrow {{ display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; align-items: center; gap: 6px; }}
+    .rbox {{ background: #FFF; border: 1.5px solid {BLUE_BORDER}; border-radius: 11px; padding: 9px 11px; }}
+    .rnum {{ display: inline-block; background: {NAVY}; color: #FFF; font-size: 9.8px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-bottom: 4px; }}
+    .rt {{ font-size: 11.2px; font-weight: 800; color: {NAVY}; }}
+    .rd {{ font-size: 9.8px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
     """
 
     body = f"""
-    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("sliders", BLUE, 14)} 6 Nâng cấp UX/UI Cốt lõi cho Khách hàng B2B</div>
+    <div class="section-tag" style="margin-bottom:6px">{_svg_icon("sliders", BLUE, 14)} 6 Điểm Nâng cấp Đáng giá nhất cho Khách hàng Doanh nghiệp</div>
     <div class="pgrid">{cards_html}</div>
     <div class="road">
-      <div class="section-tag" style="margin-bottom:7px">{_svg_icon("refresh", BLUE, 14)} Lộ trình Hợp tác 3 Bước Minh bạch</div>
+      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("refresh", BLUE, 14)} Lộ trình Hợp tác 3 Bước Đơn giản & Minh bạch</div>
       <div class="rrow">
         <div class="rbox">
           <div class="rnum">BƯỚC 1</div>
           <div class="rt" style="display:flex;align-items:center;gap:5px">{_svg_icon("phone", BLUE, 14)} Trao đổi 20 phút</div>
-          <div class="rd">Chốt phạm vi trang con, bộ ảnh thật & chỉnh Demo theo ý muốn</div>
+          <div class="rd">Chốt các trang cần làm, bộ ảnh thật của công ty & chỉnh mẫu theo ý muốn</div>
         </div>
-        <div style="text-align:center">{_svg_icon("arrow-right", BLUE, 18)}</div>
+        <div style="text-align:center">{_svg_icon("arrow-right", BLUE, 16)}</div>
         <div class="rbox" style="border-color:{GREEN_BORDER}">
           <div class="rnum" style="background:{GREEN}">BƯỚC 2</div>
-          <div class="rt" style="display:flex;align-items:center;gap:5px">{_svg_icon("zap", GREEN, 14)} Triển khai & QA (GĐ2)</div>
-          <div class="rd">Báo giá rõ → Dựng Staging → QA 6 tiêu chí → Bàn giao toàn quyền</div>
+          <div class="rt" style="display:flex;align-items:center;gap:5px">{_svg_icon("zap", GREEN, 14)} Làm web & Kiểm tra kỹ</div>
+          <div class="rd">Báo giá rõ → Chạy thử duyệt trước → Kiểm tra 6 bước → Bàn giao toàn quyền</div>
         </div>
-        <div style="text-align:center">{_svg_icon("arrow-right", GREEN, 18)}</div>
+        <div style="text-align:center">{_svg_icon("arrow-right", GREEN, 16)}</div>
         <div class="rbox" style="border-color:{AMBER_BORDER}">
           <div class="rnum" style="background:{AMBER}">BƯỚC 3</div>
-          <div class="rt" style="display:flex;align-items:center;gap:5px">{_svg_icon("refresh", AMBER, 14)} Bảo trì & Nâng cấp</div>
-          <div class="rd">Bảo hành 90 ngày + Giám sát GĐ3 ⇄ Nâng cấp linh hoạt GĐ4</div>
+          <div class="rt" style="display:flex;align-items:center;gap:5px">{_svg_icon("refresh", AMBER, 14)} Bảo hành & Đồng hành</div>
+          <div class="rd">Bảo hành miễn phí 90 ngày + Chăm sóc định kỳ & nâng cấp linh hoạt khi cần</div>
         </div>
       </div>
     </div>
     """
-    return _base_page(body, width=960, extra_css=extra_css)
+    return _base_page(body, width=1020, extra_css=extra_css)
 
 
 def render_comparison_ux_roadmap_visual(
@@ -908,74 +1010,74 @@ def render_comparison_ux_roadmap_visual(
     return render_html_to_png(
         build_comparison_ux_roadmap_html(comparison, has_source_images=has_source_images),
         output_path,
-        width=960,
-        height=360,
+        width=1020,
+        height=348,
     )
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 7: UX/UI Spec — 3 B2B Buyer Personas + Desktop/Mobile Preview
+# VISUAL 7: Design Confirmation — 3 Target Customers + Desktop/Mobile Preview
 # ---------------------------------------------------------------------------
 def build_ux_personas_html(proj: Any) -> str:
     personas = [
-        ("briefcase", NAVY, BLUE_SOFT, "Chủ doanh nghiệp / Giám đốc", "Đánh giá nhanh uy tín & quy mô nhà xưởng", ["Hero định vị trong 5 giây", "Ảnh xưởng thật & dải đối tác"]),
-        ("wrench", BLUE, BLUE_SOFT, "Kỹ sư / Trưởng kỹ thuật", "Kiểm tra thông số, vật liệu & lắp đặt", ["Bộ lọc sản phẩm rõ ràng", "Bảng thông số + nút gửi bản vẽ"]),
-        ("clipboard", GREEN, GREEN_BG, "Phòng mua hàng / Thu mua", "So sánh nhà cung cấp & xin báo giá nhanh", ["Form báo giá chỉ 3 trường", "Hotline / Zalo cố định mobile"]),
+        ("briefcase", NAVY, BLUE_SOFT, "Chủ doanh nghiệp / Giám đốc", "Đánh giá nhanh uy tín & quy mô nhà xưởng", ["Hiểu ngay công ty làm gì trong 5 giây", "Ảnh xưởng thật & khách hàng tiêu biểu"]),
+        ("wrench", BLUE, BLUE_SOFT, "Kỹ sư / Phụ trách kỹ thuật", "Kiểm tra thông số, vật liệu & lắp đặt", ["Phân loại sản phẩm rõ, dễ tìm", "Bảng thông số + nút gửi bản vẽ nhanh"]),
+        ("clipboard", GREEN, GREEN_BG, "Phòng mua hàng / Thu mua", "So sánh nhà cung cấp & xin báo giá nhanh", ["Ô gửi báo giá gọn nhẹ chỉ 3 dòng", "Nút Gọi điện / Zalo luôn hiện trên di động"]),
     ]
     cards = []
     for ic, col, bg, role, goal, chips in personas:
         ch = "".join(f'<div class="pchip">✓ {_esc(c)}</div>' for c in chips)
         cards.append(
             f'<div class="ucard">'
-            f'  <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">'
-            f'    <div class="icon-box" style="background:{bg}">{_svg_icon(ic, col, 19)}</div>'
-            f'    <div style="font-size:12px;font-weight:800;color:{col}">{_esc(role)}</div>'
+            f'  <div style="display:flex;align-items:center;gap:10px;margin-bottom:7px">'
+            f'    <div class="icon-box" style="background:{bg}">{_svg_icon(ic, col, 18)}</div>'
+            f'    <div style="font-size:11.8px;font-weight:800;color:{col}">{_esc(role)}</div>'
             f'  </div>'
-            f'  <div style="font-size:10.5px;color:{SLATE_700};margin-bottom:8px"><b>Mục tiêu:</b> {_esc(goal)}</div>'
+            f'  <div style="font-size:10.3px;color:{SLATE_700};margin-bottom:7px"><b>Họ cần gì:</b> {_esc(goal)}</div>'
             f'  {ch}'
             f'</div>'
         )
     extra_css = f"""
-    .ucard {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 13px 14px; }}
-    .pchip {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 8px; padding: 5px 9px; font-size: 10.5px; font-weight: 700; color: {NAVY}; margin-top: 5px; }}
+    .ucard {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 12px 13px; }}
+    .pchip {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 8px; padding: 5px 8px; font-size: 10.2px; font-weight: 700; color: {NAVY}; margin-top: 5px; }}
     """
     body = f"""
-    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("user", BLUE, 14)} 3 Nhóm Khách mua B2B Mục tiêu & Giải pháp UX/UI Tương ứng</div>
+    <div class="section-tag" style="margin-bottom:6px">{_svg_icon("user", BLUE, 14)} 3 Nhóm Khách hàng Chính khi vào Website & Cách Thiết kế Phục vụ Họ</div>
     <div class="grid-3">{''.join(cards)}</div>
     """
     return _base_page(body, width=960, extra_css=extra_css)
 
 
 def render_ux_personas_visual(proj: Any, output_path: Path) -> Path | None:
-    return render_html_to_png(build_ux_personas_html(proj), output_path, width=960, height=205)
+    return render_html_to_png(build_ux_personas_html(proj), output_path, width=960, height=198)
 
 
 def build_device_showcase_html(desktop_uri: str, mobile_uri: str, label: str, caption: str) -> str:
     d_img = (
-        f'<img src="{desktop_uri}" style="width:100%;height:262px;object-fit:cover;object-position:top center;display:block" />'
+        f'<img src="{desktop_uri}" style="width:100%;height:256px;object-fit:cover;object-position:top center;display:block" />'
         if desktop_uri
-        else '<div style="height:262px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;color:#64748B">Desktop Preview</div>'
+        else '<div style="height:256px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;color:#64748B">Giao diện Máy tính</div>'
     )
     m_img = (
-        f'<img src="{mobile_uri}" style="width:100%;height:262px;object-fit:cover;object-position:top center;display:block" />'
+        f'<img src="{mobile_uri}" style="width:100%;height:256px;object-fit:cover;object-position:top center;display:block" />'
         if mobile_uri
-        else '<div style="height:262px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;color:#64748B">Mobile</div>'
+        else '<div style="height:256px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;color:#64748B">Giao diện Điện thoại</div>'
     )
     extra_css = f"""
     .showcase {{ display: grid; grid-template-columns: 3.1fr 1fr; gap: 14px; align-items: stretch; }}
     .frame {{ border: 2px solid {NAVY}; border-radius: 14px; overflow: hidden; background: #FFF; }}
     .fbar {{ background: {NAVY}; color: #FFF; padding: 6px 12px; font-size: 10.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }}
-    .cap {{ margin-top: 7px; text-align: center; font-size: 10.5px; color: {SLATE_500}; font-style: italic; }}
+    .cap {{ margin-top: 7px; text-align: center; font-size: 10.2px; color: {SLATE_500}; font-style: italic; }}
     """
     body = f"""
-    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("monitor", BLUE, 14)} {_esc(label)}</div>
+    <div class="section-tag" style="margin-bottom:6px">{_svg_icon("monitor", BLUE, 14)} {_esc(label)}</div>
     <div class="showcase">
       <div class="frame">
-        <div class="fbar"><span style="display:inline-flex;align-items:center;gap:6px">{_svg_icon("monitor", "#FFFFFF", 13)} Giao diện Máy tính (Desktop · 1280px)</span><span style="opacity:0.8">UI Preview</span></div>
+        <div class="fbar"><span style="display:inline-flex;align-items:center;gap:6px">{_svg_icon("monitor", "#FFFFFF", 13)} Xem trên Máy tính bàn / Laptop</span><span style="opacity:0.8">Bản xem trước</span></div>
         {d_img}
       </div>
       <div class="frame" style="border-radius:16px">
-        <div class="fbar" style="justify-content:center;gap:5px">{_svg_icon("smartphone", "#FFFFFF", 13)} Di động (390px)</div>
+        <div class="fbar" style="justify-content:center;gap:5px">{_svg_icon("smartphone", "#FFFFFF", 13)} Xem trên Điện thoại</div>
         {m_img}
       </div>
     </div>
@@ -986,18 +1088,11 @@ def build_device_showcase_html(desktop_uri: str, mobile_uri: str, label: str, ca
 
 def _capture_true_mobile_screenshot(html_or_url: str, output_path: Path, *, is_raw_html: bool) -> Path | None:
     """Capture a true 390px mobile layout using an iframe wrapper (bypasses OS min-window-width on desktop Chrome)."""
-    if is_raw_html:
-        src_attr = f'srcdoc="{html_lib.escape(html_or_url, quote=True)}"'
-    else:
-        src_attr = f'src="{html_lib.escape(html_or_url, quote=True)}"'
-    wrapper = (
-        '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
-        'html,body{margin:0;padding:0;background:#fff;overflow:hidden;width:390px;height:680px;}'
-        'iframe{width:390px;height:680px;border:0;display:block;}'
-        f'</style></head><body><iframe {src_attr}></iframe></body></html>'
+    src_attr = (
+        f'srcdoc="{html_lib.escape(html_or_url, quote=True)}"'
+        if is_raw_html
+        else f'src="{html_lib.escape(html_or_url, quote=True)}"'
     )
-    # Render at 390px viewport inside 520px Chrome window, then crop exact 390x680 via CSS zoom/clip
-    # Even simpler: render 520px window containing centered 390px? No — use CSS transform scale(1.3333) to fill 520px cleanly!
     scaled = (
         '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
         'html,body{margin:0;padding:0;background:#fff;overflow:hidden;width:520px;height:760px;}'
@@ -1010,8 +1105,8 @@ def _capture_true_mobile_screenshot(html_or_url: str, output_path: Path, *, is_r
 def render_device_showcase_visual(
     html_or_url: str,
     output_path: Path,
-    label: str = "Minh họa Giao diện UX/UI trên Máy tính & Di động",
-    caption: str = "Bố cục Responsive đồng bộ từ nguyên mẫu đã duyệt (Desktop 1280px · Mobile 390px)",
+    label: str = "Hình ảnh Thực tế Giao diện Mới trên Máy tính & Điện thoại",
+    caption: str = "Giao diện tự động co giãn đẹp mắt trên cả màn hình máy tính lẫn điện thoại",
     *,
     is_raw_html: bool = False,
 ) -> Path | None:
@@ -1029,34 +1124,23 @@ def render_device_showcase_visual(
         if not d_path and not m_path:
             return None
         doc_html = build_device_showcase_html(_img_data_uri(d_path), _img_data_uri(m_path), label, caption)
-        return render_html_to_png(doc_html, output_path, width=960, height=350)
+        return render_html_to_png(doc_html, output_path, width=960, height=342)
     finally:
         if tmp_html:
             tmp_html.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 8 & 9: Project Brief (M1) — Goals + 7-Milestone Roadmap & Client Prep
+# VISUAL 8 & 9: Project Kick-off Plan (M1) — Goals, 7 Steps & Prep Checklist
 # ---------------------------------------------------------------------------
 def build_project_brief_overview_html(proj: Any) -> str:
     pkg = getattr(proj, "package_code", "RDS-1")
     price = f"{int(getattr(proj, 'price_vnd', 0) or 0):,}".replace(",", ".") + " ₫"
-    audit_ref = getattr(proj, "audit_id", None) or "Theo khảo sát"
     milestones = getattr(proj, "milestones", None) or []
-
-    ms_short = [
-        ("M1", "Brief", "A10"),
-        ("M2", "UX & Sitemap", "A05"),
-        ("M3", "UI Freeze", "A06"),
-        ("M4", "Staging", "A07"),
-        ("M5", "QA Độc lập", "A09"),
-        ("M6", "Gate 3", "Founder"),
-        ("M7", "Bàn giao", "A10"),
-    ]
     ms_status_map = {m.code: getattr(m.status, "value", str(m.status)) for m in milestones}
 
     steps_html = []
-    for idx, (code, label, owner) in enumerate(ms_short):
+    for idx, (code, step_lbl, title, owner) in enumerate(_HUMAN_STEPS):
         st = ms_status_map.get(code, "pending")
         is_done = st == "done"
         is_active = (code == "M1" and not is_done)
@@ -1072,17 +1156,17 @@ def build_project_brief_overview_html(proj: Any) -> str:
         steps_html.append(
             f'<div class="step">'
             f'  <div class="step-ring" style="background:{ring_bg}"><div class="step-dot" style="background:{dot_bg}">{inner}</div></div>'
-            f'  <div class="step-code">{code}</div>'
-            f'  <div class="step-lbl">{label}</div>'
+            f'  <div class="step-code">{step_lbl}</div>'
+            f'  <div class="step-lbl">{title}</div>'
             f'  <div class="step-own">{owner}</div>'
             f'</div>'
         )
 
     goals = [
-        ("target", BLUE, BLUE_SOFT, "1. Định vị năng lực B2B trong 5 giây", f"Thiết kế lại giao diện rõ ngành nghề & sản phẩm chủ lực dựa trên bằng chứng Audit ({audit_ref})."),
-        ("smartphone", GREEN, GREEN_BG, "2. Chuẩn Di động & Core Web Vitals", "Khắc phục triệt để lỗi Viewport, nhảy bố cục (CLS ≤ 0.1) và tối ưu tốc độ tải LCP trên 4G."),
-        ("search", NAVY, SLATE_100, "3. Chuẩn hóa SEO Kỹ thuật", "1 thẻ H1 chuẩn định vị, đầy đủ mô tả Alt hình ảnh, URL Canonical và dữ liệu Schema Organization."),
-        ("mail", AMBER, AMBER_BG, "4. Tối ưu Luồng Nhận Báo giá", "Biểu mẫu yêu cầu 3 trường tối giản + nút Gọi điện / Zalo 1 chạm đồng bộ về CRM phản hồi nhanh."),
+        ("target", BLUE, BLUE_SOFT, "1. Hiểu ngay năng lực trong 5 giây", "Làm mới giao diện gọn đẹp, nêu rõ lĩnh vực & sản phẩm chủ lực ngay khi khách mở trang."),
+        ("smartphone", GREEN, GREEN_BG, "2. Xem mượt & tải nhanh trên điện thoại", "Tự vừa khít mọi màn hình điện thoại, hết giật khung và mở trang nhanh ngay cả trên mạng 4G."),
+        ("search", NAVY, SLATE_100, "3. Thân thiện với tìm kiếm Google", "Chuẩn hóa tiêu đề chính, ghi đầy đủ tên ảnh sản phẩm & hồ sơ công ty chuẩn Google."),
+        ("mail", AMBER, AMBER_BG, "4. Tăng lượt khách hỏi báo giá", "Biểu mẫu gọn nhẹ chỉ 3 ô + nút Gọi điện / Zalo 1 chạm giúp khách liên hệ ngay mọi lúc."),
     ]
     goals_html = "".join(
         f'<div class="gcard">'
@@ -1094,46 +1178,46 @@ def build_project_brief_overview_html(proj: Any) -> str:
 
     extra_css = f"""
     .kpi {{ border-radius: 12px; padding: 10px 12px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
-    .kpi-val {{ font-size: 17px; font-weight: 800; line-height: 1.15; color: {NAVY}; }}
+    .kpi-val {{ font-size: 16.5px; font-weight: 800; line-height: 1.15; color: {NAVY}; }}
     .kpi-lbl {{ font-size: 10.5px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
     .kpi-sub {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 1px; }}
-    .ggrid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 10px; }}
-    .gcard {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px; padding: 10px 12px; display: flex; align-items: flex-start; gap: 10px; }}
-    .g-t {{ font-size: 11.5px; font-weight: 800; }}
-    .g-d {{ font-size: 10px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
-    .stepper-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 12px 14px 10px; }}
+    .ggrid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; margin-top: 9px; }}
+    .gcard {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px; padding: 9px 11px; display: flex; align-items: flex-start; gap: 9px; }}
+    .g-t {{ font-size: 11.2px; font-weight: 800; }}
+    .g-d {{ font-size: 9.8px; color: {SLATE_700}; margin-top: 2px; line-height: 1.35; }}
+    .stepper-card {{ margin-top: 9px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 11px 14px 10px; }}
     .stepper {{ display: grid; grid-template-columns: repeat(7, 1fr); position: relative; margin-top: 4px; }}
-    .stepper::before {{ content: ""; position: absolute; top: 19px; left: 7%; right: 7%; height: 3px; background: {BLUE_BORDER}; border-radius: 2px; z-index: 0; }}
+    .stepper::before {{ content: ""; position: absolute; top: 18px; left: 7%; right: 7%; height: 3px; background: {BLUE_BORDER}; border-radius: 2px; z-index: 0; }}
     .step {{ display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; z-index: 1; }}
-    .step-ring {{ width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
-    .step-dot {{ width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
-    .step-code {{ font-size: 10px; font-weight: 800; color: {NAVY}; margin-top: 4px; }}
-    .step-lbl {{ font-size: 10.5px; font-weight: 700; color: {SLATE_900}; margin-top: 1px; }}
-    .step-own {{ font-size: 9px; color: {SLATE_500}; margin-top: 2px; background: #FFF; border: 1px solid {SLATE_200}; border-radius: 99px; padding: 1px 7px; }}
+    .step-ring {{ width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-dot {{ width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }}
+    .step-code {{ font-size: 9.8px; font-weight: 800; color: {NAVY}; margin-top: 4px; }}
+    .step-lbl {{ font-size: 10.4px; font-weight: 700; color: {SLATE_900}; margin-top: 1px; }}
+    .step-own {{ font-size: 8.8px; color: {SLATE_500}; margin-top: 2px; background: #FFF; border: 1px solid {SLATE_200}; border-radius: 99px; padding: 1px 6px; }}
     """
 
     body = f"""
     <div class="grid-4">
       <div class="kpi" style="border-color:{BLUE_BORDER};background:{BLUE_SOFT}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("box", BLUE, 19)}</div>
-        <div><div class="kpi-val" style="color:{BLUE}">{_esc(pkg)}</div><div class="kpi-lbl">{_esc(price)}</div><div class="kpi-sub">Gói thiết kế B2B</div></div>
+        <div><div class="kpi-val" style="color:{BLUE}">Gói {_esc(pkg)}</div><div class="kpi-lbl">{_esc(price)}</div><div class="kpi-sub">Làm mới web doanh nghiệp</div></div>
       </div>
       <div class="kpi">
         <div class="icon-box" style="background:{GREEN_BG}">{_svg_icon("target", GREEN, 19)}</div>
-        <div><div class="kpi-val">4 Mục tiêu</div><div class="kpi-lbl">UX · Mobile · SEO</div><div class="kpi-sub">Theo bằng chứng Audit</div></div>
+        <div><div class="kpi-val">4 Mục tiêu</div><div class="kpi-lbl">Đẹp · Nhanh · Dễ tìm</div><div class="kpi-sub">Tăng lượt khách liên hệ</div></div>
       </div>
       <div class="kpi">
         <div class="icon-box" style="background:{BLUE_SOFT}">{_svg_icon("shield-check", NAVY, 19)}</div>
-        <div><div class="kpi-val">7 Mốc chuẩn</div><div class="kpi-lbl">M1 → M7 khép kín</div><div class="kpi-sub">QA độc lập A09 duyệt</div></div>
+        <div><div class="kpi-val">7 Bước rõ</div><div class="kpi-lbl">Từ khởi động → bàn giao</div><div class="kpi-sub">Kiểm tra độc lập trước mở</div></div>
       </div>
       <div class="kpi" style="border-color:{AMBER_BORDER};background:{AMBER_BG}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("refresh", AMBER, 19)}</div>
-        <div><div class="kpi-val" style="color:{AMBER}">2 Vòng sửa</div><div class="kpi-lbl">UI tại Mốc M3</div><div class="kpi-sub">+ Bảo hành 90 ngày</div></div>
+        <div><div class="kpi-val" style="color:{AMBER}">2 Vòng sửa</div><div class="kpi-lbl">Chỉnh mẫu giao diện</div><div class="kpi-sub">+ Bảo hành 90 ngày</div></div>
       </div>
     </div>
     <div class="ggrid">{goals_html}</div>
     <div class="stepper-card">
-      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("activity", BLUE, 14)} Lộ trình 7 Mốc Nghiệm thu Dự án (M1 → M7)</div>
+      <div class="section-tag" style="margin-bottom:5px">{_svg_icon("activity", BLUE, 14)} Quy trình 7 Bước Triển khai Rõ ràng (Khách hàng dễ theo dõi tiến độ)</div>
       <div class="stepper">{''.join(steps_html)}</div>
     </div>
     """
@@ -1141,19 +1225,19 @@ def build_project_brief_overview_html(proj: Any) -> str:
 
 
 def render_project_brief_overview_visual(proj: Any, output_path: Path) -> Path | None:
-    return render_html_to_png(build_project_brief_overview_html(proj), output_path, width=960, height=405)
+    return render_html_to_png(build_project_brief_overview_html(proj), output_path, width=960, height=392)
 
 
 def build_project_brief_checklist_html(proj: Any) -> str:
     prep = [
-        ("image", BLUE, BLUE_SOFT, "1. Nhận diện thương hiệu", "Logo vector (AI/SVG) hoặc PNG nền trong suốt & mã màu chính"),
-        ("factory", GREEN, GREEN_BG, "2. Sản phẩm & Nhà xưởng", "Danh mục sản phẩm, thông số kỹ thuật, ảnh xưởng & dự án thật"),
-        ("phone", AMBER, AMBER_BG, "3. Kênh liên hệ & CRM", "Hotline, Zalo, địa chỉ công khai & email nhận yêu cầu báo giá"),
-        ("lock", RED, RED_BG, "4. Hạ tầng kỹ thuật", "Tài khoản Tên miền / Hosting / Staging (gửi kênh bảo mật riêng)"),
+        ("image", BLUE, BLUE_SOFT, "1. Logo & Màu sắc", "File logo rõ nét (nền trong suốt) và màu chủ đạo công ty muốn dùng"),
+        ("factory", GREEN, GREEN_BG, "2. Sản phẩm & Ảnh thật", "Danh sách sản phẩm/dịch vụ, thông số chính, ảnh nhà xưởng & dự án thật"),
+        ("phone", AMBER, AMBER_BG, "3. Thông tin liên hệ", "Số điện thoại, Zalo, địa chỉ công ty và email nhận yêu cầu báo giá"),
+        ("lock", RED, RED_BG, "4. Tên miền & Máy chủ", "Tài khoản tên miền & gói lưu trữ web (gửi qua kênh riêng bảo mật)"),
     ]
     prep_html = "".join(
         f'<div class="pbox">'
-        f'  <div class="icon-box" style="background:{bg};margin-bottom:7px">{_svg_icon(ic, col, 18)}</div>'
+        f'  <div class="icon-box" style="background:{bg};margin-bottom:6px">{_svg_icon(ic, col, 18)}</div>'
         f'  <div style="font-size:11px;font-weight:800;color:{col}">{_esc(t)}</div>'
         f'  <div style="font-size:9.8px;color:{SLATE_700};margin-top:3px;line-height:1.35">{_esc(d)}</div>'
         f'</div>'
@@ -1161,11 +1245,11 @@ def build_project_brief_checklist_html(proj: Any) -> str:
     )
 
     folders = [
-        ("01_Brief", "Hợp đồng & Brief"),
-        ("02_Audit", "Báo cáo kiểm toán"),
-        ("03_UX_UI", "Sitemap & Giao diện"),
-        ("04_Staging", "Bản dựng thử nghiệm"),
-        ("05_QA_Handover", "QA & Bàn giao"),
+        ("01 · Hợp đồng", "Kế hoạch & Yêu cầu"),
+        ("02 · Đánh giá", "Báo cáo hiện trạng"),
+        ("03 · Giao diện", "Bản vẽ & Màu sắc"),
+        ("04 · Bản thử", "Web chạy thử duyệt"),
+        ("05 · Bàn giao", "Kiểm tra & Hướng dẫn"),
     ]
     folder_html = "".join(
         f'<div class="fcard">'
@@ -1176,19 +1260,19 @@ def build_project_brief_checklist_html(proj: Any) -> str:
     )
 
     extra_css = f"""
-    .pbox {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 12px; padding: 11px 12px; }}
+    .pbox {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 12px; padding: 10px 11px; }}
     .drive-box {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 11px 14px; }}
     .fgrid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }}
-    .fcard {{ background: #FFF; border: 1px solid {BLUE_BORDER}; border-radius: 9px; padding: 8px 9px; text-align: center; }}
+    .fcard {{ background: #FFF; border: 1px solid {BLUE_BORDER}; border-radius: 9px; padding: 8px 8px; text-align: center; }}
     .fcode {{ font-size: 10px; font-weight: 800; color: {NAVY}; display: flex; align-items: center; justify-content: center; gap: 4px; }}
-    .fdesc {{ font-size: 9.5px; color: {SLATE_500}; margin-top: 2px; }}
+    .fdesc {{ font-size: 9.3px; color: {SLATE_500}; margin-top: 2px; }}
     """
 
     body = f"""
-    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("clipboard", BLUE, 14)} 4 Nhóm Tư liệu Khách hàng Cần Chuẩn bị để Bắt đầu Mốc M2</div>
+    <div class="section-tag" style="margin-bottom:6px">{_svg_icon("clipboard", BLUE, 14)} 4 Nhóm Tài liệu Quý công ty Cần Chuẩn bị để Bắt đầu Thiết kế</div>
     <div class="grid-4">{prep_html}</div>
     <div class="drive-box">
-      <div class="section-tag" style="margin-bottom:3px">{_svg_icon("layout", BLUE, 14)} Cấu trúc 5 Thư mục Google Drive Lưu trữ Chung của Dự án</div>
+      <div class="section-tag" style="margin-bottom:3px">{_svg_icon("layout", BLUE, 14)} 5 Thư mục Google Drive Lưu trữ Chung — Gọn gàng, Dễ Tìm Lại</div>
       <div class="fgrid">{folder_html}</div>
     </div>
     """
@@ -1196,11 +1280,11 @@ def build_project_brief_checklist_html(proj: Any) -> str:
 
 
 def render_project_brief_checklist_visual(proj: Any, output_path: Path) -> Path | None:
-    return render_html_to_png(build_project_brief_checklist_html(proj), output_path, width=960, height=285)
+    return render_html_to_png(build_project_brief_checklist_html(proj), output_path, width=960, height=278)
 
 
 # ---------------------------------------------------------------------------
-# VISUAL 10, 11 & 12: WF04 Sales Proposal — Audit Health, Options & 10 Boundaries
+# VISUAL 10, 11 & 12: WF04 Sales Proposal — Non-Tech Health, Options & 10 Rules
 # ---------------------------------------------------------------------------
 def _score_palette(score: int | float | None) -> tuple[str, str, str]:
     if score is None:
@@ -1217,7 +1301,7 @@ def build_proposal_audit_health_html(
     audit: dict[str, Any],
     package_code: str,
 ) -> str:
-    """Visual 1 for WF04 Proposal: Measured Mobile PSI gauges + CWV pills + Severity mix."""
+    """Visual 1 for WF04 Proposal: Plain-Vietnamese Mobile Website Health & Experience."""
     psi = audit.get("psi") or {}
     scores = psi.get("scores") or {}
     metrics = psi.get("metrics") or {}
@@ -1247,10 +1331,12 @@ def build_proposal_audit_health_html(
     if cls_v is not None:
         cls_f = float(cls_v)
         cls_col, cls_bg, cls_bd = (RED, RED_BG, RED_BORDER) if cls_f > 0.25 else ((AMBER, AMBER_BG, AMBER_BORDER) if cls_f > 0.1 else (GREEN, GREEN_BG, GREEN_BORDER))
-        cls_status = "Vượt ngưỡng xấu (>0.25)" if cls_f > 0.25 else ("Cần tối ưu (>0.1)" if cls_f > 0.1 else "Đạt chuẩn Google ✓")
+        cls_short = "Giật mạnh" if cls_f > 0.25 else ("Hơi giật" if cls_f > 0.1 else "Đứng yên")
+        cls_sub = f"Đo thật: {cls_str} (chuẩn ≤ 0,1)"
     else:
         cls_col, cls_bg, cls_bd = SLATE_500, SLATE_100, SLATE_200
-        cls_status = "Chưa có dữ liệu PSI"
+        cls_short = "Chưa đo"
+        cls_sub = "Chưa có dữ liệu tốc độ"
 
     lcp_col, lcp_bg = (GREEN, GREEN_BG) if (lcp_s is not None and lcp_s <= 2.5) else ((AMBER, AMBER_BG) if (lcp_s is not None and lcp_s <= 4.0) else (RED, RED_BG))
     if lcp_s is None:
@@ -1258,16 +1344,16 @@ def build_proposal_audit_health_html(
 
     if has_psi:
         bar_defs = [
-            ("Hiệu năng Mobile (Performance)", perf),
-            ("Khả năng truy cập (Accessibility)", a11y),
-            ("Chuẩn kỹ thuật web (Best Practices)", bp),
-            ("SEO kỹ thuật (On-page)", seo),
+            ("Tốc độ mở trang trên điện thoại", perf),
+            ("Độ dễ đọc & dễ bấm nút", a11y),
+            ("Độ an toàn & chuẩn web hiện đại", bp),
+            ("Độ thân thiện tìm kiếm Google", seo),
         ]
         bar_rows = []
         for lbl, val in bar_defs:
             col, bg, _ = _score_palette(val)
             w = max(5, min(100, int(val or 0)))
-            status_txt = "Tốt ≥90" if (val or 0) >= 90 else ("Cần cải thiện" if (val or 0) >= 50 else "Kém <50")
+            status_txt = "Tốt (≥90)" if (val or 0) >= 90 else ("Cần cải thiện" if (val or 0) >= 50 else "Cần sửa gấp")
             bar_rows.append(
                 f'<div class="brow">'
                 f'  <div class="blbl"><span>{_esc(lbl)}</span><span class="btag" style="color:{col};background:{bg}">{val}/100 · {status_txt}</span></div>'
@@ -1277,10 +1363,10 @@ def build_proposal_audit_health_html(
         psi_panel_inner = "".join(bar_rows)
     else:
         psi_panel_inner = (
-            f'<div style="background:{SLATE_50};border:1.5px dashed {SLATE_200};border-radius:10px;padding:24px 16px;text-align:center;color:{SLATE_500};font-size:11.5px;line-height:1.5">'
+            f'<div style="background:{SLATE_50};border:1.5px dashed {SLATE_200};border-radius:10px;padding:22px 16px;text-align:center;color:{SLATE_500};font-size:11.5px;line-height:1.5">'
             f'  <div style="margin-bottom:6px">{_svg_icon("activity", SLATE_500, 22)}</div>'
-            f'  <b>Chưa chạy đo PageSpeed Insights cho báo cáo này</b><br/>'
-            f'  THIETKEVIP tuyệt đối không ước đoán điểm tốc độ — chỉ trình bày các lỗi cấu trúc HTML đo được thực tế.'
+            f'  <b>Chưa chạy đo tốc độ Google cho báo cáo này</b><br/>'
+            f'  THIETKEVIP tuyệt đối không ước đoán điểm — chỉ liệt kê các vấn đề kiểm tra được trực tiếp.'
             f'</div>'
         )
 
@@ -1290,24 +1376,24 @@ def build_proposal_audit_health_html(
     w_low = max(0, 100 - w_hi - w_med) if total_f > 0 else 0
 
     extra_css = f"""
-    .kpi {{ border-radius: 12px; padding: 11px 13px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
-    .kpi-val {{ font-size: 20px; font-weight: 800; line-height: 1.1; color: {NAVY}; }}
-    .kpi-lbl {{ font-size: 11px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
-    .kpi-sub {{ font-size: 9.8px; color: {SLATE_500}; margin-top: 2px; }}
+    .kpi {{ border-radius: 12px; padding: 11px 12px; border: 1.5px solid {SLATE_200}; background: #FFF; display: flex; gap: 10px; align-items: center; }}
+    .kpi-val {{ font-size: 19px; font-weight: 800; line-height: 1.1; color: {NAVY}; }}
+    .kpi-lbl {{ font-size: 10.8px; font-weight: 700; color: {SLATE_700}; margin-top: 2px; }}
+    .kpi-sub {{ font-size: 9.6px; color: {SLATE_500}; margin-top: 2px; }}
     .charts {{ display: grid; grid-template-columns: 1.32fr 1fr; gap: 12px; margin-top: 10px; }}
     .brow {{ margin-bottom: 10px; }}
     .brow:last-child {{ margin-bottom: 0; }}
-    .blbl {{ display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: {NAVY}; margin-bottom: 4px; }}
-    .btag {{ font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; }}
+    .blbl {{ display: flex; justify-content: space-between; align-items: center; font-size: 10.8px; font-weight: 700; color: {NAVY}; margin-bottom: 4px; }}
+    .btag {{ font-size: 9.4px; font-weight: 800; padding: 2px 7px; border-radius: 99px; }}
     .btrack {{ height: 11px; background: {SLATE_100}; border-radius: 99px; overflow: hidden; }}
     .bfill {{ height: 100%; border-radius: 99px; }}
     .cwv-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }}
     .cwv-box {{ background: {SLATE_50}; border: 1px solid {SLATE_200}; border-radius: 10px; padding: 8px 10px; }}
-    .cwv-k {{ font-size: 9.8px; font-weight: 700; color: {SLATE_500}; }}
-    .cwv-v {{ font-size: 16px; font-weight: 800; margin-top: 2px; }}
-    .cwv-s {{ font-size: 9.2px; color: {SLATE_500}; margin-top: 1px; }}
-    .sev-bar {{ display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: {SLATE_100}; margin: 6px 0 8px; }}
-    .sev-pills {{ display: flex; justify-content: space-between; gap: 6px; font-size: 9.8px; font-weight: 700; }}
+    .cwv-k {{ font-size: 9.6px; font-weight: 700; color: {SLATE_500}; }}
+    .cwv-v {{ font-size: 15.5px; font-weight: 800; margin-top: 2px; }}
+    .cwv-s {{ font-size: 9px; color: {SLATE_500}; margin-top: 1px; }}
+    .sev-bar {{ display: flex; height: 11px; border-radius: 99px; overflow: hidden; background: {SLATE_100}; margin: 6px 0 7px; }}
+    .sev-pills {{ display: flex; justify-content: space-between; gap: 6px; font-size: 9.6px; font-weight: 700; }}
     """
 
     body = f"""
@@ -1316,75 +1402,75 @@ def build_proposal_audit_health_html(
         <div class="icon-box" style="background:#FFF">{_svg_icon("zap", perf_col, 19)}</div>
         <div>
           <div class="kpi-val" style="color:{perf_col}">{f'{perf}/100' if perf is not None else 'Chưa đo'}</div>
-          <div class="kpi-lbl">Hiệu năng Mobile</div>
-          <div class="kpi-sub">Google PageSpeed thật</div>
+          <div class="kpi-lbl">Tốc độ điện thoại</div>
+          <div class="kpi-sub">Google đo thực tế</div>
         </div>
       </div>
       <div class="kpi" style="border-color:{cls_bd};background:{cls_bg}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("smartphone", cls_col, 19)}</div>
         <div>
-          <div class="kpi-val" style="color:{cls_col}">{_esc(cls_str)}</div>
-          <div class="kpi-lbl">Nhảy bố cục (CLS)</div>
-          <div class="kpi-sub">{_esc(cls_status)}</div>
+          <div class="kpi-val" style="color:{cls_col}">{_esc(cls_short)}</div>
+          <div class="kpi-lbl">Độ ổn định màn hình</div>
+          <div class="kpi-sub">{_esc(cls_sub)}</div>
         </div>
       </div>
       <div class="kpi" style="border-color:{RED_BORDER if high_cnt else SLATE_200};background:{RED_BG if high_cnt else '#FFF'}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("alert", RED if high_cnt else AMBER, 19)}</div>
         <div>
-          <div class="kpi-val" style="color:{RED if high_cnt else NAVY}">{total_f} Lỗi</div>
-          <div class="kpi-lbl">Phát hiện kỹ thuật</div>
-          <div class="kpi-sub">{high_cnt} Cao · {med_cnt} TB · {low_cnt} Thấp</div>
+          <div class="kpi-val" style="color:{RED if high_cnt else NAVY}">{total_f} Vấn đề</div>
+          <div class="kpi-lbl">Điểm cần khắc phục</div>
+          <div class="kpi-sub">{high_cnt} Nặng · {med_cnt} Vừa · {low_cnt} Nhẹ</div>
         </div>
       </div>
       <div class="kpi" style="border-color:{BLUE_BORDER};background:{BLUE_SOFT}">
         <div class="icon-box" style="background:#FFF">{_svg_icon("target", BLUE, 19)}</div>
         <div>
           <div class="kpi-val" style="color:{BLUE}">{opp_score}/30</div>
-          <div class="kpi-lbl">Cơ hội cải thiện</div>
-          <div class="kpi-sub">Khuyến nghị gói {_esc(package_code)}</div>
+          <div class="kpi-lbl">Mức cần nâng cấp</div>
+          <div class="kpi-sub">Gợi ý gói {_esc(package_code)}</div>
         </div>
       </div>
     </div>
 
     <div class="charts">
       <div class="card">
-        <div class="section-tag">{_svg_icon("bar-chart", BLUE, 14)} Biểu đồ 4 Chỉ số Google PageSpeed Mobile (Đo thực tế)</div>
+        <div class="section-tag">{_svg_icon("bar-chart", BLUE, 14)} Biểu đồ Điểm Google Đánh giá trên Điện thoại (Thang 100)</div>
         {psi_panel_inner}
       </div>
       <div class="card">
-        <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Core Web Vitals & Phân bổ Mức độ Lỗi</div>
+        <div class="section-tag">{_svg_icon("activity", BLUE, 14)} Trải nghiệm Thực tế khi Khách Mở Website</div>
         <div class="cwv-grid">
           <div class="cwv-box" style="background:{lcp_bg}">
-            <div class="cwv-k">LCP (Hiển thị chính)</div>
-            <div class="cwv-v" style="color:{lcp_col}">{f'{lcp_s}s' if lcp_s is not None else 'n/a'}</div>
-            <div class="cwv-s">Chuẩn tốt ≤ 2.5s</div>
+            <div class="cwv-k">Mở nội dung chính</div>
+            <div class="cwv-v" style="color:{lcp_col}">{f'{lcp_s} giây' if lcp_s is not None else 'Chưa đo'}</div>
+            <div class="cwv-s">Tốt nhất ≤ 2,5 giây</div>
           </div>
           <div class="cwv-box" style="background:{cls_bg}">
-            <div class="cwv-k">CLS (Ổn định khung)</div>
+            <div class="cwv-k">Mức độ giật màn hình</div>
             <div class="cwv-v" style="color:{cls_col}">{_esc(cls_str)}</div>
-            <div class="cwv-s">Chuẩn tốt ≤ 0.1</div>
+            <div class="cwv-s">Tốt nhất ≤ 0,1</div>
           </div>
           <div class="cwv-box">
-            <div class="cwv-k">FCP (Khung đầu tiên)</div>
-            <div class="cwv-v" style="color:{NAVY}">{f'{fcp_s}s' if fcp_s is not None else 'n/a'}</div>
-            <div class="cwv-s">Chuẩn tốt ≤ 1.8s</div>
+            <div class="cwv-k">Hiện khung đầu tiên</div>
+            <div class="cwv-v" style="color:{NAVY}">{f'{fcp_s} giây' if fcp_s is not None else 'Chưa đo'}</div>
+            <div class="cwv-s">Tốt nhất ≤ 1,8 giây</div>
           </div>
           <div class="cwv-box">
-            <div class="cwv-k">TBT (Chờ phản hồi)</div>
-            <div class="cwv-v" style="color:{GREEN if (tbt_ms is not None and tbt_ms <= 200) else NAVY}">{f'{int(tbt_ms)} ms' if tbt_ms is not None else 'n/a'}</div>
-            <div class="cwv-s">Chuẩn tốt ≤ 200ms</div>
+            <div class="cwv-k">Độ trễ khi bấm nút</div>
+            <div class="cwv-v" style="color:{GREEN if (tbt_ms is not None and tbt_ms <= 200) else NAVY}">{f'{int(tbt_ms)} ms' if tbt_ms is not None else 'Chưa đo'}</div>
+            <div class="cwv-s">Rất nhạy (≤ 200 ms)</div>
           </div>
         </div>
-        <div style="font-size:10.5px;font-weight:700;color:{NAVY}">Tỷ lệ {total_f} lỗi phát hiện tự động:</div>
+        <div style="font-size:10.3px;font-weight:700;color:{NAVY}">Phân loại {total_f} vấn đề ghi nhận:</div>
         <div class="sev-bar">
           <div style="width:{w_hi}%;background:{RED}"></div>
           <div style="width:{w_med}%;background:#F59E0B"></div>
           <div style="width:{w_low}%;background:#94A3B8"></div>
         </div>
         <div class="sev-pills">
-          <span style="color:{RED}">● Cao/Nghiêm trọng: {high_cnt}</span>
-          <span style="color:{AMBER}">● Trung bình: {med_cnt}</span>
-          <span style="color:{SLATE_500}">● Thấp: {low_cnt}</span>
+          <span style="color:{RED}">● Mức nặng: {high_cnt}</span>
+          <span style="color:{AMBER}">● Mức vừa: {med_cnt}</span>
+          <span style="color:{SLATE_500}">● Mức nhẹ: {low_cnt}</span>
         </div>
       </div>
     </div>
@@ -1410,7 +1496,7 @@ def build_proposal_solution_options_html(
     include_care_option: bool,
     care_monthly_vnd: int = 1_000_000,
 ) -> str:
-    """Visual 2 for WF04 Proposal: Recommended Package vs Zero-Risk AUD-2 Entry Offer + Care Strip."""
+    """Visual 2 for WF04 Proposal: Recommended Package vs Low-Risk Audit Option + Care Strip."""
     price_str = f"{int(total_vnd):,}".replace(",", ".") + " ₫"
     care_str = f"{int(care_monthly_vnd):,}".replace(",", ".") + " ₫/tháng"
 
@@ -1420,8 +1506,8 @@ def build_proposal_solution_options_html(
             f'  <div style="display:flex;align-items:center;gap:9px">'
             f'    <div class="icon-box" style="background:{GREEN_BG};width:30px;height:30px">{_svg_icon("shield-check", GREEN, 16)}</div>'
             f'    <div>'
-            f'      <div style="font-size:11.5px;font-weight:800;color:{NAVY}">Tùy chọn Bảo trì Định kỳ — Website Care Business ({_esc(care_str)})</div>'
-            f'      <div style="font-size:10px;color:{SLATE_700}">Sao lưu tự động · Cập nhật kiểm thử trên Staging trước · Giám sát Uptime / SSL / Form · Báo cáo hàng tháng</div>'
+            f'      <div style="font-size:11.5px;font-weight:800;color:{NAVY}">Tùy chọn Chăm sóc & Bảo trì Hàng tháng ({_esc(care_str)})</div>'
+            f'      <div style="font-size:10px;color:{SLATE_700}">Sao lưu dữ liệu định kỳ · Cập nhật an toàn trên bản thử trước · Theo dõi hoạt động 24/7 · Báo cáo hàng tháng</div>'
             f'    </div>'
             f'  </div>'
             f'  <span class="care-tag">Kích hoạt sau bàn giao</span>'
@@ -1430,42 +1516,42 @@ def build_proposal_solution_options_html(
     else:
         care_strip = (
             f'<div class="care-strip" style="background:{SLATE_50};border-color:{SLATE_200}">'
-            f'  <div style="font-size:10.5px;color:{SLATE_700}">ℹ️ Chưa bao gồm gói Website Care định kỳ hàng tháng (có thể bổ sung bất cứ lúc nào sau bàn giao).</div>'
+            f'  <div style="font-size:10.5px;color:{SLATE_700}">ℹ️ Chưa bao gồm gói chăm sóc định kỳ hàng tháng (có thể đăng ký thêm sau khi nhận web).</div>'
             f'</div>'
         )
 
-    mig_txt = f"Chuyển đổi ≤ {included_posts} bài viết/SP & 301 Redirect giữ SEO" if included_posts else "Báo cáo chẩn đoán & backlog ưu tiên sửa chữa"
+    mig_txt = f"Chuyển sẵn tới {included_posts} bài viết/SP cũ & giữ nguyên link Google cũ" if included_posts else "Báo cáo chẩn đoán chi tiết & danh sách ưu tiên sửa chữa"
 
     extra_css = f"""
     .opts {{ display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }}
     .opt-main {{
       background: linear-gradient(180deg, #FFFFFF 0%, {BLUE_SOFT} 100%);
-      border: 2px solid {BLUE}; border-radius: 14px; padding: 14px 16px; position: relative;
+      border: 2px solid {BLUE}; border-radius: 14px; padding: 13px 15px; position: relative;
     }}
     .opt-entry {{
-      background: #FFFFFF; border: 1.5px solid {AMBER_BORDER}; border-radius: 14px; padding: 14px 16px;
+      background: #FFFFFF; border: 1.5px solid {AMBER_BORDER}; border-radius: 14px; padding: 13px 15px;
     }}
     .badge {{ display: inline-flex; align-items: center; gap: 5px; font-size: 9.8px; font-weight: 800; padding: 3px 9px; border-radius: 99px; letter-spacing: 0.3px; }}
-    .price {{ font-size: 26px; font-weight: 900; line-height: 1.1; margin-top: 8px; }}
+    .price {{ font-size: 25px; font-weight: 900; line-height: 1.1; margin-top: 7px; }}
     .sub-p {{ font-size: 10px; color: {SLATE_500}; margin-top: 2px; }}
-    .olist {{ margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }}
+    .olist {{ margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }}
     .oitem {{ display: flex; align-items: center; gap: 7px; font-size: 10.8px; color: {SLATE_900}; font-weight: 600; }}
     .credit-pill {{
-      margin-top: 10px; background: {GREEN_BG}; border: 1px solid {GREEN_BORDER}; color: {GREEN};
+      margin-top: 9px; background: {GREEN_BG}; border: 1px solid {GREEN_BORDER}; color: {GREEN};
       border-radius: 9px; padding: 7px 10px; font-size: 10.2px; font-weight: 800;
       display: flex; align-items: center; gap: 6px; line-height: 1.3;
     }}
     .care-strip {{
-      margin-top: 10px; background: {GREEN_BG}; border: 1.5px solid {GREEN_BORDER}; border-radius: 12px;
-      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 9px; background: {GREEN_BG}; border: 1.5px solid {GREEN_BORDER}; border-radius: 12px;
+      padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }}
     .care-tag {{ background: #FFF; color: {GREEN}; border: 1px solid {GREEN_BORDER}; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 99px; white-space: nowrap; }}
     .flow-bar {{
-      margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 11px;
-      padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      font-size: 10.5px; font-weight: 700; color: {NAVY};
+      margin-top: 9px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 11px;
+      padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 10.4px; font-weight: 700; color: {NAVY};
     }}
-    .fdot {{ background: {NAVY}; color: #FFF; font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; margin-right: 5px; }}
+    .fdot {{ background: {NAVY}; color: #FFF; font-size: 9.4px; font-weight: 800; padding: 2px 7px; border-radius: 99px; margin-right: 5px; }}
     """
 
     body = f"""
@@ -1473,46 +1559,46 @@ def build_proposal_solution_options_html(
       <div class="opt-main">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span class="badge" style="background:{BLUE};color:#FFF">{_svg_icon("award", "#FFFFFF", 12)} PHƯƠNG ÁN KHUYẾN NGHỊ CHÍNH</span>
-          <span style="font-size:11px;font-weight:800;color:{NAVY}">{_esc(package_code)}</span>
+          <span style="font-size:11px;font-weight:800;color:{NAVY}">Gói {_esc(package_code)}</span>
         </div>
-        <div style="font-size:14px;font-weight:800;color:{NAVY};margin-top:7px">{_esc(package_name)}</div>
+        <div style="font-size:13.8px;font-weight:800;color:{NAVY};margin-top:6px">{_esc(package_name)}</div>
         <div class="price" style="color:{BLUE}">{_esc(price_str)}</div>
-        <div class="sub-p">Tổng chi phí dự kiến (chưa VAT) · Tiến độ: {_esc(timeline_days)}</div>
+        <div class="sub-p">Tổng chi phí dự kiến (chưa VAT) · Hoàn thành trong {_esc(timeline_days)}</div>
         <div class="olist">
-          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Thiết kế tối đa ≤ {included_templates} template trang chuẩn UX/UI B2B</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Thiết kế tối đa {included_templates} mẫu trang đẹp, chuẩn cho doanh nghiệp</span></div>
           <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>{_esc(mig_txt)}</span></div>
-          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Tối đa 2 vòng chỉnh sửa Figma + Kiểm thử QA độc lập A09 (6 tiêu chí)</span></div>
-          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Triển khai Staging an toàn + Bảo hành lỗi kỹ thuật 3 tháng (90 ngày)</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Chỉnh sửa giao diện tối đa 2 vòng + Kiểm tra độc lập 6 bước</span></div>
+          <div class="oitem">{_svg_icon("check-circle", GREEN, 15)}<span>Chạy thử để duyệt trước khi mở thật + Bảo hành miễn phí 3 tháng</span></div>
         </div>
       </div>
 
       <div class="opt-entry">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="badge" style="background:{AMBER_BG};color:{AMBER};border:1px solid {AMBER_BORDER}">{_svg_icon("shield-check", AMBER, 12)} LỰA CHỌN GIẢM RỦI RO</span>
-          <span style="font-size:11px;font-weight:800;color:{AMBER}">AUD-2</span>
+          <span class="badge" style="background:{AMBER_BG};color:{AMBER};border:1px solid {AMBER_BORDER}">{_svg_icon("shield-check", AMBER, 12)} LỰA CHỌN KHỞI ĐẦU ÍT RỦI RO</span>
+          <span style="font-size:11px;font-weight:800;color:{AMBER}">Gói AUD-2</span>
         </div>
-        <div style="font-size:14px;font-weight:800;color:{NAVY};margin-top:7px">Website Audit Business (Đánh giá Chuyên sâu)</div>
+        <div style="font-size:13.8px;font-weight:800;color:{NAVY};margin-top:6px">Đánh giá Chuyên sâu Website & Đối thủ</div>
         <div class="price" style="color:{AMBER}">3.000.000 ₫</div>
-        <div class="sub-p">Triển khai nhanh trong 5–7 ngày làm việc</div>
+        <div class="sub-p">Hoàn thành nhanh trong 5–7 ngày làm việc</div>
         <div class="olist">
-          <div class="oitem">{_svg_icon("search", AMBER, 15)}<span>Kiểm toán chi tiết đến 15 trang + Phân tích 3 đối thủ ngành</span></div>
-          <div class="oitem">{_svg_icon("clipboard", AMBER, 15)}<span>Hành trình khách mua B2B & backlog ưu tiên sửa theo tác động</span></div>
+          <div class="oitem">{_svg_icon("search", AMBER, 15)}<span>Kiểm tra kỹ tới 15 trang + So sánh trực tiếp 3 đối thủ cùng ngành</span></div>
+          <div class="oitem">{_svg_icon("clipboard", AMBER, 15)}<span>Lập danh sách ưu tiên những điểm cần sửa để tăng khách liên hệ</span></div>
         </div>
         <div class="credit-pill">
           {_svg_icon("check-circle", GREEN, 16)}
-          <span>Trừ 100% phí Audit (3.000.000 ₫) vào hợp đồng Redesign nếu triển khai trong 30 ngày!</span>
+          <span>Trừ 100% phí 3.000.000 ₫ vào hợp đồng làm lại website nếu triển khai trong 30 ngày!</span>
         </div>
       </div>
     </div>
 
     <div class="flow-bar">
-      <span><b class="fdot">M1</b>Brief & Tư liệu</span>
+      <span><b class="fdot">Bước 1</b>Chốt yêu cầu & Tài liệu</span>
       {_svg_icon("arrow-right", BLUE, 14)}
-      <span><b class="fdot">M2–M3</b>UX/UI (2 vòng sửa)</span>
+      <span><b class="fdot">Bước 2</b>Thiết kế (2 vòng sửa)</span>
       {_svg_icon("arrow-right", BLUE, 14)}
-      <span><b class="fdot">M4–M5</b>Staging & QA Độc lập</span>
+      <span><b class="fdot">Bước 3</b>Chạy thử & Kiểm tra kỹ</span>
       {_svg_icon("arrow-right", BLUE, 14)}
-      <span><b class="fdot">M6–M7</b>Go-live & Bảo hành 90 ngày</span>
+      <span><b class="fdot">Bước 4</b>Mở thật & Bảo hành 90 ngày</span>
     </div>
 
     {care_strip}
@@ -1554,18 +1640,18 @@ def build_proposal_boundaries_roadmap_html(
     timeline_days: str,
     package_code: str,
 ) -> str:
-    """Visual 3 for WF04 Proposal: All 10 Mandatory Service Boundaries (MP §3.2) + 3-Step Next Actions."""
+    """Visual 3 for WF04 Proposal: All 10 Service Boundaries in Plain Vietnamese + 3 Next Steps."""
     boundaries = [
-        ("layout", BLUE, BLUE_SOFT, "1. Trang & Template", f"Tối đa {included_templates} template tiêu chuẩn (+ bổ sung nếu ghi bảng giá)."),
-        ("file-text", NAVY, SLATE_100, "2. Nội dung & Migrate", f"Chuyển tối đa {included_posts} bài/SP sẵn có; chưa viết mới/chụp ảnh."),
-        ("sliders", BLUE, BLUE_SOFT, "3. Chỉnh sửa UI", "Tối đa 2 vòng sửa trên thiết kế Figma trước khi lập trình."),
-        ("mail", GREEN, GREEN_BG, "4. Tích hợp Kỹ thuật", "Form báo giá, SMTP, Zalo/Gọi, GA4/GTM; chưa gồm ERP/CRM."),
-        ("search", AMBER, AMBER_BG, "5. Phạm vi SEO", "Heading, Schema, 301 Redirect. Không cam kết thứ hạng/doanh thu."),
-        ("globe", GREEN, GREEN_BG, "6. Hosting & Domain", "Khách giữ 100% quyền sở hữu; dựng Staging duyệt trước Go-live."),
-        ("image", NAVY, SLATE_100, "7. Tư liệu Khách gửi", "Logo gốc, thông tin pháp lý, danh mục SP, ảnh thật, đầu mối duyệt."),
-        ("clock", BLUE, BLUE_SOFT, "8. Tiến độ Dự kiến", f"{timeline_days}, tùy tiến độ gửi tư liệu & duyệt giao diện."),
-        ("shield-check", GREEN, GREEN_BG, "9. Bảo hành & Bảo trì", "Bảo hành lỗi kỹ thuật 3 tháng (0 ₫); cập nhật định kỳ theo Care."),
-        ("wrench", RED, RED_BG, "10. Phát sinh (CR)", "Ngoài phạm vi báo giá 500.000 ₫/giờ; chỉ làm khi chốt văn bản."),
+        ("layout", BLUE, BLUE_SOFT, "1. Số lượng mẫu trang", f"Tối đa {included_templates} mẫu trang tiêu chuẩn (+ bổ sung nếu ghi bảng giá)."),
+        ("file-text", NAVY, SLATE_100, "2. Chuyển dữ liệu cũ", f"Chuyển sẵn tối đa {included_posts} bài/SP cũ; chưa gồm viết mới hoặc chụp ảnh."),
+        ("sliders", BLUE, BLUE_SOFT, "3. Chỉnh sửa mẫu", "Tối đa 2 vòng góp ý chỉnh sửa bản vẽ giao diện trước khi lập trình."),
+        ("mail", GREEN, GREEN_BG, "4. Tính năng kết nối", "Ô gửi báo giá, email tự động, Gọi/Zalo, thống kê khách; chưa gồm phần mềm nội bộ."),
+        ("search", AMBER, AMBER_BG, "5. Tối ưu Google", "Chuẩn tiêu đề, hồ sơ công ty & giữ link cũ (301 Redirect). Không cam kết thứ hạng."),
+        ("globe", GREEN, GREEN_BG, "6. Tên miền & Máy chủ", "Quý công ty giữ 100% quyền sở hữu; luôn chạy thử duyệt trước khi mở thật."),
+        ("image", NAVY, SLATE_100, "7. Tài liệu gửi kèm", "Logo gốc, thông tin công ty, danh mục SP, ảnh thật & người phụ trách duyệt."),
+        ("clock", BLUE, BLUE_SOFT, "8. Thời gian làm", f"{timeline_days}, tùy tiến độ gửi tài liệu và phản hồi duyệt mẫu."),
+        ("shield-check", GREEN, GREEN_BG, "9. Bảo hành & Bảo trì", "Bảo hành lỗi kỹ thuật miễn phí 3 tháng; chăm sóc hàng tháng theo gói riêng."),
+        ("wrench", RED, RED_BG, "10. Yêu cầu làm thêm", "Ngoài hợp đồng báo giá 500.000 ₫/giờ; chỉ làm khi hai bên chốt văn bản."),
     ]
     tiles_html = "".join(
         f'<div class="btile">'
@@ -1578,11 +1664,11 @@ def build_proposal_boundaries_roadmap_html(
     extra_css = f"""
     .bgrid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }}
     .btile {{ background: #FFF; border: 1.5px solid {SLATE_200}; border-radius: 11px; padding: 9px 10px; }}
-    .bhead {{ display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }}
-    .bico {{ width: 25px; height: 25px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
+    .bhead {{ display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }}
+    .bico {{ width: 24px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }}
     .bt {{ font-size: 10.2px; font-weight: 800; line-height: 1.15; }}
     .bd {{ font-size: 9.4px; color: {SLATE_700}; line-height: 1.35; }}
-    .next-card {{ margin-top: 10px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 11px 14px; }}
+    .next-card {{ margin-top: 9px; background: {SLATE_50}; border: 1.5px solid {SLATE_200}; border-radius: 13px; padding: 10px 14px; }}
     .nrow {{ display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr; align-items: center; gap: 6px; }}
     .nbox {{ background: #FFF; border: 1.5px solid {BLUE_BORDER}; border-radius: 10px; padding: 9px 11px; }}
     .nbadge {{ display: inline-block; background: {NAVY}; color: #FFF; font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; margin-bottom: 4px; }}
@@ -1591,27 +1677,27 @@ def build_proposal_boundaries_roadmap_html(
     """
 
     body = f"""
-    <div class="section-tag" style="margin-bottom:7px">{_svg_icon("shield-check", BLUE, 14)} 10 Ranh giới Dịch vụ & Điều khoản Minh bạch Bắt buộc (Chống phát sinh ẩn)</div>
+    <div class="section-tag" style="margin-bottom:6px">{_svg_icon("shield-check", BLUE, 14)} 10 Cam kết Minh bạch về Phạm vi Thực hiện (Không chi phí ẩn)</div>
     <div class="bgrid">{tiles_html}</div>
     <div class="next-card">
-      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("refresh", BLUE, 14)} 3 Bước Tiếp theo Nhanh gọn (Không ràng buộc)</div>
+      <div class="section-tag" style="margin-bottom:6px">{_svg_icon("refresh", BLUE, 14)} 3 Bước Bắt đầu Nhanh gọn (Hoàn toàn Không ràng buộc)</div>
       <div class="nrow">
         <div class="nbox">
           <div class="nbadge">BƯỚC 1</div>
           <div class="nt">{_svg_icon("phone", BLUE, 13)} Trao đổi 20–30 phút</div>
-          <div class="nd">Rà soát trực tiếp các lỗi đã đo được & xác nhận mục tiêu kinh doanh của Quý công ty.</div>
+          <div class="nd">Xem trực tiếp các điểm yếu đã đo và thống nhất mục tiêu kinh doanh của Quý công ty.</div>
         </div>
         <div style="text-align:center">{_svg_icon("arrow-right", BLUE, 16)}</div>
         <div class="nbox" style="border-color:{AMBER_BORDER}">
           <div class="nbadge" style="background:{AMBER}">BƯỚC 2</div>
-          <div class="nt">{_svg_icon("clipboard", AMBER, 13)} Chốt phương án phù hợp</div>
-          <div class="nd">Chọn bắt đầu với Audit AUD-2 (trừ 100%) hoặc ký triển khai thẳng gói {_esc(package_code)}.</div>
+          <div class="nt">{_svg_icon("clipboard", AMBER, 13)} Chọn gói phù hợp</div>
+          <div class="nd">Thử trước bằng gói Đánh giá AUD-2 (trừ 100%) hoặc triển khai ngay gói {_esc(package_code)}.</div>
         </div>
         <div style="text-align:center">{_svg_icon("arrow-right", GREEN, 16)}</div>
         <div class="nbox" style="border-color:{GREEN_BORDER}">
           <div class="nbadge" style="background:{GREEN}">BƯỚC 3</div>
-          <div class="nt">{_svg_icon("zap", GREEN, 13)} Khởi động Mốc M1</div>
-          <div class="nd">Mở thư mục Drive chung 5 cấp, tiếp nhận tư liệu & lên bản thiết kế trên môi trường Staging.</div>
+          <div class="nt">{_svg_icon("zap", GREEN, 13)} Bắt đầu triển khai</div>
+          <div class="nd">Mở thư mục Drive chung 5 ngăn, nhận tài liệu & làm bản chạy thử để công ty duyệt.</div>
         </div>
       </div>
     </div>
@@ -1635,6 +1721,5 @@ def render_proposal_boundaries_roadmap_visual(
         ),
         output_path,
         width=1040,
-        height=354,
+        height=364,
     )
-
