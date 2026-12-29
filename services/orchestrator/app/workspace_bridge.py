@@ -20,6 +20,11 @@ STANDARD_PROJECT_SUBFOLDERS = (
 )
 
 
+def is_workspace_cli_available() -> bool:
+    """Return True only when local Antigravity Google Workspace CLIs (gdrive & gdocs) are installed."""
+    return bool(shutil.which("gdrive") and shutil.which("gdocs"))
+
+
 def _list_folder_children(folder_id: str) -> dict[str, str]:
     gdrive = shutil.which("gdrive") or "gdrive"
     proc = _run_with_retry([gdrive, "readonly", "ls", folder_id, "--max", "100", "--json"], timeout=45, attempts=5)

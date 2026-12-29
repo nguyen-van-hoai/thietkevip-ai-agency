@@ -25,6 +25,7 @@ from .auth import (
     is_same_origin_request,
 )
 from .audit_bridge import AuditExecutionError, AuditInputError, run_audit_auto, validate_public_url
+from .crm_doc_viewer import render_crm_document_html
 from .crm_models import (
     DiscoverWebsiteLeadRequest,
     LeadClass,
@@ -44,6 +45,12 @@ from .delivery_service import (
     StagingBuildRequest,
     UXUIProduceRequest,
 )
+from .handover_templates import (
+    render_handover_markdown,
+    render_project_brief_markdown,
+    render_ux_ui_spec_markdown,
+)
+from .workspace_bridge import is_workspace_cli_available
 from .change_request_service import (
     CRStatus,
     ChangeRequestService,
@@ -205,7 +212,7 @@ def create_app(
                 session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
                 api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
                 if not session and not api_key_ok:
-                    if method == "GET" and path.endswith("/preview") and "text/html" in request.headers.get("accept", ""):
+                    if method == "GET" and (path.endswith("/preview") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
                         return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
                     return JSONResponse(
                         {"detail": "Vui lòng đăng nhập tài khoản Giám đốc THIETKEVIP để tiếp tục."},
@@ -705,6 +712,48 @@ def create_app(
         except NotFoundError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
 
+    @app.get("/projects/{project_id}/docs/{doc_kind}", response_class=HTMLResponse)
+    def view_project_doc(project_id: str, doc_kind: str) -> HTMLResponse:
+        try:
+            proj = delivery.get_project(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+        clean_name = proj.customer_name.replace("[SIMULATION] ", "").strip()
+        kind = doc_kind.strip().lower()
+        if kind == "brief":
+            md = render_project_brief_markdown(proj)
+            html_out = render_crm_document_html(
+                title=f"Kế hoạch Khởi động Dự án Website — {clean_name}",
+                subtitle=f"Website: {proj.domain} · Gói {proj.package_code}",
+                markdown_body=md,
+                meta_badges=[f"Mã dự án: {proj.id}", f"Hợp đồng: {proj.contract_id}", "MÔ PHỎNG" if proj.is_simulation else "THỰC TẾ"],
+            )
+        elif kind in ("ux-ui", "uxui", "design"):
+            md = render_ux_ui_spec_markdown(proj)
+            html_out = render_crm_document_html(
+                title=f"Bản chốt Giao diện & Bố cục Website — {clean_name}",
+                subtitle=f"Website: {proj.domain} · Gói {proj.package_code}",
+                markdown_body=md,
+                meta_badges=[f"Mã dự án: {proj.id}", "Đã chốt thiết kế" if proj.design_frozen else "Đang rà soát"],
+            )
+        elif kind == "handover":
+            apr = store.get_approval(proj.prod_deploy_approval_id) if proj.prod_deploy_approval_id else None
+            prod_url = str((proj.wp_build_manifest or {}).get("production_url") or f"https://{proj.domain}")
+            md = render_handover_markdown(proj, prod_url, approval=apr)
+            html_out = render_crm_document_html(
+                title=f"Hồ sơ Bàn giao Website & Hướng dẫn Sử dụng — {clean_name}",
+                subtitle=f"Website chính thức: {prod_url}",
+                markdown_body=md,
+                meta_badges=[f"Mã dự án: {proj.id}", "Bảo hành 90 ngày", "MÔ PHỎNG" if proj.is_simulation else "THỰC TẾ"],
+            )
+        else:
+            raise HTTPException(status_code=404, detail=f"Unsupported document kind: {doc_kind}")
+        return HTMLResponse(
+            content=html_out,
+            headers={"X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-store"},
+        )
+
     @app.post("/projects/{project_id}/brief-approve")
     def approve_project_brief(project_id: str, req: ApproveGateRequest) -> dict[str, Any]:
         try:
@@ -981,6 +1030,7 @@ def create_app(
             "version": "0.14.0",
             "storage_backend": store.backend_name,
             "auth_enabled": auth.enabled,
+            "workspace_cli_available": is_workspace_cli_available(),
             "founder_email": sorted(auth.allowed_emails)[0],
             "generated_at": utc_now_iso(),
             "workspace_links": {

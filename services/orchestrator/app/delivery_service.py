@@ -34,6 +34,7 @@ from .workspace_bridge import (
     create_project_drive_workspace,
     create_proposal_gmail_draft,
     create_proposal_google_doc,
+    is_workspace_cli_available,
 )
 
 
@@ -148,6 +149,7 @@ class OnboardRequest(BaseModel):
     price_vnd: int = Field(default=15_000_000, ge=0)
     is_simulation: bool = False
     provision_workspace: bool = False
+    drive_folder_url: str = Field(default="", max_length=500)
     draft_recipient_email: str = "vanhoai@gmail.com"
 
 
@@ -278,66 +280,85 @@ class DeliveryService:
         self.store.put_customer(customer)
 
         drive_id = ""
-        drive_url = ""
+        drive_url = req.drive_folder_url.strip() if req.drive_folder_url else ""
         subfolders: dict[str, str] = {}
-        brief_doc_url = ""
+        brief_doc_url = f"/projects/{project_id}/docs/brief"
         draft_id: str | None = None
+        workspace_mode = "crm_builtin"
+        workspace_warnings: list[str] = []
 
         if req.provision_workspace:
-            folder_name = f"{project_id}_{domain.replace('.', '_')}"
-            ws = self.workspace_creator(folder_name=folder_name)
-            drive_id = ws["root_id"]
-            drive_url = ws["root_url"]
-            subfolders = ws["subfolders"]
-
-            brief_proj_stub = ProjectRecord(
-                id=project_id,
-                contract_id=req.contract_id,
-                customer_id=customer_id,
-                customer_name=cust_name,
-                domain=domain,
-                proposal_id=req.proposal_id,
-                audit_id=audit_id,
-                package_code=pkg,
-                price_vnd=price,
-                is_simulation=is_sim,
-                drive_folder_id=drive_id,
-                drive_folder_url=drive_url,
-                drive_subfolders=subfolders,
-                milestones=_default_milestones(),
+            using_default_cli = (
+                self.workspace_creator is create_project_drive_workspace
+                and not is_workspace_cli_available()
             )
-            brief_md = render_project_brief_markdown(brief_proj_stub)
-            brief_kwargs: dict[str, Any] = {
-                "title": f"BRIEF_{project_id}_{domain}",
-                "markdown_body": brief_md,
-                "folder_id": subfolders.get("01_Brief_and_Contract", drive_id),
-            }
-            if self.doc_creator is create_proposal_google_doc:
-                import tempfile
-                from pathlib import Path
-
-                with tempfile.TemporaryDirectory(prefix="tkv_brief_vis_") as tmp_dir:
-                    vis_specs = build_project_brief_visual_specs(brief_proj_stub, Path(tmp_dir))
-                    brief_kwargs["batch_ops"] = build_project_brief_gdocs_batch(brief_proj_stub)
-                    if vis_specs:
-                        brief_kwargs["images_after"] = vis_specs
-                    doc = self.doc_creator(**brief_kwargs)
+            if using_default_cli:
+                workspace_mode = "crm_builtin"
+                workspace_warnings.append(
+                    "Máy chủ Cloud Run không gắn công cụ gdrive cục bộ — đã tự động tạo Kế hoạch Khởi động trực tiếp ngay trên CRM (xem, in PDF hoặc copy sang Google Docs)."
+                )
             else:
-                doc = self.doc_creator(**brief_kwargs)
-            brief_doc_url = doc["doc_url"]
-            draft = self.draft_creator(
-                to_email=req.draft_recipient_email,
-                subject=f"[THIETKEVIP Onboarding Draft] Khoi dong du an {project_id} - {domain}",
-                markdown_body=(
-                    f"**[BẢN NHÁP ONBOARDING – CHỜ FOUNDER DUYỆT]**\n\n"
-                    f"Chào Quý khách hàng **{cust_name}**,\n\n"
-                    f"THIETKEVIP đã khởi tạo không gian làm việc cho dự án **`{project_id}`** (`{pkg}`):\n"
-                    f"- Thư mục dự án: {drive_url}\n"
-                    f"- Tài liệu Project Brief: {brief_doc_url}\n\n"
-                    f"Vui lòng rà soát Brief và phản hồi xác nhận để đội ngũ UX/UI bắt đầu triển khai.\n"
-                ),
-            )
-            draft_id = draft["draft_id"]
+                try:
+                    folder_name = f"{project_id}_{domain.replace('.', '_')}"
+                    ws = self.workspace_creator(folder_name=folder_name)
+                    drive_id = ws["root_id"]
+                    drive_url = ws["root_url"]
+                    subfolders = ws["subfolders"]
+
+                    brief_proj_stub = ProjectRecord(
+                        id=project_id,
+                        contract_id=req.contract_id,
+                        customer_id=customer_id,
+                        customer_name=cust_name,
+                        domain=domain,
+                        proposal_id=req.proposal_id,
+                        audit_id=audit_id,
+                        package_code=pkg,
+                        price_vnd=price,
+                        is_simulation=is_sim,
+                        drive_folder_id=drive_id,
+                        drive_folder_url=drive_url,
+                        drive_subfolders=subfolders,
+                        milestones=_default_milestones(),
+                    )
+                    brief_md = render_project_brief_markdown(brief_proj_stub)
+                    brief_kwargs: dict[str, Any] = {
+                        "title": f"BRIEF_{project_id}_{domain}",
+                        "markdown_body": brief_md,
+                        "folder_id": subfolders.get("01_Brief_and_Contract", drive_id),
+                    }
+                    if self.doc_creator is create_proposal_google_doc:
+                        import tempfile
+                        from pathlib import Path
+
+                        with tempfile.TemporaryDirectory(prefix="tkv_brief_vis_") as tmp_dir:
+                            vis_specs = build_project_brief_visual_specs(brief_proj_stub, Path(tmp_dir))
+                            brief_kwargs["batch_ops"] = build_project_brief_gdocs_batch(brief_proj_stub)
+                            if vis_specs:
+                                brief_kwargs["images_after"] = vis_specs
+                            doc = self.doc_creator(**brief_kwargs)
+                    else:
+                        doc = self.doc_creator(**brief_kwargs)
+                    brief_doc_url = doc["doc_url"]
+                    draft = self.draft_creator(
+                        to_email=req.draft_recipient_email,
+                        subject=f"[THIETKEVIP Onboarding Draft] Khoi dong du an {project_id} - {domain}",
+                        markdown_body=(
+                            f"**[BẢN NHÁP ONBOARDING – CHỜ FOUNDER DUYỆT]**\n\n"
+                            f"Chào Quý khách hàng **{cust_name}**,\n\n"
+                            f"THIETKEVIP đã khởi tạo không gian làm việc cho dự án **`{project_id}`** (`{pkg}`):\n"
+                            f"- Thư mục dự án: {drive_url}\n"
+                            f"- Tài liệu Project Brief: {brief_doc_url}\n\n"
+                            f"Vui lòng rà soát Brief và phản hồi xác nhận để đội ngũ UX/UI bắt đầu triển khai.\n"
+                        ),
+                    )
+                    draft_id = draft["draft_id"]
+                    workspace_mode = "google_workspace"
+                except (FileNotFoundError, OSError, RuntimeError) as exc:
+                    workspace_mode = "crm_builtin"
+                    workspace_warnings.append(
+                        f"Không thể tự tạo thư mục Google Drive lúc này ({exc}) — đã tự động tạo Kế hoạch Khởi động trực tiếp ngay trên CRM."
+                    )
 
         project = ProjectRecord(
             id=project_id,
@@ -377,7 +398,13 @@ class DeliveryService:
             "target_ref": project_id,
             "details": f"customer={cust_name}, pkg={pkg}, sim={is_sim}",
         })
-        return {"deduplicated": False, "customer": customer.model_dump(), "project": project.model_dump()}
+        return {
+            "deduplicated": False,
+            "customer": customer.model_dump(),
+            "project": project.model_dump(),
+            "workspace_mode": workspace_mode,
+            "workspace_warnings": workspace_warnings,
+        }
 
     # --- WF06 Project Management ---
     def get_project(self, project_id: str) -> ProjectRecord:
@@ -477,27 +504,34 @@ class DeliveryService:
         }
         proj.ux_ui_package = ux_ui_pkg
         proj.stage = ProjectStage.UI
+        if not proj.ux_ui_doc_url:
+            proj.ux_ui_doc_url = f"/projects/{proj.id}/docs/ux-ui"
 
-        if req.publish_doc and proj.drive_subfolders.get("03_UX_UI_Design"):
+        if req.publish_doc and proj.drive_subfolders.get("03_UX_UI_Design") and (
+            self.doc_creator is not create_proposal_google_doc or is_workspace_cli_available()
+        ):
             ux_md = render_ux_ui_spec_markdown(proj)
             doc_kwargs: dict[str, Any] = {
                 "title": f"UX_UI_SPEC_{proj.id}_{proj.domain}",
                 "markdown_body": ux_md,
                 "folder_id": proj.drive_subfolders["03_UX_UI_Design"],
             }
-            if self.doc_creator is create_proposal_google_doc:
-                import tempfile
-                from pathlib import Path
+            try:
+                if self.doc_creator is create_proposal_google_doc:
+                    import tempfile
+                    from pathlib import Path
 
-                with tempfile.TemporaryDirectory(prefix="tkv_ux_vis_") as tmp_dir:
-                    vis_specs = build_ux_ui_spec_visual_specs(proj, Path(tmp_dir))
-                    doc_kwargs["batch_ops"] = build_ux_ui_spec_gdocs_batch(proj)
-                    if vis_specs:
-                        doc_kwargs["images_after"] = vis_specs
+                    with tempfile.TemporaryDirectory(prefix="tkv_ux_vis_") as tmp_dir:
+                        vis_specs = build_ux_ui_spec_visual_specs(proj, Path(tmp_dir))
+                        doc_kwargs["batch_ops"] = build_ux_ui_spec_gdocs_batch(proj)
+                        if vis_specs:
+                            doc_kwargs["images_after"] = vis_specs
+                        doc = self.doc_creator(**doc_kwargs)
+                else:
                     doc = self.doc_creator(**doc_kwargs)
-            else:
-                doc = self.doc_creator(**doc_kwargs)
-            proj.ux_ui_doc_url = doc["doc_url"]
+                proj.ux_ui_doc_url = doc["doc_url"]
+            except (FileNotFoundError, OSError, RuntimeError):
+                proj.ux_ui_doc_url = f"/projects/{proj.id}/docs/ux-ui"
 
         proj.updated_at = utc_now_iso()
         proj.version += 1
@@ -650,29 +684,37 @@ class DeliveryService:
 
         proj.production_approved = True
         proj.stage = ProjectStage.MAINTENANCE
+        proj.wp_build_manifest = {**dict(proj.wp_build_manifest or {}), "production_url": req.production_url}
         _mark_milestone(proj, "M6", approval_id=apr.approval_id)
         _mark_milestone(proj, "M7")
+        if not proj.handover_doc_url:
+            proj.handover_doc_url = f"/projects/{proj.id}/docs/handover"
 
-        if req.publish_doc and proj.drive_subfolders.get("05_QA_and_Handover"):
+        if req.publish_doc and proj.drive_subfolders.get("05_QA_and_Handover") and (
+            self.doc_creator is not create_proposal_google_doc or is_workspace_cli_available()
+        ):
             handover_md = render_handover_markdown(proj, req.production_url, approval=apr)
             doc_kwargs: dict[str, Any] = {
                 "title": f"HANDOVER_{proj.id}_{proj.domain}",
                 "markdown_body": handover_md,
                 "folder_id": proj.drive_subfolders["05_QA_and_Handover"],
             }
-            if self.doc_creator is create_proposal_google_doc:
-                import tempfile
-                from pathlib import Path
+            try:
+                if self.doc_creator is create_proposal_google_doc:
+                    import tempfile
+                    from pathlib import Path
 
-                with tempfile.TemporaryDirectory(prefix="tkv_ho_vis_") as tmp_dir:
-                    vis_specs = build_handover_visual_specs(proj, Path(tmp_dir), approval=apr)
-                    doc_kwargs["batch_ops"] = build_handover_gdocs_batch(proj, req.production_url, approval=apr)
-                    if vis_specs:
-                        doc_kwargs["images_after"] = vis_specs
+                    with tempfile.TemporaryDirectory(prefix="tkv_ho_vis_") as tmp_dir:
+                        vis_specs = build_handover_visual_specs(proj, Path(tmp_dir), approval=apr)
+                        doc_kwargs["batch_ops"] = build_handover_gdocs_batch(proj, req.production_url, approval=apr)
+                        if vis_specs:
+                            doc_kwargs["images_after"] = vis_specs
+                        doc = self.doc_creator(**doc_kwargs)
+                else:
                     doc = self.doc_creator(**doc_kwargs)
-            else:
-                doc = self.doc_creator(**doc_kwargs)
-            proj.handover_doc_url = doc["doc_url"]
+                proj.handover_doc_url = doc["doc_url"]
+            except (FileNotFoundError, OSError, RuntimeError):
+                proj.handover_doc_url = f"/projects/{proj.id}/docs/handover"
 
         proj.updated_at = utc_now_iso()
         proj.version += 1

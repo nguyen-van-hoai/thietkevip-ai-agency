@@ -246,3 +246,50 @@ def test_professional_handover_and_ux_ui_templates():
     assert sum(1 for o in brief_batch if o["op"] == "insert-table") == 2
     assert sum(1 for o in brief_batch if o["op"] == "horizontal-rule") == 2
 
+
+def test_cloud_run_onboard_with_provision_workspace_falls_back_cleanly_without_gdrive(monkeypatch):
+    """On Cloud Run (no local gdrive/gdocs CLI), provision_workspace=True must succeed & serve built-in HTML docs."""
+    from app import delivery_service
+
+    monkeypatch.setattr(delivery_service, "is_workspace_cli_available", lambda: False)
+    client = TestClient(create_app(store=StateStore(), maintenance_probe=_fake_probe_ok))
+
+    r = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-20261229-LITHACO",
+        "customer_name": "Công ty CP Cơ Điện Liên Thành Việt (Lithaco)",
+        "domain": "lithaco.vn",
+        "package_code": "RDS-1",
+        "price_vnd": 15_000_000,
+        "is_simulation": True,
+        "provision_workspace": True,
+    })
+    assert r.status_code == 200
+    body = r.json()
+    assert body["workspace_mode"] == "crm_builtin"
+    pid = body["project"]["id"]
+    assert body["project"]["brief_doc_url"] == f"/projects/{pid}/docs/brief"
+
+    # Built-in printable Executive Brief doc renders cleanly
+    brief_html = client.get(f"/projects/{pid}/docs/brief")
+    assert brief_html.status_code == 200
+    assert "Kế hoạch Khởi động Dự án Website" in brief_html.text
+    assert "Lithaco" in brief_html.text
+
+    # UX/UI & Handover built-in docs also render cleanly without gdrive/gdocs CLI
+    assert client.post(f"/projects/{pid}/brief-approve", json={"actor": "founder"}).status_code == 200
+    ux = client.post(f"/workflows/wf07/ux-ui/{pid}", json={"publish_doc": True})
+    assert ux.status_code == 200 and ux.json()["ux_ui_doc_url"] == f"/projects/{pid}/docs/ux-ui"
+    assert "Bản chốt Giao diện" in client.get(f"/projects/{pid}/docs/ux-ui").text
+
+    assert client.post(f"/projects/{pid}/design-freeze", json={"actor": "founder"}).status_code == 200
+    assert client.post(f"/workflows/wf08/staging-build/{pid}", json={"staging_url": "https://staging.lithaco.vn"}).status_code == 200
+    qa = client.post(f"/workflows/wf09/qa/{pid}", json={"actor": "A09", "defects": []})
+    apr_id = qa.json()["qa_report"]["prod_deploy_approval_id"]
+    assert client.post(f"/approvals/{apr_id}/decide", json={"actor": "founder", "decision": "approved"}).status_code == 200
+
+    ho = client.post(f"/projects/{pid}/handover", json={"production_url": "https://lithaco.vn", "publish_doc": True})
+    assert ho.status_code == 200 and ho.json()["handover_doc_url"] == f"/projects/{pid}/docs/handover"
+    ho_html = client.get(f"/projects/{pid}/docs/handover")
+    assert ho_html.status_code == 200 and "Hồ sơ Bàn giao Website" in ho_html.text
+
+

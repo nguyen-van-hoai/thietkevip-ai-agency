@@ -840,13 +840,17 @@
             <input id="ob-proposal" type="text" placeholder="Để trống nếu chốt trực tiếp từ Bản xem thử" />
           </div>
         </div>
+        <div>
+          <label for="ob-drive-url">Link thư mục Google Drive dự án (tùy chọn)</label>
+          <input id="ob-drive-url" type="url" placeholder="https://drive.google.com/drive/folders/… (để trống nếu chưa tạo)" />
+        </div>
         <label class="check-row" for="ob-sim">
           <input id="ob-sim" type="checkbox" onchange="__onboardSimTouched=true;updateOnboardSimBanner()" />
           <span>Đánh dấu là dự án <strong>MÔ PHỎNG</strong> (chỉ bỏ chọn khi tạo dự án thương mại THỰC TẾ)</span>
         </label>
         <label class="check-row" for="ob-provision-ws">
-          <input id="ob-provision-ws" type="checkbox" />
-          <span>Tự động tạo <strong>Thư mục Google Drive & Kế hoạch Khởi động (Google Docs)</strong> ngay khi khởi tạo (mất thêm ~15 giây)</span>
+          <input id="ob-provision-ws" type="checkbox" checked />
+          <span id="ob-provision-ws-lbl">Tự động tạo <strong>Kế hoạch Khởi động</strong> ngay trên CRM (xem trực tiếp, in PDF &amp; copy sang Google Docs)</span>
         </label>
       </div>
       <div class="modal-ftr">
@@ -1578,7 +1582,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('ob-contract').value = `HD-${stamp}-${(normDomain(domain || '') || 'WEB').split('.')[0].toUpperCase().slice(0, 8)}`;
       const isSimAuto = looksLikeSimulation(customerName);
       $('ob-sim').checked = isSimAuto;
-      $('ob-provision-ws').checked = false;
+      $('ob-drive-url').value = '';
+      const hasWsCli = Boolean(__lastData && __lastData.workspace_cli_available);
+      $('ob-provision-ws').checked = !hasWsCli;
+      $('ob-provision-ws-lbl').innerHTML = hasWsCli
+        ? 'Tự động tạo <strong>Thư mục Google Drive &amp; Kế hoạch Khởi động (Google Docs)</strong> ngay khi khởi tạo (mất thêm ~15 giây)'
+        : 'Tự động tạo <strong>Kế hoạch Khởi động</strong> ngay trên CRM (xem trực tiếp, in PDF &amp; copy sang Google Docs)';
       updateOnboardSimBanner();
       $('onboard-modal').classList.add('open');
     }
@@ -1598,8 +1607,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const contract_id = $('ob-contract').value.trim();
       if (!customer_name || !domain || !contract_id) return showToast('Vui lòng nhập đầy đủ tên khách hàng, website và mã hợp đồng.', 'error');
       const provision = $('ob-provision-ws').checked;
+      const drive_folder_url = $('ob-drive-url').value.trim();
       const btn = $('btn-submit-onboard');
-      btn.disabled = true; btn.textContent = provision ? '⏳ Đang tạo thư mục Drive & Kế hoạch…' : '⏳ Đang khởi tạo…';
+      btn.disabled = true; btn.textContent = '⏳ Đang khởi tạo…';
       try {
         const res = await apiPost('/workflows/wf05/onboard', {
           contract_id,
@@ -1610,8 +1620,10 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           price_vnd: Number($('ob-price').value || 0),
           is_simulation: $('ob-sim').checked,
           provision_workspace: provision,
+          drive_folder_url,
         });
-        showToast(`Đã khởi tạo dự án GĐ2 ${res.project.id} (7 mốc triển khai)!`, 'ok');
+        const warnNote = (res.workspace_warnings && res.workspace_warnings.length) ? ' (đã tạo Kế hoạch Khởi động trực tiếp trên CRM)' : '';
+        showToast(`Đã khởi tạo dự án GĐ2 ${res.project.id} (7 mốc triển khai)${warnNote}!`, 'ok');
         closeModal('onboard-modal');
         await loadDashboard();
       } catch (err) { showToast(`Lỗi khởi tạo dự án: ${err.message}`, 'error'); }
@@ -1676,12 +1688,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         p.production_approved ? '<span class="pill pill-ok">Giám đốc đã duyệt xuất bản ✓</span>' : '<span class="pill pill-warn">Chờ Giám đốc duyệt xuất bản</span>',
       ].join('');
       $('ho-url').value = `https://${normDomain(p.domain)}`;
-      const hasDrive = Boolean(p.drive_folder_url);
-      $('ho-publish-doc').checked = false;
-      $('ho-publish-doc').disabled = !hasDrive;
-      $('ho-doc-label').textContent = hasDrive
+      const hasDriveAndCli = Boolean(p.drive_folder_url && __lastData && __lastData.workspace_cli_available);
+      $('ho-publish-doc').disabled = false;
+      $('ho-publish-doc').checked = true;
+      $('ho-doc-label').textContent = hasDriveAndCli
         ? 'Tự động xuất Hồ sơ Bàn giao & Hướng dẫn sử dụng lên Google Docs (trong thư mục Drive dự án)'
-        : 'Xuất Hồ sơ Bàn giao lên Google Docs (chưa khả dụng vì dự án chưa tạo thư mục Google Drive lúc khởi tạo)';
+        : 'Tự động tạo Hồ sơ Bàn giao & Hướng dẫn sử dụng trên CRM (xem trực tiếp, in PDF & copy sang Google Docs)';
       validateHandoverUrl();
       $('handover-modal').classList.add('open');
       $('ho-url').focus();
@@ -2269,7 +2281,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         let nextActionBtn = '';
         if (p.stage !== 'maintenance' && p.stage !== 'closed') {
           if (!p.brief_approved) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','brief')">✓ Duyệt Yêu cầu (Bước 1)</button>`;
-          else if (!p.ux_ui_doc_url && p.stage === 'ux') nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập phương án giao diện</button>`;
+          else if (p.stage === 'ux') nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập phương án giao diện</button>`;
           else if (!p.design_frozen) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','freeze')">🔒 Chốt giao diện thiết kế</button>`;
           else if (!p.staging_ready) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','staging')">🏗 Gắn link bản chạy thử</button>`;
           else if (!p.qa_passed) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','qa')">🧪 Chạy kiểm duyệt chất lượng</button>`;
@@ -2291,9 +2303,11 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           </div>
           <div class="kcard-links">
             ${nextActionBtn}
+            ${p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">📋 Kế hoạch ↗</a>` : ''}
+            ${p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">🎨 Giao diện ↗</a>` : ''}
             ${p.staging_url ? `<a href="${esc(p.staging_url)}" target="_blank" rel="noopener">Bản chạy thử ↗</a>` : ''}
             ${p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Thư mục Drive ↗</a>` : ''}
-            ${p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">Hồ sơ bàn giao ↗</a>` : ''}
+            ${p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">📘 Hồ sơ bàn giao ↗</a>` : ''}
             <button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}')">+ Nâng cấp GĐ4</button>
           </div>
         </div>`;
