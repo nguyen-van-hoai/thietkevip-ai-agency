@@ -50,7 +50,7 @@ def build_adk_root_agent(model: str = DEFAULT_ADK_MODEL):
         model=model,
         description="Performs evidence-based technical website audits for Vietnamese SME prospects.",
         instruction=(
-            "You are A03 Website Audit Agent for THIETKEVIP AI AGENCY. "
+            "You are A03 Website Audit Agent for THIETKEVIP. "
             "Always run audit_website_tool on the target URL. Never fabricate Lighthouse scores, "
             "traffic, or rankings. Distinguish measured results from expert judgments. "
             "Do not claim a full-site audit when only one page was checked."
@@ -61,9 +61,9 @@ def build_adk_root_agent(model: str = DEFAULT_ADK_MODEL):
     a00_orchestrator = Agent(
         name="a00_orchestrator",
         model=model,
-        description="CEO/Orchestrator coordinating THIETKEVIP AI AGENCY tasks and approval gates.",
+        description="CEO/Orchestrator coordinating THIETKEVIP tasks and approval gates.",
         instruction=(
-            "You are A00 Orchestrator Agent for THIETKEVIP AI AGENCY. "
+            "You are A00 Orchestrator Agent for THIETKEVIP. "
             "Break Founder goals into structured tasks, delegate website audits to a03_website_audit, "
             "and strictly escalate sensitive actions (pricing commitments, outreach, production deploys, "
             "IAM changes, data deletion) for explicit Founder approval."

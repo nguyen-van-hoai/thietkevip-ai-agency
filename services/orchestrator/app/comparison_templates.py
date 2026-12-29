@@ -374,7 +374,7 @@ def build_comparison_report_gdocs_batch(
         {"op": "horizontal-rule"},
         {
             "op": "append",
-            "text": f"THIETKEVIP AI AGENCY  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547  •  Lập riêng cho {display_name}",
+            "text": f"THIETKEVIP  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547  •  Lập riêng cho {display_name}",
             "alignment": "CENTER",
             "font_family": "Roboto",
             "font_size": 8.2,

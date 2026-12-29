@@ -1,4 +1,4 @@
-﻿# Deployment Guide – THIETKEVIP AI Agency (v0.1)
+﻿# Deployment Guide – THIETKEVIP (v0.1)
 
 - Trạng thái: **Ready for Cloud Run (đang chờ gắn Billing Account `BLK-GCP-02`)** · Cập nhật: 2026-12-22
 - Target Project: `thietkevip` (`493249363486`) · Region: `asia-southeast1` (Singapore)

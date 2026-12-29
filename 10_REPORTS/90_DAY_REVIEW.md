@@ -1,6 +1,6 @@
 ﻿# MVP Readiness & Implementation Review (Updated 2026-12-23)
 
-- Dự án: **THIETKEVIP AI AGENCY** — Mô hình **4 giai đoạn khép kín (`DEC-011`)**
+- Dự án: **THIETKEVIP** — Mô hình **4 giai đoạn khép kín (`DEC-011`)**
 - Kết luận kỹ thuật: **Production MVP 4 giai đoạn khép kín (`v0.7.0`) sẵn sàng vận hành có kiểm soát với 1 Founder** (Google Cloud + Firebase Hosting + Google Workspace + Google Apps Script Sidebar + Google ADK `gemini-3.5-flash-lite` + 3 audit đa ngành + pilot sống GĐ1 Redesign Demo + mô phỏng E2E GĐ2–GĐ4 đầy đủ + **48/48 kiểm thử tự động pass**).
 
 ## 1. Bảng đối chiếu Tiêu chí Nghiệm thu cấp Dự án (Master Plan §25 + DEC-011)

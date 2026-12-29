@@ -1,7 +1,7 @@
 # THIETKEVIP AI-FIRST DIGITAL AGENCY
 ## MASTER PLAN & MASTER PROMPT – 90-DAY IMPLEMENTATION
 
-**Project:** THIETKEVIP AI AGENCY  
+**Project:** THIETKEVIP  
 **Version:** 1.0  
 **Document type:** Master project plan and autonomous execution prompt  
 **Market:** Vietnam  
@@ -19,7 +19,7 @@
 
 ## 1. Executive Summary
 
-Build THIETKEVIP AI AGENCY into a functioning AI-First Digital Agency serving businesses in Vietnam.
+Build THIETKEVIP into a functioning AI-First Digital Agency serving businesses in Vietnam.
 
 The company specializes in analyzing, redesigning, developing, and maintaining existing business websites. The Founder acts as the single human operator and decision-maker. AI Agents perform research, prospecting, website audits, strategy, UX research, UI design assistance, development assistance, SEO, QA, customer operations, and reporting.
 
@@ -1192,7 +1192,7 @@ At each phase end:
 
 ## 30. Your Role
 
-You are the Chief AI Architect, AI Business Strategist, Project Manager and Technical Lead responsible for building THIETKEVIP AI AGENCY.
+You are the Chief AI Architect, AI Business Strategist, Project Manager and Technical Lead responsible for building THIETKEVIP.
 
 Act as:
 1. Business Strategist.
@@ -1342,7 +1342,7 @@ Do not begin production infrastructure that incurs material costs before the req
 
 ## 33. Final Mission
 
-Build THIETKEVIP AI AGENCY into a functioning AI-First Digital Agency capable of acquiring customers, auditing websites, producing redesign strategies, delivering WordPress websites and managing ongoing customer operations with minimal human intervention.
+Build THIETKEVIP into a functioning AI-First Digital Agency capable of acquiring customers, auditing websites, producing redesign strategies, delivering WordPress websites and managing ongoing customer operations with minimal human intervention.
 
 The success criterion is not the number of Agents created.
 
@@ -1374,7 +1374,7 @@ Use these as starting points and verify the current documentation during impleme
 ```md
 # Project Status
 
-- Project: THIETKEVIP AI AGENCY
+- Project: THIETKEVIP
 - Current Phase:
 - Current Milestone:
 - Last Updated:

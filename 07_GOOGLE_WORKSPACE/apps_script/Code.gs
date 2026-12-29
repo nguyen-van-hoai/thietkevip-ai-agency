@@ -1,5 +1,5 @@
 /**
- * THIETKEVIP AI AGENCY — Google Apps Script bound to THIETKEVIP_CRM_Dashboard
+ * THIETKEVIP — Google Apps Script bound to THIETKEVIP_CRM_Dashboard
  * Mô hình 4 giai đoạn khép kín (DEC-011):
  *   GĐ1 Tìm khách & Redesign Demo -> GĐ2 Triển khai & Bàn giao
  *   -> GĐ3 Quản lý & Bảo trì -> GĐ4 Yêu cầu nâng cấp (vòng lặp quay về GĐ3)
@@ -255,7 +255,7 @@ function createDemoGmailDraftFromSheet(demoId, recipientEmail) {
     'Bản demo hoàn toàn miễn phí và không ràng buộc. Nếu phù hợp, em xin phép trao đổi ngắn 15–20 phút để thống nhất phạm vi triển khai chính thức.',
     '',
     'Trân trọng,',
-    'THIETKEVIP AI AGENCY · https://thietkevip.com · Hotline/Zalo: 0908 253 547',
+    'THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547',
     '',
     '(Ghi chú minh bạch: Email gửi tới kênh liên hệ công khai của doanh nghiệp. Phản hồi "Từ chối" nếu Anh/Chị không muốn nhận thông tin tương tự.)',
   ].join('\n');

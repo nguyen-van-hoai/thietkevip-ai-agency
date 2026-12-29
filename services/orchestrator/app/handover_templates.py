@@ -541,7 +541,7 @@ def build_handover_gdocs_batch(
         {"op": "horizontal-rule"},
         {
             "op": "append",
-            "text": "THIETKEVIP AI AGENCY  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
+            "text": "THIETKEVIP  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
             "alignment": "CENTER",
             "font_family": "Roboto",
             "font_size": 8,
@@ -694,7 +694,7 @@ def build_ux_ui_spec_gdocs_batch(
         {"op": "horizontal-rule"},
         {
             "op": "append",
-            "text": "THIETKEVIP AI AGENCY  •  Đội ngũ Thiết kế Giao diện  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
+            "text": "THIETKEVIP  •  Đội ngũ Thiết kế Giao diện  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
             "alignment": "CENTER",
             "font_family": "Roboto",
             "font_size": 8.2,
@@ -919,7 +919,7 @@ def build_project_brief_gdocs_batch(proj: Any) -> list[dict[str, Any]]:
         {"op": "horizontal-rule"},
         {
             "op": "append",
-            "text": "THIETKEVIP AI AGENCY  •  Quản lý Dự án  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
+            "text": "THIETKEVIP  •  Quản lý Dự án  •  https://thietkevip.com  •  Hotline/Zalo: 0908 253 547",
             "alignment": "CENTER",
             "font_family": "Roboto",
             "font_size": 8.2,

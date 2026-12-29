@@ -1,6 +1,6 @@
 # Project Status
 
-- Project: THIETKEVIP AI AGENCY
+- Project: THIETKEVIP
 - Operating Model: **Mô hình 4 giai đoạn khép kín (`DEC-011`)** — GĐ1 Tìm khách, Audit & Redesign Demo → GĐ2 Triển khai & Bàn giao → GĐ3 Quản lý & Bảo trì → GĐ4 Nâng cấp vòng lặp
 - Current Phase: **4-Stage Closed-Loop Complete (`v0.12.0`) — Upgraded CRM UX/UI, Grouped Demo Cards, Lead Care & Stage 2 Controls**
 - Current Milestone: M6.6 – Complete CRM UX/UI Overhaul, Lead Care & Activity Log (`PATCH /leads/{id}`), 1-Click Build Demo from Lead, Onboard GĐ2 Modal & Stage 2 Progress Actions (`v0.12.0`)

@@ -1,6 +1,6 @@
 ﻿# Weekly Report – Week 1 (2026-12-22)
 
-- Dự án: **THIETKEVIP AI AGENCY**
+- Dự án: **THIETKEVIP**
 - Giai đoạn: **Hoàn tất kỹ thuật Phase 1–2 + Khởi động sống Phase 3 (AI Sales Engine)**
 
 ## 1. Hoàn thành & Đã kiểm chứng (**Verified**)

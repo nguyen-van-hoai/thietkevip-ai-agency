@@ -1,4 +1,4 @@
-"""FastAPI service for THIETKEVIP AI Agency Orchestrator (A00) + Sales Engine (A02/A03/WF01-WF03)."""
+"""FastAPI service for THIETKEVIP Orchestrator (A00) + Sales Engine (A02/A03/WF01-WF03)."""
 from __future__ import annotations
 
 import os
@@ -93,7 +93,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP AI Agency Orchestrator", version="0.12.0")
+    app = FastAPI(title="THIETKEVIP Orchestrator", version="0.12.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals

@@ -1,4 +1,4 @@
-﻿# Cost Report – THIETKEVIP AI AGENCY
+﻿# Cost Report – THIETKEVIP
 
 - Kỳ báo cáo: **Tuần 1 (Cập nhật 2026-12-23)**
 - Trạng thái ngân sách: **Ưu tiên hạn mức Always Free (Founder phê duyệt `DEC-010`)**

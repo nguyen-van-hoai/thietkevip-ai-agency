@@ -226,7 +226,7 @@ def render_proposal_markdown(
 
     return f"""# Đề xuất Giải pháp Nâng cấp & Thiết kế lại Website – {company_name}
 
-**Đơn vị đề xuất:** THIETKEVIP AI AGENCY (`https://thietkevip.com`)  
+**Đơn vị đề xuất:** THIETKEVIP (`https://thietkevip.com`)  
 **Khách hàng:** {company_name} (`https://{domain}`)  
 **Phiên bản đề xuất:** v{version} · **Ngày lập:** {utc_now_iso()[:10]}  
 **Nguồn dữ liệu kiểm chứng:** Audit ID `{audit.get('audit_id')}` (Phạm vi: `{audit.get('scope', 'single_page')}`, trạng thái `approved`)  
@@ -310,7 +310,7 @@ Em đã tổng hợp chi tiết các chỉ số đo được cùng phương án 
 Nếu phù hợp, em xin phép đề xuất một cuộc gọi ngắn 20 phút trong tuần này để chia sẻ rõ hơn cách tối ưu các điểm trên — hoàn toàn không ràng buộc.
 
 Trân trọng,  
-**THIETKEVIP AI AGENCY**  
+**THIETKEVIP**  
 Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
 *Ghi chú minh bạch: Email được gửi tới kênh liên hệ doanh nghiệp công khai trên website của Quý công ty. Nếu Anh/Chị không có nhu cầu nhận thông tin tương tự, vui lòng phản hồi "Từ chối" để chúng em gỡ khỏi danh sách ngay lập tức.*

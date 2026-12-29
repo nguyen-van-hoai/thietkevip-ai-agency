@@ -1,4 +1,4 @@
-# THIETKEVIP AI AGENCY
+# THIETKEVIP
 
 Repository nguồn sự thật cho kế hoạch, spec và mã của hệ thống AI Agency.
 

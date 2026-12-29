@@ -1085,7 +1085,7 @@ Em đại diện **THIETKEVIP** (đơn vị phân tích & thiết kế lại web
 Bản demo được tạo hoàn toàn miễn phí và không ràng buộc. Nếu Anh/Chị thấy hướng tiếp cận này phù hợp, em xin phép trao đổi 15–20 phút để thống nhất phạm vi triển khai chính thức. Nếu Quý công ty muốn gỡ link demo sớm hơn thời hạn 30 ngày, chỉ cần phản hồi email này để bên em gỡ ngay lập tức.
 
 Trân trọng,  
-**THIETKEVIP AI AGENCY**  
+**THIETKEVIP**  
 Website: https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
 *Ghi chú minh bạch: Email được gửi tới kênh liên hệ doanh nghiệp công khai. Nếu Anh/Chị không có nhu cầu nhận thông tin tương tự, vui lòng phản hồi "Từ chối" để chúng em gỡ khỏi danh sách ngay lập tức.*

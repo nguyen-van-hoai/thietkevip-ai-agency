@@ -1,1 +1,1 @@
-"""THIETKEVIP AI Agency Orchestrator package."""
+"""THIETKEVIP Orchestrator package."""
