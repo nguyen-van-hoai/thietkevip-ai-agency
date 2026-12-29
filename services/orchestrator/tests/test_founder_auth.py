@@ -173,3 +173,43 @@ def test_auth_03_first_setup_permanent_lock_login_csrf_rotation_and_ratelimit():
     bot = TestClient(app)
     assert bot.get("/dashboard/summary", headers={"X-Founder-Key": "wrong"}).status_code == 401
     assert bot.get("/dashboard/summary", headers={"X-Founder-Key": API_KEY}).status_code == 200
+
+
+def test_auth_04_local_gcloud_proxy_origin_allowed_while_external_csrf_blocked():
+    app = _make_auth_app()
+    client = TestClient(app)
+
+    # External cross-origin setup blocked -> 403
+    bad = client.post(
+        "/auth/setup-password",
+        headers={
+            "Origin": "https://evil.example.com",
+            "Host": "tkv-orchestrator-c275f7xuxa-as.a.run.app",
+            "X-Forwarded-Proto": "https",
+        },
+        json={
+            "email": "vanhoai@gmail.com",
+            "password": "FounderPass2026!",
+            "confirm_password": "FounderPass2026!",
+        },
+    )
+    assert bad.status_code == 403
+
+    # Local `gcloud run services proxy` (Origin=http://127.0.0.1:8080, Host=*.run.app) succeeds cleanly
+    ok = client.post(
+        "/auth/setup-password",
+        headers={
+            "Origin": "http://127.0.0.1:8080",
+            "Host": "tkv-orchestrator-c275f7xuxa-as.a.run.app",
+            "X-Forwarded-Proto": "https",
+        },
+        json={
+            "email": "vanhoai@gmail.com",
+            "password": "FounderPass2026!",
+            "confirm_password": "FounderPass2026!",
+        },
+    )
+    assert ok.status_code == 200
+    assert SESSION_COOKIE_NAME in ok.cookies
+    assert "; Secure" not in ok.headers.get("set-cookie", "")
+

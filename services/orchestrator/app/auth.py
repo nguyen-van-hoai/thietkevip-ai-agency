@@ -311,15 +311,32 @@ class FounderAuthManager:
         return hmac.compare_digest(candidate.strip().encode("utf-8"), self._founder_api_key.encode("utf-8"))
 
 
-def is_same_origin_request(origin_header: str | None, referer_header: str | None, expected_host: str | None) -> bool:
-    """Validate Origin/Referer host against request Host to block cross-site cookie mutations (CSRF)."""
+def is_local_proxy_origin(origin_header: str | None, referer_header: str | None = None) -> bool:
+    """Detect browser requests coming through local `gcloud run services proxy` (127.0.0.1 / localhost)."""
+    source = (origin_header or referer_header or "").strip()
+    if not source:
+        return False
+    parsed = urlparse(source)
+    return parsed.scheme == "http" and (parsed.hostname or "").lower() in ("127.0.0.1", "localhost")
+
+
+def is_same_origin_request(
+    origin_header: str | None,
+    referer_header: str | None,
+    expected_host: str | None,
+    extra_allowed_hosts: tuple[str, ...] = (),
+) -> bool:
+    """Validate Origin/Referer host against request Host (plus local gcloud proxy & configured public origin)."""
     source = (origin_header or referer_header or "").strip()
     if not source:
         # Non-browser or same-origin callers without Origin/Referer rely on SameSite=Lax + JSON content-type
         return True
-    if not expected_host:
-        return False
     parsed = urlparse(source)
     if not parsed.netloc:
         return False
-    return parsed.netloc.lower() == expected_host.strip().lower()
+    if is_local_proxy_origin(source):
+        return True
+    allowed = {h.strip().lower() for h in (expected_host or "", *extra_allowed_hosts) if h and h.strip()}
+    if not allowed:
+        return False
+    return parsed.netloc.lower() in allowed

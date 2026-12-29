@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -21,6 +21,7 @@ from .auth import (
     REMEMBER_TTL_SECONDS,
     SESSION_COOKIE_NAME,
     SetupPasswordRequest,
+    is_local_proxy_origin,
     is_same_origin_request,
 )
 from .audit_bridge import AuditExecutionError, AuditInputError, run_audit_auto, validate_public_url
@@ -152,7 +153,13 @@ def create_app(
             return xff.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
+    public_origin_host = (urlparse(os.getenv("TKV_PUBLIC_API_ORIGIN", "")).netloc or "").strip().lower()
+    extra_csrf_hosts = (public_origin_host,) if public_origin_host else ()
+
     def _is_https(request: Request) -> bool:
+        # Local `gcloud run services proxy` speaks HTTP to browser and HTTPS to Cloud Run
+        if is_local_proxy_origin(request.headers.get("origin"), request.headers.get("referer")):
+            return False
         proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
         return proto == "https" or request.url.scheme == "https"
 
@@ -187,6 +194,7 @@ def create_app(
                     request.headers.get("origin"),
                     request.headers.get("referer"),
                     _request_host(request),
+                    extra_allowed_hosts=extra_csrf_hosts,
                 ):
                     return JSONResponse(
                         {"detail": "Yêu cầu bị chặn vì sai nguồn gốc trình duyệt (CSRF)."},
@@ -209,6 +217,7 @@ def create_app(
                         request.headers.get("origin"),
                         request.headers.get("referer"),
                         _request_host(request),
+                        extra_allowed_hosts=extra_csrf_hosts,
                     ):
                         return JSONResponse(
                             {"detail": "Yêu cầu bị chặn vì sai nguồn gốc trình duyệt (CSRF)."},
