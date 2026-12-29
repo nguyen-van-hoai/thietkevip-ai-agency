@@ -33,6 +33,12 @@ CATEGORY_SOLUTION_PLAN: dict[str, str] = {
     "seo_perf": "1) Đo baseline PSI/HTML → 2) Tối ưu LCP/CLS/Schema/Meta trên staging → 3) Đo lại so sánh bằng Audit Engine → 4) Phát hành.",
     "feature_upgrade": "1) Phân tích yêu cầu & tác động giao diện → 2) Triển khai tính năng trên staging → 3) QA độc lập (A09) → 4) Bàn giao & quay về bảo trì.",
 }
+CATEGORY_LABEL_VI: dict[str, str] = {
+    "bug_fix": "Sửa lỗi vận hành",
+    "content_edit": "Chỉnh sửa nội dung",
+    "seo_perf": "Tối ưu tốc độ & Google",
+    "feature_upgrade": "Nâng cấp tính năng",
+}
 ALLOWED_CR_QA_ACTORS = frozenset({"A09", "founder"})
 
 
@@ -131,6 +137,7 @@ class ChangeRequestService:
         quote_vnd = 0 if covered else int(round(hours * HOURLY_RATE_VND))
         price_label = "0 ₫ (Trong gói bảo trì)" if covered else f"{quote_vnd:,.0f} ₫ ({hours}h × 500k)".replace(",", ".")
 
+        cat_label_vi = CATEGORY_LABEL_VI.get(req.category.value, req.category.value)
         task, _ = self.orchestrator.create_task(
             TaskCreateRequest(
                 project_id=proj.id,
@@ -143,7 +150,7 @@ class ChangeRequestService:
                 acceptance_criteria=["founder_and_client_confirmed_quote", "independent_qa_passed", "returned_to_maintenance"],
                 idempotency_key=f"wf12:{cid}",
                 requires_approval_action="change_request_quote",
-                approval_impact=f"[GĐ4 {req.category.value}] {proj.domain}: {req.request_summary[:120]} · Báo giá: {price_label}",
+                approval_impact=f"[GĐ4 · {cat_label_vi}] {proj.domain}: {req.request_summary[:120]} · Báo giá: {price_label}",
             )
         )
 

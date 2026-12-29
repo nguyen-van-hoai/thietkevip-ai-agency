@@ -644,6 +644,29 @@ def _is_safe_allowed_script(script_tag: str) -> bool:
     return False
 
 
+_HEADER_GUARD_CSS = (
+    '<style id="tkv-header-guard">'
+    "header{height:auto!important;min-height:64px}"
+    "header>div{height:auto!important;min-height:64px;padding-top:8px;padding-bottom:8px;gap:14px;flex-wrap:wrap}"
+    "header>div>*{min-width:0}"
+    "header>div>a:first-child{flex-shrink:0;max-width:100%;gap:8px}"
+    "header img{max-height:36px!important;max-width:140px!important;width:auto!important;object-fit:contain!important;flex-shrink:0}"
+    "header nav{flex-wrap:wrap;row-gap:6px;column-gap:16px}"
+    "header nav a{white-space:nowrap;flex-shrink:0}"
+    "@media(max-width:1180px){header nav{display:none!important}}"
+    "</style>"
+)
+
+
+def inject_demo_header_guard(html_doc: str) -> str:
+    """Inject a lightweight CSS guardrail so logo, brand text, nav links, and CTA never collide across viewports."""
+    if not html_doc or 'id="tkv-header-guard"' in html_doc:
+        return html_doc
+    if re.search(r"</head>", html_doc, re.I):
+        return re.sub(r"(</head>)", _HEADER_GUARD_CSS + "\n" + r"\1", html_doc, count=1, flags=re.I)
+    return html_doc
+
+
 def sanitize_and_guard_demo_html(raw_html: str, brand_name: str, domain: str, expires_at: str) -> str:
     """Ensure AI-generated HTML is safe (allows only JSON-LD, Tailwind CDN/theme, and Lucide icons), noindex, mobile-ready, and carries demo disclosure."""
     doc = _strip_code_fence(raw_html).strip()
@@ -692,7 +715,7 @@ def sanitize_and_guard_demo_html(raw_html: str, brand_name: str, domain: str, ex
         )
         if re.search(r"<body\b[^>]*>", doc, re.I):
             doc = re.sub(r"(<body\b[^>]*>)", r"\1\n" + banner, doc, count=1, flags=re.I)
-    return doc
+    return inject_demo_header_guard(doc)
 
 
 def generate_bespoke_demo_html(
@@ -782,7 +805,9 @@ DỮ LIỆU CÔNG KHAI THẬT CỦA DOANH NGHIỆP ĐÍCH (NGUỒN NỘI DUNG DU
 QUY TẮC BẮT BUỘC:
 1. Trả về DUY NHẤT mã HTML hoàn chỉnh bắt đầu bằng `<!doctype html>` và kết thúc bằng `</html>` (KHÔNG giải thích ngoài mã HTML).
 {css_rule}
-3. Thiết kế ĐẸP, SINH ĐỘNG, CHUYÊN NGHIỆP như bản mẫu: Header sticky (thêm `whitespace-nowrap` cho các link menu để không xuống dòng trên desktop), Hero nổi bật có ảnh sản phẩm/máy móc thật bên phải (dùng URL ảnh thật trong danh sách), lưới Sản phẩm/Dịch vụ có ảnh thật (`aspect-[4/3] object-cover`), dải Đối tác dùng logo thật (nếu có trong danh sách ảnh gốc), Quy trình làm việc trực quan, Giới thiệu, FAQ `<details>`, Form nhận báo giá (`onsubmit="alert('Đây là bản demo – form sẽ kết nối email/CRM khi triển khai chính thức.');return false"`), Footer nền tối và thanh gọi/Zalo/Báo giá cố định trên mobile.
+3. Thiết kế ĐẸP, SINH ĐỘNG, CHUYÊN NGHIỆP như bản mẫu:
+   - Header sticky chuẩn chống đè chữ: dùng `min-h-[68px] py-2` và `flex items-center justify-between gap-5`; khối thương hiệu bên trái dùng `shrink-0 flex items-center gap-2` và CHỈ hiển thị 1 trong 2 (ảnh logo `max-h-9 max-w-[150px] object-contain` HOẶC chữ tên thương hiệu ngắn `max-w-[190px] truncate` — KHÔNG lặp cả ảnh logo có chữ kèm thêm chữ thương hiệu bên cạnh); `<nav>` dùng `hidden xl:flex items-center gap-5` với tối đa 4–5 mục ngắn 2–3 từ (`whitespace-nowrap`); cụm nút bên phải dùng `shrink-0 whitespace-nowrap` (TUYỆT ĐỐI không để logo, menu và nút gọi/CTA đè lên nhau ở 1024px–1440px).
+   - Hero nổi bật có ảnh sản phẩm/máy móc thật bên phải (dùng URL ảnh thật trong danh sách), lưới Sản phẩm/Dịch vụ có ảnh thật (`aspect-[4/3] object-cover`), dải Đối tác dùng logo thật (nếu có trong danh sách ảnh gốc), Quy trình làm việc trực quan, Giới thiệu, FAQ `<details>`, Form nhận báo giá (`onsubmit="alert('Đây là bản demo – form sẽ kết nối email/CRM khi triển khai chính thức.');return false"`), Footer nền tối và thanh gọi/Zalo/Báo giá cố định trên mobile.
 4. TRUNG THỰC TUYỆT ĐỐI: KHÔNG chép bất kỳ dữ liệu nào của công ty mẫu (FOMECO, 17ha, 1974, IATF...) và KHÔNG bịa số năm kinh nghiệm, số dự án, chứng chỉ ISO hay giải thưởng nếu không có trong dữ liệu doanh nghiệp đích. Chỗ thiếu dữ liệu ghi `{PLACEHOLDER}`.
 5. Bắt buộc có `<html lang="vi">`, `<meta name="viewport" content="width=device-width, initial-scale=1">`, `<meta name="robots" content="noindex, nofollow, noarchive">`, đúng 1 thẻ `<h1>`, và 1 block `<script type="application/ld+json">` chuẩn Organization. KHÔNG viết `<script>` JS ứng dụng khác.
 """
@@ -889,9 +914,11 @@ def render_demo_html(
 a{{color:var(--b)}}.w{{max-width:1120px;margin:auto;padding:0 20px}}
 .demo{{background:#fff4d6;color:#7a5300;font-size:13px;text-align:center;padding:6px 12px}}
 header{{position:sticky;top:0;background:#fff;border-bottom:1px solid #e6eaee;z-index:5}}
-header .w{{display:flex;align-items:center;justify-content:space-between;height:60px}}
-.logo{{font-weight:800;font-size:18px;color:var(--b);text-decoration:none}}
-nav a{{margin-left:18px;color:var(--ink);text-decoration:none;font-size:15px}}
+header .w{{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:10px 20px}}
+.logo{{font-weight:800;font-size:17px;color:var(--b);text-decoration:none;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}}
+header nav{{display:flex;align-items:center;gap:18px;flex-wrap:wrap}}
+header nav a{{color:var(--ink);text-decoration:none;font-size:14.5px;white-space:nowrap}}
+header .btn{{white-space:nowrap;flex-shrink:0;padding:9px 16px;font-size:14px}}
 .btn{{display:inline-block;background:var(--b);color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600;border:0;font-size:16px;cursor:pointer}}
 .btn.o{{background:transparent;color:var(--b);border:2px solid var(--b)}}
 .hero{{background:linear-gradient(135deg,var(--b),#0d1b2a);color:#fff;padding:72px 0 64px}}
@@ -909,7 +936,8 @@ details{{background:#fff;border:1px solid #e3e8ed;border-radius:10px;padding:14p
 form{{display:grid;gap:12px}}label{{font-size:14px;font-weight:600}}input,textarea,select{{width:100%;padding:12px;border:1px solid #cfd6dd;border-radius:8px;font:inherit}}
 footer{{background:#0d1b2a;color:#c9d3dc;padding:28px 0 90px;font-size:14px}}
 .mbar{{position:fixed;bottom:0;left:0;right:0;display:none;gap:8px;padding:10px;background:#fff;box-shadow:0 -2px 12px rgba(0,0,0,.12);z-index:9}}.mbar a{{flex:1;text-align:center}}
-@media(max-width:760px){{nav{{display:none}}.mbar{{display:flex}}section{{padding:44px 0}}}}
+@media(max-width:960px){{header nav{{display:none}}}}
+@media(max-width:760px){{.mbar{{display:flex}}section{{padding:44px 0}}}}
 {extra_css}
 </style></head>
 <body>
@@ -1232,6 +1260,7 @@ class DemoService:
         next_action: str,
         profile: dict[str, Any] | None = None,
         activity_note: str = "",
+        promote_to: str | None = None,
     ) -> None:
         if not lead_id:
             return
@@ -1239,6 +1268,19 @@ class DemoService:
         if lead is None:
             return
         now = utc_now_iso()
+        if promote_to:
+            from .crm_models import LeadStatus
+
+            try:
+                target_st = LeadStatus(promote_to)
+                order = list(LeadStatus)
+                if lead.status == LeadStatus.DISQUALIFIED or (
+                    lead.status != LeadStatus.LOST
+                    and order.index(lead.status) < order.index(target_st)
+                ):
+                    lead.status = target_st
+            except ValueError:
+                pass
         if next_action:
             lead.next_action = next_action
         if profile and not lead.primary_contact:
@@ -1383,7 +1425,7 @@ class DemoService:
                 acceptance_criteria=["metrics_measured_not_fabricated", "demo_noindex_private"],
                 idempotency_key=f"stage1:{pid}",
                 requires_approval_action="send_redesign_demo",
-                approval_impact=f"[Bản v{next_ver} · {design_mode_used}] Dựng Demo mới từ Lead cho {lead.company_name} ({domain})",
+                approval_impact=f"[Bản v{next_ver} · {'Thiết kế AI' if design_mode_used == 'ai_custom' else 'Mẫu chuẩn B2B'}] Dựng bản xem thử mới cho {lead.company_name} ({domain})",
             )
         )
         old_audit = self.store.get_audit(lead.latest_audit_id) if lead.latest_audit_id else None
@@ -1434,9 +1476,10 @@ class DemoService:
         self._sync_lead_after_demo(
             lead.id,
             domain=domain,
-            next_action=f"Duyệt Gate 1 ({task.approval_id}) cho bản Demo v{next_ver} ({domain})",
+            next_action=f"Chờ Giám đốc duyệt gửi bản xem thử v{next_ver} ({task.approval_id})",
             profile=profile,
             activity_note=f"Tạo bản Demo v{next_ver} ({pid}, {model_used})",
+            promote_to="qualified",
         )
         self.store.append_event({
             "timestamp": now,
@@ -1612,7 +1655,7 @@ class DemoService:
                 acceptance_criteria=["founder_feedback_addressed", "metrics_measured_not_fabricated", "demo_noindex_private"],
                 idempotency_key=f"stage1:{new_pid}",
                 requires_approval_action="send_redesign_demo",
-                approval_impact=f"[Bản v{next_ver} · {design_mode_used}] Thiết kế lại demo cho {domain} ({model_used}): {brief_one_line[:130]}",
+                approval_impact=f"[Bản v{next_ver} · {'Thiết kế AI' if design_mode_used == 'ai_custom' else 'Mẫu chuẩn B2B'}] Thiết kế lại bản xem thử cho {domain}: {brief_one_line[:130]}",
             )
         )
 
@@ -1668,9 +1711,10 @@ class DemoService:
         self._sync_lead_after_demo(
             old_pack.get("lead_id"),
             domain=domain,
-            next_action=f"Duyệt Gate 1 ({task.approval_id}) cho bản Demo v{next_ver} ({domain})",
+            next_action=f"Chờ Giám đốc duyệt bản xem thử thiết kế lại v{next_ver} ({task.approval_id})",
             profile=profile,
             activity_note=f"Thiết kế lại Demo sang v{next_ver} ({new_pid}, {model_used})",
+            promote_to="qualified",
         )
         self.store.append_event({
             "timestamp": now,
@@ -1792,9 +1836,10 @@ class DemoService:
         self._sync_lead_after_demo(
             updated.get("lead_id"),
             domain=domain,
-            next_action=f"Đã duyệt bản Demo v{target_ver} — gửi khách & hẹn trao đổi 20 phút",
+            next_action=f"Đã duyệt bản xem thử v{target_ver} — gửi khách & hẹn trao đổi 20 phút",
             profile=updated.get("profile"),
-            activity_note=f"Founder phê duyệt bản Demo v{target_ver} ({pack_id})",
+            activity_note=f"Giám đốc phê duyệt bản Demo v{target_ver} ({pack_id})",
+            promote_to="proposal",
         )
         self.store.append_event({
             "timestamp": now,

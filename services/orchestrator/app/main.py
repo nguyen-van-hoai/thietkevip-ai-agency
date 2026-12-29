@@ -38,10 +38,22 @@ from .change_request_service import (
     Stage4CRCreateRequest,
     Stage4CRStartRequest,
 )
-from .demo_service import BuildDemoFromLeadRequest, DemoApproveVersionRequest, DemoRedesignRequest, DemoService, render_demo_html
+from .demo_service import (
+    BuildDemoFromLeadRequest,
+    DemoApproveVersionRequest,
+    DemoRedesignRequest,
+    DemoService,
+    inject_demo_header_guard,
+    render_demo_html,
+)
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .lead_service import SalesEngineService
-from .maintenance_service import MaintenanceCheckRequest, MaintenanceService
+from .maintenance_service import (
+    MaintenanceCheckRequest,
+    MaintenanceService,
+    normalize_maintenance_domain,
+    normalize_maintenance_url,
+)
 from .proposal_service import AuditApproveRequest, ProposalGenerateRequest, ProposalService
 from .models import (
     AgentId,
@@ -93,7 +105,7 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app = FastAPI(title="THIETKEVIP Orchestrator", version="0.12.0")
+    app = FastAPI(title="THIETKEVIP Orchestrator", version="0.13.0")
     app.state.engine = engine
     app.state.sales = sales
     app.state.proposals = proposals
@@ -116,7 +128,7 @@ def create_app(
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.12.0",
+            "version": "0.13.0",
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
             "adk_model": os.getenv("ADK_MODEL", DEFAULT_ADK_MODEL),
@@ -395,6 +407,7 @@ def create_app(
                 )
         if not html_doc:
             raise HTTPException(status_code=404, detail=f"No preview HTML available for {pack_id}")
+        html_doc = inject_demo_header_guard(html_doc)
         return HTMLResponse(
             content=html_doc,
             headers={
@@ -629,16 +642,109 @@ def create_app(
         live_projs = [p for p in all_projs if not p.is_simulation]
         sim_projs = [p for p in all_projs if p.is_simulation]
         live_customers = [c for c in store.all_customers() if not c.is_simulation]
-        maint_checks = sorted(store.all_maintenance_checks(), key=lambda m: m.checked_at, reverse=True)[:20]
+        apr_status_by_id = {a.approval_id: a.status for a in approvals_list}
+
+        # Deduplicate maintenance checks by canonical domain (latest check wins) & link matching project
+        proj_by_id = {p.id: p for p in all_projs}
+        proj_by_domain: dict[str, Any] = {}
+        # Prefer live project over simulation when matching by domain, then most recent
+        for p in sorted(all_projs, key=lambda x: (not x.is_simulation, x.created_at), reverse=True):
+            dom_k = normalize_maintenance_domain(p.domain)
+            if dom_k and dom_k not in proj_by_domain:
+                proj_by_domain[dom_k] = p
+
+        maint_sorted = sorted(store.all_maintenance_checks(), key=lambda m: m.checked_at, reverse=True)
+        maint_dedup: list[dict[str, Any]] = []
+        seen_maint_domains: set[str] = set()
+        for m in maint_sorted:
+            dom_k = normalize_maintenance_domain(m.url)
+            if not dom_k or dom_k in seen_maint_domains:
+                continue
+            seen_maint_domains.add(dom_k)
+            linked = proj_by_id.get(m.project_id) or proj_by_domain.get(dom_k)
+            item = m.model_dump()
+            try:
+                item["url"] = normalize_maintenance_url(m.url)
+            except Exception:
+                item["url"] = m.url.rstrip("/")
+            item["domain"] = dom_k
+            item["linked_project_id"] = linked.id if linked else None
+            item["is_simulation"] = bool(linked.is_simulation) if linked else False
+            if linked:
+                item["project_id"] = linked.id
+            maint_dedup.append(item)
+
+        # Ensure every handed-over (maintenance/live) project appears in Stage 3 even before first probe
+        for p in all_projs:
+            if p.stage.value in ("maintenance", "live"):
+                dom_k = normalize_maintenance_domain(p.domain)
+                if dom_k and dom_k not in seen_maint_domains:
+                    seen_maint_domains.add(dom_k)
+                    maint_dedup.append({
+                        "id": f"MNT-PENDING-{p.id}",
+                        "project_id": p.id,
+                        "linked_project_id": p.id,
+                        "domain": dom_k,
+                        "url": f"https://{dom_k}",
+                        "period": "",
+                        "http_status": None,
+                        "latency_ms": None,
+                        "ssl_valid": None,
+                        "ssl_expires_at": None,
+                        "ssl_days_remaining": None,
+                        "form_ok": None,
+                        "backup_ok": True,
+                        "backup_note": "",
+                        "findings": [],
+                        "status": "pending",
+                        "checked_at": "",
+                        "is_simulation": bool(p.is_simulation),
+                    })
+        maint_checks_payload = maint_dedup[:20]
 
         stages_count: dict[str, int] = {}
         for p in all_projs:
             key = f"{p.stage.value}{'_sim' if p.is_simulation else ''}"
             stages_count[key] = stages_count.get(key, 0) + 1
 
+        projects_payload: list[dict[str, Any]] = []
+        for p in all_projs:
+            eff_prod_approved = bool(
+                p.production_approved
+                or (p.prod_deploy_approval_id and apr_status_by_id.get(p.prod_deploy_approval_id) == ApprovalStatus.APPROVED)
+            )
+            done_cnt = sum(
+                1
+                for m in p.milestones
+                if m.status.value == "done" or (m.code == "M6" and eff_prod_approved)
+            )
+            projects_payload.append({
+                "id": p.id,
+                "customer_name": p.customer_name,
+                "domain": p.domain,
+                "package_code": p.package_code,
+                "price_vnd": p.price_vnd,
+                "is_simulation": p.is_simulation,
+                "stage": p.stage.value,
+                "brief_approved": p.brief_approved,
+                "design_frozen": p.design_frozen,
+                "staging_ready": p.staging_ready,
+                "qa_passed": p.qa_passed,
+                "production_approved": eff_prod_approved,
+                "milestones_done": done_cnt,
+                "milestones_total": len(p.milestones),
+                "drive_folder_url": p.drive_folder_url,
+                "brief_doc_url": p.brief_doc_url,
+                "ux_ui_doc_url": p.ux_ui_doc_url,
+                "staging_url": p.staging_url,
+                "handover_doc_url": p.handover_doc_url,
+                "prod_deploy_approval_id": p.prod_deploy_approval_id,
+                "qa_rounds": len(p.qa_reports),
+            })
+
         return {
             "data_type": "live_operational",
-            "version": "0.12.0",
+            "version": "0.13.0",
             "storage_backend": store.backend_name,
             "generated_at": utc_now_iso(),
             "workspace_links": {
@@ -736,33 +842,8 @@ def create_app(
                 "audits_recorded": len(audits_compact),
                 "audits": audits_compact,
                 "projects_by_stage": stages_count,
-                "projects": [
-                    {
-                        "id": p.id,
-                        "customer_name": p.customer_name,
-                        "domain": p.domain,
-                        "package_code": p.package_code,
-                        "price_vnd": p.price_vnd,
-                        "is_simulation": p.is_simulation,
-                        "stage": p.stage.value,
-                        "brief_approved": p.brief_approved,
-                        "design_frozen": p.design_frozen,
-                        "staging_ready": p.staging_ready,
-                        "qa_passed": p.qa_passed,
-                        "production_approved": p.production_approved,
-                        "milestones_done": sum(1 for m in p.milestones if m.status.value == "done"),
-                        "milestones_total": len(p.milestones),
-                        "drive_folder_url": p.drive_folder_url,
-                        "brief_doc_url": p.brief_doc_url,
-                        "ux_ui_doc_url": p.ux_ui_doc_url,
-                        "staging_url": p.staging_url,
-                        "handover_doc_url": p.handover_doc_url,
-                        "prod_deploy_approval_id": p.prod_deploy_approval_id,
-                        "qa_rounds": len(p.qa_reports),
-                    }
-                    for p in all_projs
-                ],
-                "maintenance_checks": [m.model_dump() for m in maint_checks],
+                "projects": projects_payload,
+                "maintenance_checks": maint_checks_payload,
                 "change_requests": [c.model_dump() for c in change_requests.list_requests()],
             },
             "financial": {

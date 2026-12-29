@@ -478,7 +478,7 @@ def test_crm_lead_update_activity_log_and_build_demo_from_lead(tmp_path: Path, m
 
     # Dashboard returns new CRM fields & pipeline_value_vnd
     dash = client.get("/dashboard/full").json()
-    assert dash["version"] == "0.12.0"
+    assert dash["version"] == "0.13.0"
     assert "pipeline_value_vnd" in dash["business"]
     assert dash["business"]["leads"][0]["contact_person"] == "Anh Hùng – Giám đốc"
 

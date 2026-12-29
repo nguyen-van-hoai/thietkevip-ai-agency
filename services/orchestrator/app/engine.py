@@ -262,6 +262,28 @@ class OrchestratorEngine:
                         self.store.put_demo_pack(pack["id"], pack)
                         lead_id = pack.get("lead_id")
                         break
+            elif apr.action_type == "prod_deploy":
+                getter = getattr(self.store, "all_projects", None)
+                for proj in (getter() if getter else []):
+                    if proj.prod_deploy_approval_id == apr.approval_id:
+                        from .delivery_service import MilestoneStatus, ProjectStage
+
+                        if approved:
+                            proj.production_approved = True
+                            for m in proj.milestones:
+                                if m.code == "M6":
+                                    m.status = MilestoneStatus.DONE
+                                    m.completed_at = now
+                                    m.approval_id = apr.approval_id
+                                    break
+                        else:
+                            proj.production_approved = False
+                            proj.qa_passed = False
+                            proj.stage = ProjectStage.DEV
+                        proj.updated_at = now
+                        proj.version += 1
+                        self.store.put_project(proj)
+                        break
             elif apr.action_type == "change_request_quote":
                 getter = getattr(self.store, "all_change_requests", None)
                 for cr in (getter() if getter else []):
@@ -279,12 +301,16 @@ class OrchestratorEngine:
                     from .crm_models import LeadStatus
 
                     order = list(LeadStatus)
-                    if order.index(lead.status) < order.index(LeadStatus.PROPOSAL) and lead.status not in (
-                        LeadStatus.LOST,
-                        LeadStatus.DISQUALIFIED,
-                    ):
+                    should_promote = (
+                        lead.status == LeadStatus.DISQUALIFIED
+                        or (
+                            order.index(lead.status) < order.index(LeadStatus.PROPOSAL)
+                            and lead.status != LeadStatus.LOST
+                        )
+                    )
+                    if should_promote:
                         lead.status = LeadStatus.PROPOSAL
-                        lead.next_action = "Founder gửi demo/proposal thủ công cho khách và theo dõi phản hồi"
+                        lead.next_action = "Đã duyệt — gửi bản xem thử / đề xuất cho khách và theo dõi phản hồi"
                         lead.updated_at = now
                         lead.version += 1
                         self.store.put_lead(lead)

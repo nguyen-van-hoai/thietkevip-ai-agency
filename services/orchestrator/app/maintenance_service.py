@@ -11,7 +11,7 @@ import ssl
 import time
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 import httpx
 from pydantic import BaseModel, Field
@@ -102,13 +102,34 @@ def default_live_probe(url: str) -> dict[str, Any]:
     }
 
 
+def normalize_maintenance_url(url: str) -> str:
+    """Canonicalize public URL for maintenance checks (strips trailing slash on root & default ports)."""
+    clean = validate_public_url(url)
+    parsed = urlparse(clean)
+    scheme = (parsed.scheme or "https").lower()
+    host = (parsed.hostname or "").lower()
+    port = parsed.port
+    netloc = host if (not port or (scheme == "https" and port == 443) or (scheme == "http" and port == 80)) else f"{host}:{port}"
+    path = parsed.path or ""
+    if path == "/":
+        path = ""
+    elif path.endswith("/"):
+        path = path.rstrip("/")
+    return urlunparse((scheme, netloc, path, "", parsed.query, ""))
+
+
+def normalize_maintenance_domain(url: str) -> str:
+    parsed = urlparse(url if "://" in (url or "") else f"https://{url or ''}")
+    return (parsed.hostname or "").lower().removeprefix("www.")
+
+
 class MaintenanceService:
     def __init__(self, store: StateStore, probe_fn=None) -> None:
         self.store = store
         self.probe_fn = probe_fn or default_live_probe
 
     def run_check(self, req: MaintenanceCheckRequest) -> MaintenanceCheckRecord:
-        clean_url = validate_public_url(req.url)
+        clean_url = normalize_maintenance_url(req.url)
         period = req.period or datetime.now(timezone.utc).strftime("%Y-%m-%d")
         cid = "MNT-" + hashlib.sha256(f"{req.project_id}|{clean_url}|{period}".encode("utf-8")).hexdigest()[:12]
 

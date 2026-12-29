@@ -9,11 +9,13 @@ Enforces hard production gates (Master Plan §4, §9, §21, §22):
 from __future__ import annotations
 
 import hashlib
+import re
 from enum import Enum
 from typing import Any, Callable
 
 from pydantic import BaseModel, Field
 
+from .crm_models import LeadStatus, normalize_domain
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .handover_templates import (
     build_handover_gdocs_batch,
@@ -234,33 +236,44 @@ class DeliveryService:
 
     # --- WF05 Customer Onboarding ---
     def onboard_customer(self, req: OnboardRequest) -> dict[str, Any]:
+        prop = self.store.get_proposal(req.proposal_id) if req.proposal_id else None
+        if req.proposal_id and prop is None:
+            raise NotFoundError(f"Proposal {req.proposal_id} not found")
+
+        raw_cust_name = (req.customer_name or (prop.company_name if prop else "Unknown Customer")).strip()
+        # Safety guardrail: auto-flag [MÔ PHỎNG] / [SIMULATION] names so test projects never pollute live commercial KPIs
+        is_sim = bool(
+            req.is_simulation
+            or re.search(r"\[(?:mô\s*phỏng|mo\s*phong|simulation)\]", raw_cust_name, re.I)
+        )
+
         digest = hashlib.sha256(req.contract_id.encode("utf-8")).hexdigest()[:10]
-        prefix = "PRJ-SIM" if req.is_simulation else "PRJ"
+        prefix = "PRJ-SIM" if is_sim else "PRJ"
         project_id = f"{prefix}-{digest}"
 
         existing = self.store.get_project(project_id)
         if existing is not None:
             return {"deduplicated": True, "project": existing.model_dump()}
 
-        prop = self.store.get_proposal(req.proposal_id) if req.proposal_id else None
-        if req.proposal_id and prop is None:
-            raise NotFoundError(f"Proposal {req.proposal_id} not found")
-
-        cust_name = req.customer_name or (prop.company_name if prop else "Unknown Customer")
-        if req.is_simulation and "[SIMULATION]" not in cust_name:
+        cust_name = raw_cust_name
+        if is_sim and "[SIMULATION]" not in cust_name and "[MÔ PHỎNG]" not in cust_name.upper():
             cust_name = f"[SIMULATION] {cust_name}"
-        domain = req.domain or (prop.domain if prop else "example.vn")
+        raw_domain = req.domain or (prop.domain if prop else "example.vn")
+        try:
+            domain = normalize_domain(raw_domain)
+        except ValueError:
+            domain = raw_domain.strip().lower().removeprefix("https://").removeprefix("http://").removeprefix("www.").strip("/")
         pkg = prop.package_code.value if prop else req.package_code
         price = prop.total_vnd if prop else req.price_vnd
         audit_id = prop.audit_id if prop else None
 
-        customer_id = f"{'CUST-SIM' if req.is_simulation else 'CUST'}-{digest}"
+        customer_id = f"{'CUST-SIM' if is_sim else 'CUST'}-{digest}"
         customer = CustomerRecord(
             id=customer_id,
             company_id=prop.company_id if prop else None,
             billing_name=cust_name,
             domain=domain,
-            is_simulation=req.is_simulation,
+            is_simulation=is_sim,
         )
         self.store.put_customer(customer)
 
@@ -287,7 +300,7 @@ class DeliveryService:
                 audit_id=audit_id,
                 package_code=pkg,
                 price_vnd=price,
-                is_simulation=req.is_simulation,
+                is_simulation=is_sim,
                 drive_folder_id=drive_id,
                 drive_folder_url=drive_url,
                 drive_subfolders=subfolders,
@@ -336,7 +349,7 @@ class DeliveryService:
             audit_id=audit_id,
             package_code=pkg,
             price_vnd=price,
-            is_simulation=req.is_simulation,
+            is_simulation=is_sim,
             stage=ProjectStage.ONBOARDING,
             drive_folder_id=drive_id,
             drive_folder_url=drive_url,
@@ -346,13 +359,23 @@ class DeliveryService:
             milestones=_default_milestones(),
         )
         self.store.put_project(project)
+        # Promote matching lead to WON only for real commercial projects (never for simulations)
+        if not is_sim:
+            for lead in self.store.all_leads():
+                if lead.domain.lower() == domain.lower() and lead.status != LeadStatus.WON:
+                    lead.status = LeadStatus.WON
+                    lead.next_action = f"Đã chốt hợp đồng — theo dõi triển khai dự án {project_id}"
+                    lead.updated_at = utc_now_iso()
+                    lead.version += 1
+                    self.store.put_lead(lead)
+                    break
         self.store.append_event({
             "timestamp": project.created_at,
             "type": "project.onboarded",
             "severity": "info",
             "actor": "A10",
             "target_ref": project_id,
-            "details": f"customer={cust_name}, pkg={pkg}, sim={req.is_simulation}",
+            "details": f"customer={cust_name}, pkg={pkg}, sim={is_sim}",
         })
         return {"deduplicated": False, "customer": customer.model_dump(), "project": project.model_dump()}
 
@@ -396,7 +419,7 @@ class DeliveryService:
                 expected_output="approved_scope_change",
                 idempotency_key=f"wf06:cr:{project_id}:{cr_id}",
                 requires_approval_action="scope_change",
-                approval_impact=f"Change request '{req.title}' (+{req.estimated_hours}h = {cost_vnd:,} VND) on {project_id}",
+                approval_impact=f"Yêu cầu bổ sung phạm vi '{req.title}' (+{req.estimated_hours} giờ · {cost_vnd:,} ₫) cho dự án {proj.domain}".replace(",", "."),
             )
         )
         cr = {
@@ -578,7 +601,7 @@ class DeliveryService:
                     acceptance_criteria=["qa_a09_pass", "pre_deploy_backup_verified", "founder_approved"],
                     idempotency_key=f"wf09:prod_deploy:{project_id}:{req.build_version}",
                     requires_approval_action="prod_deploy",
-                    approval_impact=f"Authorize production deployment of {req.build_version} for {proj.customer_name} ({proj.domain})",
+                    approval_impact=f"Phê duyệt phát hành website chính thức ({req.build_version}) cho {proj.customer_name} ({proj.domain})",
                 )
             )
             approval_id = task.approval_id
