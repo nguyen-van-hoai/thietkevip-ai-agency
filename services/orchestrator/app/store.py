@@ -35,6 +35,7 @@ class StateStore:
         self.demo_packs: dict[str, dict[str, Any]] = {}
         self.change_requests: dict[str, dict[str, Any]] = {}
         self.security_config: dict[str, dict[str, Any]] = {}
+        self.handover_secrets: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -56,6 +57,7 @@ class StateStore:
         self.demo_packs = dict(raw.get("demo_packs", {}))
         self.change_requests = dict(raw.get("change_requests", {}))
         self.security_config = dict(raw.get("security_config", {}))
+        self.handover_secrets = dict(raw.get("handover_secrets", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -77,6 +79,7 @@ class StateStore:
             "demo_packs": self.demo_packs,
             "change_requests": self.change_requests,
             "security_config": self.security_config,
+            "handover_secrets": self.handover_secrets,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -239,6 +242,36 @@ class StateStore:
     def put_security_config(self, doc_id: str, data: dict[str, Any]) -> None:
         self.security_config[doc_id] = dict(data)
         self.save()
+
+    # Ephemeral One-Time Handover Secrets (ciphertext wiped on first reveal)
+    def get_handover_secret(self, secret_id: str) -> dict[str, Any] | None:
+        raw = self.handover_secrets.get(secret_id)
+        return dict(raw) if raw is not None else None
+
+    def put_handover_secret(self, secret_id: str, data: dict[str, Any]) -> None:
+        self.handover_secrets[secret_id] = dict(data)
+        self.save()
+
+    def list_handover_secrets_for_project(self, project_id: str) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.handover_secrets.values() if v.get("project_id") == project_id]
+
+    def consume_handover_secret(
+        self,
+        secret_id: str,
+        *,
+        now_iso: str,
+        decrypt_fn: Any,
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        doc = self.handover_secrets.get(secret_id)
+        if doc is None:
+            return None
+        plaintext = decrypt_fn(doc)
+        doc["status"] = "consumed"
+        doc["consumed_at"] = now_iso
+        doc["crypto"] = None
+        self.handover_secrets[secret_id] = doc
+        self.save()
+        return dict(doc), plaintext
 
     # Events
     def append_event(self, ev: dict[str, Any]) -> None:
@@ -445,6 +478,52 @@ class FirestoreStore(StateStore):
 
     def put_security_config(self, doc_id: str, data: dict[str, Any]) -> None:
         self.client.collection("security_config").document(doc_id).set(dict(data))
+
+    def get_handover_secret(self, secret_id: str) -> dict[str, Any] | None:
+        snap = self.client.collection("handover_secrets").document(secret_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def put_handover_secret(self, secret_id: str, data: dict[str, Any]) -> None:
+        self.client.collection("handover_secrets").document(secret_id).set(dict(data))
+
+    def list_handover_secrets_for_project(self, project_id: str) -> list[dict[str, Any]]:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        snaps = (
+            self.client.collection("handover_secrets")
+            .where(filter=FieldFilter("project_id", "==", project_id))
+            .limit(30)
+            .stream()
+        )
+        return [s.to_dict() for s in snaps if s.to_dict()]
+
+    def consume_handover_secret(
+        self,
+        secret_id: str,
+        *,
+        now_iso: str,
+        decrypt_fn: Any,
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        from google.cloud import firestore
+
+        doc_ref = self.client.collection("handover_secrets").document(secret_id)
+        transaction = self.client.transaction()
+
+        @firestore.transactional
+        def _txn(txn: Any) -> tuple[dict[str, Any], dict[str, Any]] | None:
+            snap = doc_ref.get(transaction=txn)
+            if not snap.exists:
+                return None
+            doc = snap.to_dict() or {}
+            plaintext = decrypt_fn(doc)
+            updated = dict(doc)
+            updated["status"] = "consumed"
+            updated["consumed_at"] = now_iso
+            updated["crypto"] = None
+            txn.set(doc_ref, updated)
+            return updated, plaintext
+
+        return _txn(transaction)
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)

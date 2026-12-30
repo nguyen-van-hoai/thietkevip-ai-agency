@@ -238,7 +238,7 @@ def test_professional_handover_and_ux_ui_templates():
     ho_batch = build_handover_gdocs_batch(proj, "https://minhphat.vn/", include_preview_anchor=True)
     assert ho_batch[0]["op"] == "set-default-style"
     assert ho_batch[1]["op"] == "delete-bullets"
-    assert sum(1 for o in ho_batch if o["op"] == "insert-table") == 4
+    assert sum(1 for o in ho_batch if o["op"] == "insert-table") == 5
     assert sum(1 for o in ho_batch if o["op"] == "horizontal-rule") == 2
     ho_text = " ".join(str(o.get("text", "")) + " ".join(str(r.get("text", "")) for r in o.get("runs", [])) for o in ho_batch)
     assert "astra-child-tkv" not in ho_text and "Gate 3" not in ho_text

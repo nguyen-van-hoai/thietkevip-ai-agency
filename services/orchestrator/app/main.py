@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.16.0"
+APP_VERSION = "0.17.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -38,6 +38,7 @@ from .crm_models import (
     QualifyLeadRequest,
 )
 from .delivery_service import (
+    AdminAccessUpdateRequest,
     ApproveGateRequest,
     ChangeRequestInput,
     DeliveryService,
@@ -50,6 +51,11 @@ from .delivery_service import (
     StagingContentUpdateRequest,
     StagingProbeRequest,
     UXUIProduceRequest,
+)
+from .handover_secret_service import (
+    HandoverSecretCreateRequest,
+    HandoverSecretRevealRequest,
+    HandoverSecretService,
 )
 from .handover_templates import (
     render_handover_markdown,
@@ -142,6 +148,7 @@ def create_app(
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine, qa_probe=qa_probe)
+    handover_secrets = HandoverSecretService(store=store, server_pepper=auth._signing_secret)
 
     app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": APP_VERSION}
     if auth.enabled:
@@ -155,11 +162,13 @@ def create_app(
     app.state.maintenance = maintenance
     app.state.demos = demos
     app.state.change_requests = change_requests
+    app.state.handover_secrets = handover_secrets
     adk_exec = adk_runner or run_adk_reasoning
 
     static_dir = Path(__file__).resolve().parent / "static"
     static_index = static_dir / "index.html"
     static_login = static_dir / "login.html"
+    static_secret_view = static_dir / "secret_view.html"
 
     def _client_ip(request: Request) -> str:
         xff = request.headers.get("x-forwarded-for", "").strip()
@@ -200,8 +209,14 @@ def create_app(
         method = request.method.upper()
 
         if auth.enabled:
-            is_public_get = method == "GET" and path in ("/health", "/", "/login", "/auth/status")
-            is_public_post = method == "POST" and path in ("/auth/login", "/auth/logout", "/auth/setup-password")
+            is_public_get = method == "GET" and (
+                path in ("/health", "/", "/login", "/auth/status")
+                or path.startswith("/handover-secret/")
+            )
+            is_public_post = method == "POST" and (
+                path in ("/auth/login", "/auth/logout", "/auth/setup-password")
+                or (path.startswith("/handover-secret/") and path.endswith("/reveal"))
+            )
 
             if is_public_post:
                 if not is_same_origin_request(
@@ -244,8 +259,10 @@ def create_app(
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN" if path.endswith("/preview") else "DENY")
-        if path.startswith(("/auth/", "/dashboard/")) or path in ("/", "/login"):
+        if path.startswith(("/auth/", "/dashboard/", "/handover-secret/")) or path in ("/", "/login"):
             response.headers.setdefault("Cache-Control", "no-store")
+        if path.startswith("/handover-secret/"):
+            response.headers.setdefault("X-Robots-Tag", "noindex, nofollow, noarchive")
         return response
 
     @app.get("/", response_class=HTMLResponse)
@@ -892,6 +909,89 @@ def create_app(
         except StateConflictError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
 
+    @app.patch("/projects/{project_id}/admin-access")
+    def update_project_admin_access(project_id: str, req: AdminAccessUpdateRequest) -> dict[str, Any]:
+        try:
+            return delivery.update_admin_access(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/handover-secret")
+    def create_project_handover_secret(project_id: str, req: HandoverSecretCreateRequest) -> dict[str, Any]:
+        try:
+            proj = delivery.get_project(project_id)
+            return handover_secrets.create_secret(
+                project_id=proj.id,
+                domain=proj.domain,
+                customer_name=proj.customer_name,
+                implementation_type=proj.implementation_type.value,
+                is_simulation=bool(proj.is_simulation),
+                req=req,
+                actor="founder",
+            )
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.get("/projects/{project_id}/handover-secrets")
+    def list_project_handover_secrets(project_id: str) -> dict[str, Any]:
+        try:
+            delivery.get_project(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        items = handover_secrets.list_for_project(project_id)
+        return {"count": len(items), "secrets": items}
+
+    @app.delete("/projects/{project_id}/handover-secret/{secret_id}")
+    def revoke_project_handover_secret(project_id: str, secret_id: str) -> dict[str, Any]:
+        try:
+            return handover_secrets.revoke_secret(project_id, secret_id, actor="founder")
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    # --- Public One-Time Self-Destructing Secret Viewer (crawler-safe; burns ONLY on POST /reveal) ---
+    @app.get("/handover-secret/{secret_id}", response_class=HTMLResponse)
+    def handover_secret_page(secret_id: str) -> HTMLResponse:
+        if not static_secret_view.exists():
+            raise HTTPException(status_code=500, detail="Thiếu giao diện mở thông tin bảo mật.")
+        return HTMLResponse(
+            content=static_secret_view.read_text(encoding="utf-8"),
+            headers={
+                "X-Robots-Tag": "noindex, nofollow, noarchive",
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @app.get("/handover-secret/{secret_id}/status")
+    def handover_secret_status(secret_id: str) -> dict[str, Any]:
+        try:
+            return handover_secrets.get_public_status(secret_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/handover-secret/{secret_id}/reveal")
+    def handover_secret_reveal(
+        secret_id: str,
+        req: HandoverSecretRevealRequest,
+        request: Request,
+    ) -> dict[str, Any]:
+        try:
+            return handover_secrets.reveal_once(
+                secret_id,
+                req.unlock_key,
+                client_ip=_client_ip(request),
+            )
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=410, detail=str(e)) from e
+
     @app.post("/workflows/wf10/maintenance-check")
     def wf10_maintenance_check(req: MaintenanceCheckRequest) -> dict[str, Any]:
         try:
@@ -1093,6 +1193,8 @@ def create_app(
                 "paid_vnd": paid_vnd,
                 "outstanding_vnd": outstanding_vnd,
                 "payments": [pay.model_dump() for pay in p.payments],
+                "admin_access": p.admin_access or {},
+                "handover_secrets": handover_secrets.list_for_project(p.id),
                 "is_simulation": p.is_simulation,
                 "stage": p.stage.value,
                 "brief_approved": p.brief_approved,

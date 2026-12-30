@@ -538,6 +538,26 @@ class StagingContentUpdateRequest(BaseModel):
     html_content: str | None = None
 
 
+class AdminAccessUpdateRequest(BaseModel):
+    """Non-secret admin access metadata shown in Handover Document (NEVER stores passwords)."""
+    management_mode: str = Field(
+        default="",
+        pattern="^(|self_managed_wp|agency_care_managed|self_managed_custom)$",
+    )
+    admin_login_url: str = Field(default="", max_length=500)
+    admin_username: str = Field(default="", max_length=200)
+    admin_email: str = Field(default="", max_length=200)
+    password_delivery_method: str = Field(
+        default="",
+        pattern="^(|client_email_reset|one_time_link|agency_managed|other_secure)$",
+    )
+    hosting_provider: str = Field(default="", max_length=200)
+    hosting_login_url: str = Field(default="", max_length=500)
+    domain_registrar: str = Field(default="", max_length=200)
+    support_channel: str = Field(default="Hotline/Zalo THIETKEVIP: 0908 253 547", max_length=250)
+    notes: str = Field(default="", max_length=1000)
+
+
 class ProjectRecord(BaseModel):
     id: str
     contract_id: str
@@ -576,6 +596,7 @@ class ProjectRecord(BaseModel):
     qa_reports: list[QAReportRecord] = Field(default_factory=list)
     change_requests: list[dict[str, Any]] = Field(default_factory=list)
     payments: list[PaymentRecord] = Field(default_factory=list)
+    admin_access: dict[str, Any] = Field(default_factory=dict)
     created_by: str = "A10"
     created_at: str = Field(default_factory=utc_now_iso)
     updated_at: str = Field(default_factory=utc_now_iso)
@@ -647,6 +668,7 @@ class HandoverRequest(BaseModel):
     production_url: str = Field(min_length=8, max_length=500)
     publish_doc: bool = False
     skip_live_probe: bool = False
+    admin_access: AdminAccessUpdateRequest | None = None
 
 
 def _default_milestones(impl_type: ImplementationType = ImplementationType.WORDPRESS) -> list[ProjectMilestone]:
@@ -1524,6 +1546,79 @@ class DeliveryService:
         })
         return {"passed": passed, "qa_report": qa_rec.model_dump(), "project": proj.model_dump()}
 
+    def _normalize_admin_access(
+        self,
+        proj: ProjectRecord,
+        req_access: AdminAccessUpdateRequest | None,
+        *,
+        production_url: str | None = None,
+    ) -> dict[str, Any]:
+        is_custom = proj.implementation_type == ImplementationType.CUSTOM_WEB
+        prev = dict(proj.admin_access or {})
+        base_prod = (
+            production_url
+            or str((proj.wp_build_manifest or {}).get("production_url") or "")
+            or f"https://{proj.domain}"
+        ).rstrip("/")
+
+        if req_access is None:
+            mode = prev.get("management_mode") or ("agency_care_managed" if is_custom else "self_managed_wp")
+            default_login = "" if (is_custom and mode == "agency_care_managed") else (f"{base_prod}/wp-admin" if not is_custom else "")
+            default_pwd_method = "agency_managed" if mode == "agency_care_managed" else "client_email_reset"
+            return {
+                "management_mode": mode,
+                "admin_login_url": prev.get("admin_login_url", default_login),
+                "admin_username": prev.get("admin_username", ""),
+                "admin_email": prev.get("admin_email", ""),
+                "password_delivery_method": prev.get("password_delivery_method", default_pwd_method),
+                "hosting_provider": prev.get("hosting_provider", ""),
+                "hosting_login_url": prev.get("hosting_login_url", ""),
+                "domain_registrar": prev.get("domain_registrar", ""),
+                "support_channel": prev.get("support_channel") or "Hotline/Zalo THIETKEVIP: 0908 253 547",
+                "notes": prev.get("notes", ""),
+                "updated_at": utc_now_iso(),
+            }
+
+        mode = req_access.management_mode.strip() or (
+            "agency_care_managed" if is_custom else "self_managed_wp"
+        )
+        login_url = req_access.admin_login_url.strip()
+        if not login_url and not is_custom and mode == "self_managed_wp":
+            login_url = f"{base_prod}/wp-admin"
+        pwd_method = req_access.password_delivery_method.strip() or (
+            "agency_managed" if mode == "agency_care_managed" else "client_email_reset"
+        )
+        return {
+            "management_mode": mode,
+            "admin_login_url": login_url,
+            "admin_username": req_access.admin_username.strip(),
+            "admin_email": req_access.admin_email.strip(),
+            "password_delivery_method": pwd_method,
+            "hosting_provider": req_access.hosting_provider.strip(),
+            "hosting_login_url": req_access.hosting_login_url.strip(),
+            "domain_registrar": req_access.domain_registrar.strip(),
+            "support_channel": req_access.support_channel.strip() or "Hotline/Zalo THIETKEVIP: 0908 253 547",
+            "notes": req_access.notes.strip(),
+            "updated_at": utc_now_iso(),
+        }
+
+    def update_admin_access(self, project_id: str, req: AdminAccessUpdateRequest, *, actor: str = "founder") -> ProjectRecord:
+        """Update non-secret admin handover metadata on a project (available before or after handover)."""
+        proj = self.get_project(project_id)
+        proj.admin_access = self._normalize_admin_access(proj, req)
+        proj.updated_at = utc_now_iso()
+        proj.version += 1
+        self.store.put_project(proj)
+        self.store.append_event({
+            "timestamp": proj.updated_at,
+            "type": "project.admin_access_updated",
+            "severity": "info",
+            "actor": actor,
+            "target_ref": project_id,
+            "details": f"mode={proj.admin_access.get('management_mode')}, delivery={proj.admin_access.get('password_delivery_method')}",
+        })
+        return proj
+
     # --- Production Handover (strictly gated by Founder 'prod_deploy' approval) ---
     def complete_handover(self, project_id: str, req: HandoverRequest) -> ProjectRecord:
         proj = self.get_project(project_id)
@@ -1571,6 +1666,11 @@ class DeliveryService:
 
         proj.production_approved = True
         proj.stage = ProjectStage.MAINTENANCE
+        proj.admin_access = self._normalize_admin_access(
+            proj,
+            req.admin_access,
+            production_url=req.production_url,
+        )
         proj.wp_build_manifest = {
             **dict(proj.wp_build_manifest or {}),
             "production_url": req.production_url,

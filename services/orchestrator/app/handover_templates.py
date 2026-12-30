@@ -82,6 +82,140 @@ def _is_custom_web(proj: Any) -> bool:
     return str(val or "wordpress").strip().lower() == "custom_web"
 
 
+_PWD_DELIVERY_VI: dict[str, str] = {
+    "client_email_reset": "Khách hàng tự đặt mật khẩu qua Email quản trị (bấm 'Quên mật khẩu' tại trang đăng nhập — bảo mật tuyệt đối)",
+    "one_time_link": "Gửi riêng qua Link bảo mật tự hủy 1 lần của THIETKEVIP (tự xóa vĩnh viễn sau khi mở xem hoặc sau 24 giờ)",
+    "agency_managed": "Không dùng mật khẩu quản trị — THIETKEVIP trực tiếp cập nhật theo gói bảo trì",
+    "other_secure": "Gửi riêng trực tiếp qua Zalo / SMS bảo mật cho đại diện Quý công ty",
+}
+
+
+def _build_admin_access_section(proj: Any, production_url: str) -> dict[str, Any]:
+    """Return non-secret admin access table rows, URLs, callout & first-login steps adapted by platform."""
+    is_custom = _is_custom_web(proj)
+    aa = getattr(proj, "admin_access", None) or {}
+    manifest = getattr(proj, "wp_build_manifest", None) or {}
+    repo_url = getattr(proj, "repo_url", "") or manifest.get("repo_url") or ""
+    base_prod = (production_url or f"https://{proj.domain}").rstrip("/")
+
+    mode = str(aa.get("management_mode") or ("agency_care_managed" if is_custom else "self_managed_wp"))
+    pwd_method = str(
+        aa.get("password_delivery_method")
+        or ("agency_managed" if mode == "agency_care_managed" else "client_email_reset")
+    )
+    pwd_label = _PWD_DELIVERY_VI.get(pwd_method, _PWD_DELIVERY_VI["client_email_reset"])
+
+    username = str(aa.get("admin_username") or "").strip()
+    email = str(aa.get("admin_email") or "").strip()
+    if username and email and username.lower() != email.lower():
+        acct_display = f"{username}  (Email quản trị: {email})"
+    elif username or email:
+        acct_display = username or email
+    else:
+        acct_display = "Theo email đại diện Quý công ty đã đăng ký với THIETKEVIP"
+
+    hosting_provider = str(aa.get("hosting_provider") or "").strip()
+    hosting_url = str(aa.get("hosting_login_url") or "").strip()
+    if hosting_provider and hosting_url:
+        hosting_display = f"{hosting_provider} · {hosting_url}"
+    elif hosting_provider or hosting_url:
+        hosting_display = hosting_provider or hosting_url
+    else:
+        hosting_display = (
+            "Hạ tầng tốc độ cao (Firebase / Cloud Run / Hosting riêng)"
+            if is_custom
+            else "Thuộc tài khoản Hosting của Quý công ty"
+        )
+
+    registrar = str(aa.get("domain_registrar") or "").strip() or "Thuộc toàn quyền quản lý của Quý công ty"
+    support = str(aa.get("support_channel") or "").strip() or "Hotline/Zalo THIETKEVIP: 0908 253 547"
+    notes = str(aa.get("notes") or "").strip()
+
+    rows: list[list[str]] = [["Hạng mục quản trị", "Thông tin truy cập chính thức (KHÔNG ghi mật khẩu)"]]
+    urls: list[list[str]] = [["", ""]]
+
+    if not is_custom:
+        login_url = str(aa.get("admin_login_url") or "").strip() or f"{base_prod}/wp-admin"
+        rows.append(["🔑 Trang đăng nhập quản trị (WP Admin)", login_url])
+        urls.append(["", login_url if login_url.startswith("http") else ""])
+        rows.append(["👤 Tên đăng nhập / Email quản trị", acct_display])
+        urls.append(["", ""])
+        rows.append(["🔐 Cách nhận mật khẩu lần đầu", pwd_label])
+        urls.append(["", ""])
+        rows.append(["🖥️ Quản lý Máy chủ (Hosting)", hosting_display])
+        urls.append(["", hosting_url if hosting_url.startswith("http") else ""])
+        rows.append(["🏷️ Quản lý Tên miền (Domain)", registrar])
+        urls.append(["", ""])
+        rows.append(["☎️ Hỗ trợ kỹ thuật nhanh", support])
+        urls.append(["", ""])
+        if notes:
+            rows.append(["📝 Ghi chú quản trị", notes])
+            urls.append(["", ""])
+        callout = (
+            "Quý công ty tự chủ động đăng bài, thêm sản phẩm và xem form liên hệ ngay tại trang quản trị WordPress ở trên."
+        )
+        steps = [
+            f"Mở trang quản trị **{login_url}** trên máy tính hoặc điện thoại.",
+            "Nhập tài khoản quản trị và mật khẩu tạm gửi riêng qua kênh bảo mật 1 lần (hoặc bấm **'Quên mật khẩu'** để tự tạo mật khẩu mới về email công ty).",
+            "Vào **Thành viên → Hồ sơ** đổi sang mật khẩu riêng mạnh (≥ 10 ký tự gồm chữ + số) trong vòng **24 giờ** và bật bảo mật 2 lớp (2FA) nếu có.",
+        ]
+    elif mode == "agency_care_managed":
+        rows.append(["⚙️ Hình thức quản trị nội dung", "THIETKEVIP cập nhật trực tiếp theo gói bảo trì (miễn phí ≤ 1,5 giờ/lần cho chỉnh sửa chữ, ảnh, giá)"])
+        urls.append(["", ""])
+        rows.append(["📲 Kênh gửi yêu cầu chỉnh sửa nhanh", support])
+        urls.append(["", ""])
+        rows.append(["📦 Quyền sở hữu Mã nguồn", repo_url or "Gói mã nguồn HTML sạch lưu trọn bộ trên Drive / CRM dự án (100% thuộc Quý công ty)"])
+        urls.append(["", repo_url if repo_url.startswith("http") else ""])
+        rows.append(["🖥️ Hạ tầng lưu trữ (Hosting)", hosting_display])
+        urls.append(["", hosting_url if hosting_url.startswith("http") else ""])
+        rows.append(["🏷️ Quản lý Tên miền (Domain)", registrar])
+        urls.append(["", ""])
+        if email:
+            rows.append(["👤 Email đại diện chủ sở hữu", email])
+            urls.append(["", ""])
+        if notes:
+            rows.append(["📝 Ghi chú vận hành", notes])
+            urls.append(["", ""])
+        callout = (
+            "Website chạy kiến trúc tự phát triển tốc độ cao, KHÔNG sử dụng trang đăng nhập /wp-admin nên loại bỏ nguy cơ bị dò mật khẩu hay lỗi plugin. Khi cần đổi nội dung hoặc hình ảnh, Quý công ty chỉ cần nhắn Zalo/Email THIETKEVIP để được cập nhật chuẩn bố cục."
+        )
+        steps = [
+            f"Khi cần thay chữ, giá bán, thêm ảnh dự án hoặc bài viết mới, nhắn trực tiếp qua **{support}**.",
+            "THIETKEVIP thực hiện cập nhật, kiểm tra hiển thị đẹp trên điện thoại & máy tính trước khi đưa lên website chính thức.",
+            "Chỉnh sửa nhỏ (≤ 1,5 giờ) được hỗ trợ **miễn phí 0 ₫** trong gói bảo trì; Quý công ty vẫn giữ 100% quyền sở hữu tên miền & mã nguồn gốc.",
+        ]
+    else:
+        login_url = str(aa.get("admin_login_url") or "").strip() or hosting_url or repo_url or "Theo đường dẫn bàn giao riêng"
+        rows.append(["🔑 Trang quản trị Hosting / Mã nguồn", login_url])
+        urls.append(["", login_url if login_url.startswith("http") else ""])
+        rows.append(["👤 Tài khoản / Email chủ sở hữu", acct_display])
+        urls.append(["", ""])
+        rows.append(["🔐 Cách nhận mật khẩu lần đầu", pwd_label])
+        urls.append(["", ""])
+        if repo_url:
+            rows.append(["📦 Kho mã nguồn (Git)", repo_url])
+            urls.append(["", repo_url if repo_url.startswith("http") else ""])
+        rows.append(["🖥️ Nhà cung cấp Hosting", hosting_display])
+        urls.append(["", hosting_url if hosting_url.startswith("http") else ""])
+        rows.append(["🏷️ Quản lý Tên miền (Domain)", registrar])
+        urls.append(["", ""])
+        rows.append(["☎️ Hỗ trợ kỹ thuật nhanh", support])
+        urls.append(["", ""])
+        if notes:
+            rows.append(["📝 Ghi chú quản trị", notes])
+            urls.append(["", ""])
+        callout = (
+            "Website tự phát triển được bàn giao trọn quyền quản trị Hosting & Mã nguồn cho đội ngũ của Quý công ty (không dùng tài khoản /wp-admin)."
+        )
+        steps = [
+            f"Đăng nhập vào trang quản trị hạ tầng/mã nguồn tại **{login_url}** bằng tài khoản chủ sở hữu ở trên.",
+            "Đổi mật khẩu tài khoản quản trị & bật bảo mật 2 lớp (2FA) trong vòng **24 giờ** kể từ lúc nhận bàn giao.",
+            f"Khi cần nâng cấp giao diện hoặc tính năng mới, Quý công ty có thể gửi yêu cầu bất kỳ lúc nào qua **{support}**.",
+        ]
+
+    return {"rows": rows, "urls": urls, "callout": callout, "steps": steps, "mode": mode}
+
+
 def _impl_label_vi(proj: Any) -> str:
     return (
         "Website tự phát triển (tốc độ cao, bảo mật, phí hosting ~0 ₫)"
@@ -271,6 +405,13 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
 - 🛡️ **Giữ web luôn ổn định:** Không tự cài tiện ích lạ; muốn thêm tính năng hãy nhắn THIETKEVIP chạy thử trước.
 - 🔄 **Hậu mãi rõ ràng:** Bảo hành miễn phí **90 ngày (0 ₫)** · Bảo trì hàng tháng (theo dõi 24/7, bảo mật, sao lưu) · Nâng cấp linh hoạt (**0 ₫** sửa nhỏ ≤ 1,5h trong gói · **500.000 ₫/giờ** tính năng mới)."""
 
+    admin_sec = _build_admin_access_section(proj, production_url)
+    admin_md = "\n".join(
+        [f"| {' | '.join(admin_sec['rows'][0])} |", "|---|---|"]
+        + [f"| {' | '.join(r)} |" for r in admin_sec["rows"][1:]]
+    )
+    admin_steps_md = "\n".join(f"{idx}. {st}" for idx, st in enumerate(admin_sec["steps"], 1))
+
     return f"""# 📋 HỒ SƠ BÀN GIAO WEBSITE & HƯỚNG DẪN SỬ DỤNG
 
 **🏢 Khách hàng:** {clean_cust} · **🌐 Website chính thức:** {production_url}  
@@ -289,7 +430,16 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
 | 🎨 Bản Chốt Giao diện & Bố cục | {proj.ux_ui_doc_url or '—'} |
 | ✅ Xác nhận Kiểm tra & Duyệt Mở web | Đạt kiểm duyệt chất lượng (`{qa_id}`) · Đã duyệt (`{apr_id}`) |
 
-## 🎨 2. Sơ đồ Trang, Bảng màu Thương hiệu & Nền tảng Kỹ thuật
+## 🔑 2. Thông tin Truy cập & Quản trị Website
+
+> 💡 {admin_sec['callout']}
+
+{admin_md}
+
+### Hướng dẫn 3 bước truy cập & bảo mật lần đầu
+{admin_steps_md}
+
+## 🎨 3. Sơ đồ Trang, Bảng màu Thương hiệu & Nền tảng Kỹ thuật
 
 {sitemap_md}
 
@@ -298,13 +448,13 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
 
 {platform_bullet}
 
-## ✅ 3. Mẹo Vận hành Nhanh & Chính sách Bảo hành
+## ✅ 4. Mẹo Vận hành Nhanh & Chính sách Bảo hành
 
 {usage_tips}
 
-## 🔐 4. Quyền Sở hữu Tài sản & Chữ ký Nghiệm thu
+## 🔐 5. Quyền Sở hữu Tài sản & Chữ ký Nghiệm thu
 
-> 🔒 **QUY TẮC BẢO MẬT:** Tài liệu này KHÔNG chứa mật khẩu. Thông tin đăng nhập gửi qua kênh bảo mật 1 lần; Quý công ty vui lòng đổi mật khẩu & bật bảo mật 2 lớp trong vòng 24 giờ.
+> 🔒 **QUY TẮC BẢO MẬT:** Tài liệu này KHÔNG chứa mật khẩu. Thông tin đăng nhập nhạy cảm được gửi riêng qua Link bảo mật tự hủy 1 lần hoặc Quý công ty tự đặt mật khẩu qua Email; vui lòng đổi mật khẩu & bật bảo mật 2 lớp trong vòng 24 giờ.
 
 | ĐẠI DIỆN TRIỂN KHAI (THIETKEVIP) | ĐẠI DIỆN KHÁCH HÀNG ({clean_cust.upper()}) |
 |---|---|
@@ -434,7 +584,38 @@ def build_handover_gdocs_batch(
         },
     ])
 
-    # SECTION 2: Sitemap/Colors Visual + Live Preview + Plain Business Tech Summary (Starts cleanly on Page 2!)
+    admin_sec = _build_admin_access_section(proj, production_url)
+    ops.extend([
+        {"op": "heading", "text": "🔑 2. Thông tin Truy cập & Quản trị Website", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 12, "space_below": 3},
+        {
+            "op": "rich-text",
+            "paragraph_bg_color": SOFT_BLUE,
+            "font_family": "Roboto",
+            "font_size": 8.6,
+            "space_below": 4,
+            "runs": [
+                {"text": "💡 Hướng dẫn quản trị: ", "bold": True, "text_color": BLUE},
+                {"text": admin_sec["callout"], "bold": False, "text_color": BODY},
+            ],
+        },
+        {
+            "op": "insert-table",
+            "table_data": admin_sec["rows"],
+            "table_header_bg_color": HDR_BG,
+            "table_header_text_color": HDR_TXT,
+            "table_header_bold": True,
+            "table_font_family": "Roboto",
+            "table_font_size": 8.5,
+            "table_col_widths": [168, 300],
+            "table_cell_bold": [[False]] + [[True, False] for _ in range(len(admin_sec["rows"]) - 1)],
+            "table_cell_colors": [[""]] + [[SOFT_GRAY, ""] for _ in range(len(admin_sec["rows"]) - 1)],
+            "table_cell_urls": admin_sec["urls"],
+            "table_border_color": BORDER,
+            "table_border_width": 0.5,
+        },
+    ])
+
+    # SECTION 3: Sitemap/Colors Visual + Live Preview + Plain Business Tech Summary (Starts cleanly on Page 2!)
     ux = getattr(proj, "ux_ui_package", None) or {}
     findings = ux.get("addressed_audit_findings") or []
     fixed_pills = "  •  ".join(f"✓ {_AUDIT_FINDING_VI.get(fid, fid)}" for fid in findings[:6])
@@ -461,7 +642,7 @@ def build_handover_gdocs_batch(
         ]
 
     ops.extend([
-        {"op": "heading", "text": "🎨 2. Bố cục Giao diện, Màu sắc & Nền tảng Đã Cài đặt", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 22, "space_below": 3},
+        {"op": "heading", "text": "🎨 3. Bố cục Giao diện, Màu sắc & Nền tảng Đã Cài đặt", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 22, "space_below": 3},
         {"op": "append", "text": HO_ANCHOR_UX, "font_family": "Roboto", "font_size": 8.8, "italic": True, "text_color": MUTED, "space_below": 3},
     ])
     if include_preview_anchor:
@@ -496,9 +677,9 @@ def build_handover_gdocs_batch(
         "table_border_width": 0.5,
     })
 
-    # SECTION 3: Quality Check + 4 Easy Rules + Aftercare Visual (Starts cleanly on Page 3!)
+    # SECTION 4: Quality Check + 4 Easy Rules + Aftercare Visual (Starts cleanly on Page 3!)
     ops.extend([
-        {"op": "heading", "text": "✅ 3. Kiểm tra Chất lượng, Mẹo Dùng Nhanh & Bảo hành", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 16, "space_below": 2},
+        {"op": "heading", "text": "✅ 4. Kiểm tra Chất lượng, Mẹo Dùng Nhanh & Bảo hành", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 16, "space_below": 2},
         {"op": "append", "text": HO_ANCHOR_QA, "font_family": "Roboto", "font_size": 8.8, "italic": True, "text_color": MUTED, "space_below": 2},
     ])
 
@@ -519,7 +700,7 @@ def build_handover_gdocs_batch(
         ],
     ]
     ops.extend([
-        {"op": "heading", "text": "🔐 4. Quyền Sở hữu Tài sản & Xác nhận Nghiệm thu", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 8, "space_below": 3},
+        {"op": "heading", "text": "🔐 5. Quyền Sở hữu Tài sản & Xác nhận Nghiệm thu", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 8, "space_below": 3},
         {
             "op": "rich-text",
             "paragraph_bg_color": SOFT_RED,

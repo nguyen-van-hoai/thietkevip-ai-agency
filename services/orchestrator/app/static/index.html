@@ -1173,9 +1173,9 @@
     </div>
   </div>
 
-  <!-- MODAL 6: Stage 2 M7 Production Handover (with Live Verification) -->
+  <!-- MODAL 6: Stage 2 M7 Production Handover (with Live Verification + Admin Access + Optional 1-Time Secret) -->
   <div class="modal-backdrop" id="handover-modal" onclick="if(event.target===this)closeModal('handover-modal')">
-    <div class="modal">
+    <div class="modal" style="max-width:640px">
       <div class="modal-hdr">
         <h3>🚀 Bàn giao Website & Chuyển sang Bảo trì (Bước 7)</h3>
         <button class="btn-ghost btn-sm" onclick="closeModal('handover-modal')">✕</button>
@@ -1187,12 +1187,89 @@
         <div>
           <label for="ho-url">Địa chỉ website chính thức bàn giao cho khách *</label>
           <div style="display:flex;gap:8px;align-items:center;margin-top:3px">
-            <input id="ho-url" type="url" oninput="validateHandoverUrl()" placeholder="https://tenmien.vn" style="flex:1" />
+            <input id="ho-url" type="url" oninput="validateHandoverUrl();syncDefaultWpAdminUrl()" placeholder="https://tenmien.vn" style="flex:1" />
             <button type="button" class="btn-subtle btn-sm" id="btn-probe-ho" onclick="probeHandoverUrlNow()" style="white-space:nowrap;padding:8px 11px">🔍 Kiểm tra web chính</button>
           </div>
         </div>
         <div class="inline-err" id="ho-err"></div>
         <div class="probe-box" id="ho-probe-box"></div>
+
+        <!-- Admin Access Handover Info Block (Non-Secret -> saved in Handover Doc) -->
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:9px">
+          <div style="font-size:12.5px;font-weight:800;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span>🔑 Thông tin Quản trị ghi vào Hồ sơ Bàn giao</span>
+            <span class="pill pill-info" id="ho-platform-tag">WordPress</span>
+          </div>
+
+          <div id="ho-custom-mode-wrap" style="display:none">
+            <label for="ho-mgmt-mode">Hình thức quản trị sau bàn giao</label>
+            <select id="ho-mgmt-mode" onchange="onHandoverAdminModeChange()">
+              <option value="agency_care_managed">🛡️ THIETKEVIP cập nhật qua gói Bảo trì (Không cần trang /wp-admin)</option>
+              <option value="self_managed_custom">🔑 Bàn giao tài khoản Hosting / Kho mã nguồn cho khách tự quản trị</option>
+            </select>
+          </div>
+
+          <div id="ho-admin-login-fields" style="display:flex;flex-direction:column;gap:8px">
+            <div class="modal-grid">
+              <div>
+                <label for="ho-admin-url">Link đăng nhập quản trị (Admin)</label>
+                <input id="ho-admin-url" type="url" placeholder="https://tenmien.vn/wp-admin" />
+              </div>
+              <div>
+                <label for="ho-admin-user">Tên đăng nhập / Email quản trị</label>
+                <input id="ho-admin-user" type="text" placeholder="VD: quantri@tenmien.vn" />
+              </div>
+            </div>
+            <div>
+              <label for="ho-pwd-method">Cách trao mật khẩu đăng nhập lần đầu</label>
+              <select id="ho-pwd-method" onchange="onHandoverPwdMethodChange()">
+                <option value="client_email_reset">📧 Khách tự đặt mật khẩu qua Email (Quên mật khẩu — An toàn nhất)</option>
+                <option value="one_time_link">🔐 Tạo Link Mật khẩu Tự hủy 1 lần ngay lúc bàn giao</option>
+                <option value="other_secure">💬 Gửi riêng trực tiếp qua Zalo / SMS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-grid">
+            <div>
+              <label for="ho-hosting">Nhà cung cấp Hosting / Máy chủ</label>
+              <input id="ho-hosting" type="text" placeholder="VD: AZDIGI / Firebase Hosting" />
+            </div>
+            <div>
+              <label for="ho-registrar">Nhà cung cấp Tên miền (Domain)</label>
+              <input id="ho-registrar" type="text" placeholder="VD: Mắt Bão / Tenten / iNET" />
+            </div>
+          </div>
+
+          <!-- Optional One-Time Self-Destructing Secret Sub-box -->
+          <div id="ho-secret-box" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px;flex-direction:column;gap:8px">
+            <div style="font-size:12px;color:#1e3a8a;font-weight:700">
+              🔐 Tạo Link Mật khẩu Tự hủy 1 lần (mã hóa tách khóa · KHÔNG ghi vào Hồ sơ Bàn giao)
+            </div>
+            <div class="modal-grid">
+              <div>
+                <label for="ho-sec-pass">Mật khẩu quản trị tạm</label>
+                <div style="display:flex;gap:6px">
+                  <input id="ho-sec-pass" type="text" placeholder="Nhập hoặc bấm Tạo mạnh →" style="flex:1" />
+                  <button type="button" class="btn-subtle btn-sm" onclick="fillStrongPassword('ho-sec-pass')" title="Tạo mật khẩu mạnh ngẫu nhiên">🎲</button>
+                </div>
+              </div>
+              <div>
+                <label for="ho-sec-ttl">Tự hủy nếu chưa mở sau</label>
+                <select id="ho-sec-ttl">
+                  <option value="24" selected>24 giờ (Khuyên dùng)</option>
+                  <option value="48">48 giờ</option>
+                  <option value="72">72 giờ</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="ho-sec-extra">Thông tin Hosting / Tên miền gửi kèm (tùy chọn)</label>
+              <textarea id="ho-sec-extra" rows="2" placeholder="VD: cPanel https://... | User: ... | Pass: ... (chỉ hiển thị đúng 1 lần rồi tự xóa)"></textarea>
+            </div>
+          </div>
+        </div>
+
         <label class="check-row" for="ho-publish-doc" id="ho-doc-row">
           <input id="ho-publish-doc" type="checkbox" />
           <span id="ho-doc-label">Xuất Hồ sơ Bàn giao & Hướng dẫn sử dụng</span>
@@ -1205,12 +1282,161 @@
           <span><strong>Bỏ qua kiểm tra sống domain chính</strong> (chỉ dành cho dự án <strong>MÔ PHỎNG</strong>)</span>
         </label>
         <div class="kcard-meta" style="background:#f0fdf4;padding:8px 10px;border-radius:8px;border:1px solid #bbf7d0;color:#166534">
-          Sau khi xác nhận, dự án sẽ hoàn thành <strong>7/7 mốc (100%)</strong> và tự động xuất hiện ở <strong>Cột 3 · Quản lý & Bảo trì</strong>.
+          Sau khi xác nhận, dự án sẽ hoàn thành <strong>7/7 mốc (100%)</strong>, cập nhật mục <strong>Thông tin Quản trị</strong> trong Hồ sơ Bàn giao và tự động chuyển sang <strong>Cột 3 · Quản lý &amp; Bảo trì</strong>.
         </div>
       </div>
       <div class="modal-ftr">
         <button class="btn-subtle" onclick="closeModal('handover-modal')">Hủy</button>
         <button class="btn-approve" id="btn-submit-handover" onclick="submitHandoverModal()">🚀 Xác nhận bàn giao & Vào GĐ3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 12: Edit Admin Access Metadata (Available Anytime in Drawer) -->
+  <div class="modal-backdrop" id="admin-access-modal" onclick="if(event.target===this)closeModal('admin-access-modal')">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-hdr">
+        <h3>🔑 Cập nhật Thông tin Quản trị Website</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('admin-access-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="aa-project-id" />
+        <div class="kcard-meta" id="aa-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+        <div class="kcard-meta">Thông tin này hiển thị trực tiếp trong mục <strong>Thông tin Truy cập &amp; Quản trị</strong> của Hồ sơ Bàn giao (tuyệt đối KHÔNG điền mật khẩu ở đây).</div>
+        <div id="aa-mode-wrap">
+          <label for="aa-mode">Hình thức quản trị</label>
+          <select id="aa-mode" onchange="onAdminAccessModalModeChange()">
+            <option value="self_managed_wp">🧩 Khách tự quản trị WordPress (/wp-admin)</option>
+            <option value="agency_care_managed">🛡️ THIETKEVIP cập nhật qua gói Bảo trì (Web tự phát triển)</option>
+            <option value="self_managed_custom">🔑 Khách tự quản trị Hosting / Mã nguồn</option>
+          </select>
+        </div>
+        <div id="aa-login-wrap" class="modal-grid">
+          <div>
+            <label for="aa-url">Link đăng nhập quản trị</label>
+            <input id="aa-url" type="url" placeholder="https://tenmien.vn/wp-admin" />
+          </div>
+          <div>
+            <label for="aa-user">Tên đăng nhập / Email quản trị</label>
+            <input id="aa-user" type="text" placeholder="VD: quantri@tenmien.vn" />
+          </div>
+        </div>
+        <div id="aa-pwd-wrap">
+          <label for="aa-pwd-method">Cách nhận mật khẩu lần đầu</label>
+          <select id="aa-pwd-method">
+            <option value="client_email_reset">📧 Khách tự đặt mật khẩu qua Email (Quên mật khẩu)</option>
+            <option value="one_time_link">🔐 Gửi qua Link mật khẩu tự hủy 1 lần</option>
+            <option value="agency_managed">🛡️ Không dùng mật khẩu admin (THIETKEVIP bảo trì)</option>
+            <option value="other_secure">💬 Gửi riêng qua Zalo / SMS</option>
+          </select>
+        </div>
+        <div class="modal-grid">
+          <div>
+            <label for="aa-hosting">Nhà cung cấp Hosting</label>
+            <input id="aa-hosting" type="text" placeholder="VD: AZDIGI / Firebase Hosting" />
+          </div>
+          <div>
+            <label for="aa-registrar">Nhà cung cấp Tên miền</label>
+            <input id="aa-registrar" type="text" placeholder="VD: Mắt Bão / Tenten" />
+          </div>
+        </div>
+        <div>
+          <label for="aa-notes">Ghi chú vận hành cho khách (tùy chọn)</label>
+          <input id="aa-notes" type="text" placeholder="VD: Đã tạo tài khoản biên tập riêng cho nhân viên kinh doanh" />
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('admin-access-modal')">Hủy</button>
+        <button class="btn-primary" id="btn-save-aa" onclick="submitAdminAccessModal()">💾 Lưu thông tin quản trị</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 13: Create Standalone One-Time Self-Destructing Secret Link -->
+  <div class="modal-backdrop" id="secret-create-modal" onclick="if(event.target===this)closeModal('secret-create-modal')">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-hdr">
+        <h3>🔐 Tạo Link Bàn giao Mật khẩu Tự hủy 1 Lần</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('secret-create-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="sc-project-id" />
+        <div class="kcard-meta" id="sc-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+        <div class="kcard-meta" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:8px 10px;border-radius:8px">
+          🔒 An toàn tuyệt đối: Mật khẩu được <strong>mã hóa tách khóa</strong>, chống Zalo tự quét trước link, và <strong>tự động xóa vĩnh viễn khỏi máy chủ</strong> ngay khi khách bấm mở xem 1 lần (hoặc khi hết hạn).
+        </div>
+        <div class="modal-grid">
+          <div>
+            <label for="sc-url">Link đăng nhập quản trị</label>
+            <input id="sc-url" type="url" placeholder="https://tenmien.vn/wp-admin" />
+          </div>
+          <div>
+            <label for="sc-user">Tên đăng nhập / Email</label>
+            <input id="sc-user" type="text" placeholder="VD: quantri@tenmien.vn" />
+          </div>
+        </div>
+        <div class="modal-grid">
+          <div>
+            <label for="sc-pass">Mật khẩu quản trị tạm</label>
+            <div style="display:flex;gap:6px">
+              <input id="sc-pass" type="text" placeholder="Nhập hoặc bấm 🎲 tạo mạnh" style="flex:1" />
+              <button type="button" class="btn-subtle btn-sm" onclick="fillStrongPassword('sc-pass')" title="Tạo mật khẩu mạnh ngẫu nhiên">🎲</button>
+            </div>
+          </div>
+          <div>
+            <label for="sc-ttl">Tự hủy sau (nếu chưa mở)</label>
+            <select id="sc-ttl">
+              <option value="24" selected>24 giờ (Khuyên dùng)</option>
+              <option value="48">48 giờ</option>
+              <option value="72">72 giờ</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="sc-hosting">Thông tin đăng nhập Hosting / cPanel (tùy chọn)</label>
+          <textarea id="sc-hosting" rows="2" placeholder="VD: Link Hosting · User · Mật khẩu tạm"></textarea>
+        </div>
+        <div>
+          <label for="sc-domain">Thông tin đăng nhập Quản lý Tên miền (tùy chọn)</label>
+          <textarea id="sc-domain" rows="2" placeholder="VD: Nhà cung cấp tên miền · Tài khoản · Mật khẩu tạm"></textarea>
+        </div>
+        <div>
+          <label for="sc-notes">Ghi chú thêm cho khách (tùy chọn)</label>
+          <input id="sc-notes" type="text" placeholder="VD: Nhờ Anh/Chị đổi mật khẩu trong 24h nhé!" />
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('secret-create-modal')">Hủy</button>
+        <button class="btn-primary" id="btn-create-sc" onclick="submitCreateSecretModal()">🔐 Mã hóa &amp; Tạo Link Tự hủy 1 lần</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 14: One-Time Secret Ready + Copy Zalo Handover Message -->
+  <div class="modal-backdrop" id="secret-result-modal" onclick="if(event.target===this)closeModal('secret-result-modal')">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-hdr">
+        <h3>✅ Gói Bàn giao Khách hàng Sẵn sàng Gửi</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('secret-result-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="kcard-meta" id="sr-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+        <div id="sr-link-section" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:11px;display:flex;flex-direction:column;gap:7px">
+          <div style="font-size:12px;font-weight:800;color:#1e40af">🔐 Link Mật khẩu Tự hủy 1 lần (chỉ hiển thị duy nhất lúc này):</div>
+          <div style="display:flex;gap:7px;align-items:center">
+            <input id="sr-link" type="text" readonly class="mono" style="flex:1;background:#fff;font-size:12px" />
+            <button type="button" class="btn-primary btn-sm" onclick="copyFieldText('sr-link', 'link bảo mật 1 lần')">📋 Copy Link</button>
+          </div>
+          <div class="kcard-meta" id="sr-expiry" style="color:#1e3a8a"></div>
+        </div>
+        <div>
+          <label for="sr-zalo-msg">💬 Mẫu tin nhắn Zalo / Email gửi trực tiếp cho khách hàng</label>
+          <textarea id="sr-zalo-msg" rows="10" style="font-size:12.5px;line-height:1.5"></textarea>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('secret-result-modal')">Đóng</button>
+        <button class="btn-approve" onclick="copyFieldText('sr-zalo-msg', 'mẫu tin nhắn Zalo bàn giao')">📋 Copy toàn bộ tin nhắn gửi Zalo/Email</button>
       </div>
     </div>
   </div>
@@ -1559,6 +1785,12 @@
       'project.qa_pass': 'Kiểm duyệt chất lượng ĐẠT',
       'project.qa_fail': 'Kiểm duyệt cần sửa lỗi',
       'project.handed_over': 'Bàn giao website → Bảo trì',
+      'project.admin_access_updated': 'Cập nhật thông tin quản trị web',
+      'project.payment_recorded': 'Ghi nhận thanh toán dự án',
+      'project.staging_content_updated': 'Cập nhật nội dung bản chạy thử',
+      'handover_secret.created': 'Tạo link mật khẩu tự hủy 1 lần',
+      'handover_secret.revealed': 'Khách đã mở & tự hủy link mật khẩu',
+      'handover_secret.revoked': 'Thu hồi link mật khẩu bàn giao',
       'maintenance.checked': 'Quét giám sát bảo trì',
       'stage4.cr_created': 'Tạo yêu cầu nâng cấp GĐ4',
       'stage4.cr_started': 'Bắt đầu triển khai nâng cấp',
@@ -2472,6 +2704,54 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         </div>`;
       }).join('') : '<div class="empty">Chưa có đợt thanh toán nào.</div>';
 
+      const aa = p.admin_access || {};
+      const aaModeLabel = {
+        self_managed_wp: '🧩 Khách tự quản trị WordPress (/wp-admin)',
+        agency_care_managed: '🛡️ THIETKEVIP cập nhật qua gói Bảo trì',
+        self_managed_custom: '🔑 Khách tự quản trị Hosting / Mã nguồn',
+      }[aa.management_mode || (isCustom ? 'agency_care_managed' : 'self_managed_wp')] || '—';
+      const pwdLabelMap = {
+        client_email_reset: '📧 Khách tự đặt MK qua Email',
+        one_time_link: '🔐 Link mật khẩu tự hủy 1 lần',
+        agency_managed: '🛡️ Không dùng mật khẩu admin',
+        other_secure: '💬 Gửi riêng qua Zalo / SMS',
+      };
+      const secs = p.handover_secrets || [];
+      const secsHtml = secs.length ? secs.map((s) => {
+        const stMap = {
+          active: '<span class="pill pill-info">⏳ Chờ khách mở</span>',
+          consumed: '<span class="pill pill-ok">✅ Đã mở &amp; tự hủy</span>',
+          revoked: '<span class="pill pill-muted">🚫 Đã thu hồi</span>',
+          expired: '<span class="pill pill-warn">⌛ Đã hết hạn</span>',
+        };
+        const revokeBtn = s.status === 'active'
+          ? `<button class="btn-subtle btn-sm" onclick="revokeHandoverSecret('${esc(p.id)}','${esc(s.id)}')">🚫 Thu hồi</button>`
+          : '';
+        return `<div class="pay-row" style="margin-top:6px">
+          <div>
+            <strong class="mono" style="font-size:12px">${esc(s.id)}</strong> ${stMap[s.status] || ''}
+            <div class="kcard-meta">Tạo ${shortTime(s.created_at)}${s.consumed_at ? ` · Mở lúc ${shortTime(s.consumed_at)}` : ` · Hạn ${shortTime(s.expires_at)}`}</div>
+          </div>
+          ${revokeBtn}
+        </div>`;
+      }).join('') : '<div class="kcard-meta" style="margin-top:6px">Chưa tạo link mật khẩu tự hủy 1 lần nào.</div>';
+
+      const adminBoxHtml = `
+        <div style="font-size:12.5px;display:flex;flex-direction:column;gap:4px">
+          <div><strong>Hình thức:</strong> ${aaModeLabel}</div>
+          ${aa.admin_login_url ? `<div><strong>Link Admin:</strong> <a href="${esc(aa.admin_login_url)}" target="_blank" rel="noopener">${esc(aa.admin_login_url)} ↗</a></div>` : ''}
+          ${(aa.admin_username || aa.admin_email) ? `<div><strong>Tài khoản:</strong> <span class="mono">${esc(aa.admin_username || aa.admin_email)}</span></div>` : ''}
+          ${aa.password_delivery_method ? `<div><strong>Mật khẩu:</strong> ${pwdLabelMap[aa.password_delivery_method] || esc(aa.password_delivery_method)}</div>` : ''}
+          ${(aa.hosting_provider || aa.domain_registrar) ? `<div><strong>Hạ tầng:</strong> ${esc([aa.hosting_provider, aa.domain_registrar].filter(Boolean).join(' · '))}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">
+          <button class="btn-subtle btn-sm" onclick="openAdminAccessModal('${esc(p.id)}')">✏️ Cập nhật quản trị</button>
+          <button class="btn-primary btn-sm" onclick="openCreateSecretModal('${esc(p.id)}')">🔐 Tạo link mật khẩu 1 lần</button>
+          <button class="btn-subtle btn-sm" onclick="openHandoverZaloModal('${esc(p.id)}', '')">💬 Mẫu tin Zalo bàn giao</button>
+        </div>
+        ${secsHtml}
+      `;
+
       $('drw-body').innerHTML = `
         <div class="drawer-sec">
           <h4><span>🗺 Lộ trình triển khai 7 bước</span><span class="pill pill-info">${p.milestones_done}/${p.milestones_total} mốc</span></h4>
@@ -2481,6 +2761,10 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           <h4><span>📂 Tài liệu & Công cụ dự án</span>${p.staging_ready && !p.qa_passed ? `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi bản chạy thử</button>` : ''}</h4>
           <div class="kcard-links" style="margin-top:0">${docsLinks || '<span class="empty">Chưa có tài liệu</span>'}</div>
           ${customTools}
+        </div>
+        <div class="drawer-sec">
+          <h4><span>🔑 Thông tin Quản trị &amp; Mật khẩu Tự hủy</span></h4>
+          ${adminBoxHtml}
         </div>
         <div class="drawer-sec">
           <h4><span>🧪 Kết quả Kiểm duyệt gần nhất</span><button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}');closeProjectDrawer()">+ Yêu cầu GĐ4</button></h4>
@@ -2519,17 +2803,254 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       } catch (err) { showToast(`Lỗi thêm đợt thu: ${err.message}`, 'error'); }
     }
 
-    // --- Modal 6: Production Handover (M7 + Live Domain Check) ---
+    // --- Admin Access & One-Time Secret Helpers ---
+    function fillStrongPassword(inputId) {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const lower = 'abcdefghijkmnopqrstuvwxyz';
+      const digits = '23456789';
+      const syms = '@#$%!&*';
+      const all = upper + lower + digits + syms;
+      const arr = new Uint32Array(16);
+      window.crypto.getRandomValues(arr);
+      const chars = [
+        upper[arr[0] % upper.length],
+        lower[arr[1] % lower.length],
+        digits[arr[2] % digits.length],
+        syms[arr[3] % syms.length],
+      ];
+      for (let i = 4; i < 14; i++) chars.push(all[arr[i] % all.length]);
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = arr[i % arr.length] % (i + 1);
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      $(inputId).value = chars.join('');
+      showToast('Đã tạo mật khẩu mạnh 14 ký tự!', 'ok');
+    }
+    async function copyFieldText(inputId, label) {
+      const val = $(inputId).value || '';
+      if (!val) return showToast('Không có nội dung để copy.', 'error');
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast(`Đã copy ${label}!`, 'ok');
+      } catch {
+        $(inputId).select();
+        showToast('Vui lòng bấm Ctrl+C để copy.');
+      }
+    }
+    function buildHandoverZaloMessage(p, secretShareUrl) {
+      const cleanCust = (p.customer_name || p.domain).replace(/^\[SIMULATION\]\s*/i, '');
+      const prodUrl = (p.wp_build_manifest && p.wp_build_manifest.production_url) || `https://${normDomain(p.domain)}`;
+      const aa = p.admin_access || {};
+      const isCustom = p.implementation_type === 'custom_web';
+      const mode = aa.management_mode || (isCustom ? 'agency_care_managed' : 'self_managed_wp');
+      const lines = [
+        `Kính gửi Anh/Chị đại diện ${cleanCust},`,
+        '',
+        `THIETKEVIP xin chúc mừng website chính thức của Quý công ty đã hoàn tất kiểm duyệt và chính thức đi vào hoạt động:`,
+        `🌐 Website chính thức: ${prodUrl}`,
+      ];
+      if (!isCustom || mode === 'self_managed_custom') {
+        const loginUrl = aa.admin_login_url || (!isCustom ? `${prodUrl.replace(/\/$/, '')}/wp-admin` : '');
+        if (loginUrl) lines.push(`🔑 Trang đăng nhập quản trị: ${loginUrl}`);
+        if (aa.admin_username || aa.admin_email) lines.push(`👤 Tài khoản quản trị: ${aa.admin_username || aa.admin_email}`);
+      } else {
+        lines.push(`⚙️ Quản trị nội dung: Website chạy kiến trúc tốc độ cao bảo mật (không dùng /wp-admin). Khi cần sửa chữ, ảnh hoặc giá sản phẩm, Anh/Chị nhắn trực tiếp Zalo này để THIETKEVIP cập nhật miễn phí (≤ 1,5h/lần trong gói bảo trì).`);
+      }
+      if (secretShareUrl) {
+        lines.push('');
+        lines.push(`🔐 Link nhận mật khẩu đăng nhập bảo mật (CHỈ XEM ĐƯỢC 1 LẦN rồi tự xóa vĩnh viễn):`);
+        lines.push(secretShareUrl);
+        lines.push(`⚠️ Nhờ Anh/Chị bấm mở link trên, đăng nhập và đổi sang mật khẩu riêng trong vòng 24 giờ nhé!`);
+      } else if (!isCustom && aa.password_delivery_method === 'client_email_reset') {
+        lines.push(`🔐 Mật khẩu lần đầu: Anh/Chị bấm "Quên mật khẩu" tại trang đăng nhập để tự đặt mật khẩu riêng về email quản trị (an toàn tuyệt đối).`);
+      }
+      lines.push('');
+      lines.push(`🛡️ Website đã kích hoạt Bảo hành miễn phí 90 ngày & theo dõi ổn định 24/7.`);
+      lines.push(`Cần hỗ trợ thêm bất kỳ lúc nào, Anh/Chị cứ nhắn trực tiếp Zalo/Hotline: 0908 253 547.`);
+      lines.push(`Trân trọng, THIETKEVIP · https://thietkevip.com`);
+      return lines.join('\n');
+    }
+    function openHandoverZaloModal(projectId, secretShareUrl, expiresAt) {
+      const p = __projectsById.get(projectId);
+      if (!p) return;
+      const cleanCust = p.customer_name.replace(/^\[SIMULATION\]\s*/i, '');
+      $('sr-info').textContent = `${cleanCust} (${p.domain}) · ${p.implementation_type === 'custom_web' ? 'Website tự phát triển' : 'WordPress'}`;
+      if (secretShareUrl) {
+        $('sr-link-section').style.display = 'flex';
+        $('sr-link').value = secretShareUrl;
+        $('sr-expiry').textContent = expiresAt
+          ? `⏳ Link sẽ tự hủy ngay sau khi khách bấm mở 1 lần, hoặc tự xóa vào ${new Date(expiresAt).toLocaleString('vi-VN', { hour12: false })}.`
+          : '⏳ Link tự hủy ngay sau khi khách bấm mở 1 lần.';
+      } else {
+        $('sr-link-section').style.display = 'none';
+        $('sr-link').value = '';
+      }
+      $('sr-zalo-msg').value = buildHandoverZaloMessage(p, secretShareUrl || '');
+      $('secret-result-modal').classList.add('open');
+    }
+
+    function openAdminAccessModal(projectId) {
+      const p = __projectsById.get(projectId);
+      if (!p) return;
+      const isCustom = p.implementation_type === 'custom_web';
+      const aa = p.admin_access || {};
+      const prodUrl = (p.wp_build_manifest && p.wp_build_manifest.production_url) || `https://${normDomain(p.domain)}`;
+      $('aa-project-id').value = p.id;
+      $('aa-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
+      $('aa-mode').value = aa.management_mode || (isCustom ? 'agency_care_managed' : 'self_managed_wp');
+      $('aa-url').value = aa.admin_login_url || (!isCustom ? `${prodUrl.replace(/\/$/, '')}/wp-admin` : '');
+      $('aa-user').value = aa.admin_username || aa.admin_email || '';
+      $('aa-pwd-method').value = aa.password_delivery_method || (isCustom ? 'agency_managed' : 'client_email_reset');
+      $('aa-hosting').value = aa.hosting_provider || '';
+      $('aa-registrar').value = aa.domain_registrar || '';
+      $('aa-notes').value = aa.notes || '';
+      onAdminAccessModalModeChange();
+      $('admin-access-modal').classList.add('open');
+    }
+    function onAdminAccessModalModeChange() {
+      const isCare = $('aa-mode').value === 'agency_care_managed';
+      $('aa-login-wrap').style.display = isCare ? 'none' : 'grid';
+      $('aa-pwd-wrap').style.display = isCare ? 'none' : 'block';
+    }
+    async function submitAdminAccessModal() {
+      const projectId = $('aa-project-id').value;
+      const mode = $('aa-mode').value;
+      const userVal = $('aa-user').value.trim();
+      const btn = $('btn-save-aa');
+      btn.disabled = true; btn.textContent = '⏳ Đang lưu…';
+      try {
+        await apiPatch(`/projects/${encodeURIComponent(projectId)}/admin-access`, {
+          management_mode: mode,
+          admin_login_url: mode === 'agency_care_managed' ? '' : $('aa-url').value.trim(),
+          admin_username: mode === 'agency_care_managed' ? '' : userVal,
+          admin_email: userVal.includes('@') ? userVal : '',
+          password_delivery_method: mode === 'agency_care_managed' ? 'agency_managed' : $('aa-pwd-method').value,
+          hosting_provider: $('aa-hosting').value.trim(),
+          domain_registrar: $('aa-registrar').value.trim(),
+          notes: $('aa-notes').value.trim(),
+        });
+        showToast('Đã cập nhật Thông tin Quản trị vào Hồ sơ Bàn giao!', 'ok');
+        closeModal('admin-access-modal');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi lưu thông tin quản trị: ${err.message}`, 'error'); }
+      finally { btn.disabled = false; btn.textContent = '💾 Lưu thông tin quản trị'; }
+    }
+
+    function openCreateSecretModal(projectId) {
+      const p = __projectsById.get(projectId);
+      if (!p) return;
+      const aa = p.admin_access || {};
+      const isCustom = p.implementation_type === 'custom_web';
+      const prodUrl = (p.wp_build_manifest && p.wp_build_manifest.production_url) || `https://${normDomain(p.domain)}`;
+      $('sc-project-id').value = p.id;
+      $('sc-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
+      $('sc-url').value = aa.admin_login_url || (!isCustom ? `${prodUrl.replace(/\/$/, '')}/wp-admin` : '');
+      $('sc-user').value = aa.admin_username || aa.admin_email || '';
+      $('sc-pass').value = '';
+      $('sc-ttl').value = '24';
+      $('sc-hosting').value = '';
+      $('sc-domain').value = '';
+      $('sc-notes').value = '';
+      $('secret-create-modal').classList.add('open');
+    }
+    async function submitCreateSecretModal() {
+      const projectId = $('sc-project-id').value;
+      const btn = $('btn-create-sc');
+      btn.disabled = true; btn.textContent = '⏳ Đang mã hóa…';
+      try {
+        const res = await apiPost(`/projects/${encodeURIComponent(projectId)}/handover-secret`, {
+          admin_login_url: $('sc-url').value.trim(),
+          admin_username: $('sc-user').value.trim(),
+          admin_password: $('sc-pass').value.trim(),
+          hosting_credentials: $('sc-hosting').value.trim(),
+          domain_credentials: $('sc-domain').value.trim(),
+          extra_notes: $('sc-notes').value.trim(),
+          ttl_hours: Number($('sc-ttl').value || 24),
+        });
+        const fullUrl = window.location.origin + res.share_path;
+        closeModal('secret-create-modal');
+        await loadDashboard();
+        openHandoverZaloModal(projectId, fullUrl, res.expires_at);
+        showToast('Đã tạo Link Mật khẩu Tự hủy 1 lần thành công!', 'ok');
+      } catch (err) { showToast(`Không tạo được link bảo mật: ${err.message}`, 'error'); }
+      finally { btn.disabled = false; btn.textContent = '🔐 Mã hóa & Tạo Link Tự hủy 1 lần'; }
+    }
+    function revokeHandoverSecret(projectId, secretId) {
+      openDecisionModal({
+        title: '🚫 Thu hồi Link Mật khẩu Tự hủy',
+        desc: `Xác nhận thu hồi ngay đường dẫn bảo mật ${secretId}? Dữ liệu mã hóa sẽ bị xóa vĩnh viễn và khách hàng không thể mở link này nữa.`,
+        confirmLabel: '🚫 Thu hồi ngay',
+        confirmClass: 'btn-reject',
+        showNote: false,
+        onConfirm: async () => {
+          try {
+            await apiRequest('DELETE', `/projects/${encodeURIComponent(projectId)}/handover-secret/${encodeURIComponent(secretId)}`);
+            showToast(`Đã thu hồi và xóa vĩnh viễn link ${secretId}!`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(`Lỗi thu hồi: ${err.message}`, 'error'); }
+        },
+      });
+    }
+
+    // --- Modal 6: Production Handover (M7 + Live Domain Check + Admin Access + Optional 1-Time Secret) ---
+    function syncDefaultWpAdminUrl() {
+      const p = __projectsById.get($('ho-project-id').value);
+      if (!p || p.implementation_type === 'custom_web') return;
+      const cur = ($('ho-admin-url').value || '').trim();
+      const base = ($('ho-url').value || '').trim().replace(/\/$/, '');
+      if (!cur || cur.endsWith('/wp-admin')) {
+        $('ho-admin-url').value = base ? `${base}/wp-admin` : '';
+      }
+    }
+    function onHandoverAdminModeChange() {
+      const p = __projectsById.get($('ho-project-id').value);
+      const isCustom = Boolean(p && p.implementation_type === 'custom_web');
+      const mode = isCustom ? $('ho-mgmt-mode').value : 'self_managed_wp';
+      const showLogin = !isCustom || mode === 'self_managed_custom';
+      $('ho-admin-login-fields').style.display = showLogin ? 'flex' : 'none';
+      if (!showLogin) {
+        $('ho-secret-box').style.display = 'none';
+      } else {
+        onHandoverPwdMethodChange();
+      }
+    }
+    function onHandoverPwdMethodChange() {
+      const showSec = $('ho-admin-login-fields').style.display !== 'none' && $('ho-pwd-method').value === 'one_time_link';
+      $('ho-secret-box').style.display = showSec ? 'flex' : 'none';
+    }
     function openHandoverModal(projectId) {
       const p = __projectsById.get(projectId);
       if (!p) return;
+      const isCustom = p.implementation_type === 'custom_web';
+      const aa = p.admin_access || {};
+      const dom = normDomain(p.domain);
+      const matchedLead = [...__leadsById.values()].find((l) => normDomain(l.domain) === dom);
+      const leadEmail = (matchedLead && /[^\s@]+@[^\s@]+\.[^\s@]+/.test(matchedLead.primary_contact || ''))
+        ? (matchedLead.primary_contact.match(/[^\s@,;]+@[^\s@,;]+/) || [''])[0]
+        : '';
+
       $('ho-project-id').value = p.id;
       $('ho-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
       $('ho-badges').innerHTML = [
         p.qa_passed ? '<span class="pill pill-ok">Kiểm duyệt chất lượng ✓</span>' : '<span class="pill pill-danger">Chưa kiểm duyệt</span>',
         p.production_approved ? '<span class="pill pill-ok">Giám đốc đã duyệt xuất bản ✓</span>' : '<span class="pill pill-warn">Chờ Giám đốc duyệt xuất bản</span>',
       ].join('');
-      $('ho-url').value = `https://${normDomain(p.domain)}`;
+      $('ho-url').value = `https://${dom}`;
+      $('ho-platform-tag').textContent = isCustom ? '⚡ Website tự phát triển' : '🧩 WordPress';
+      $('ho-custom-mode-wrap').style.display = isCustom ? 'block' : 'none';
+      $('ho-mgmt-mode').value = aa.management_mode || (isCustom ? 'agency_care_managed' : 'self_managed_wp');
+      $('ho-admin-url').value = aa.admin_login_url || (isCustom ? '' : `https://${dom}/wp-admin`);
+      $('ho-admin-user').value = aa.admin_username || aa.admin_email || leadEmail || '';
+      $('ho-pwd-method').value = (aa.password_delivery_method && aa.password_delivery_method !== 'agency_managed')
+        ? aa.password_delivery_method
+        : 'client_email_reset';
+      $('ho-hosting').value = aa.hosting_provider || (isCustom ? 'Firebase Hosting / Cloud Run' : '');
+      $('ho-registrar').value = aa.domain_registrar || '';
+      $('ho-sec-pass').value = '';
+      $('ho-sec-extra').value = '';
+      $('ho-sec-ttl').value = '24';
+      onHandoverAdminModeChange();
+
       const hasDriveAndCli = Boolean(p.drive_folder_url && __lastData && __lastData.workspace_cli_available);
       $('ho-publish-doc').disabled = false;
       $('ho-publish-doc').checked = true;
@@ -2584,6 +3105,14 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       if (!validateHandoverUrl()) return;
       const projectId = $('ho-project-id').value;
       const p = __projectsById.get(projectId);
+      const isCustom = Boolean(p && p.implementation_type === 'custom_web');
+      const mode = isCustom ? $('ho-mgmt-mode').value : 'self_managed_wp';
+      const showLogin = !isCustom || mode === 'self_managed_custom';
+      const userVal = $('ho-admin-user').value.trim();
+      const pwdMethod = showLogin ? $('ho-pwd-method').value : 'agency_managed';
+      const wantOneTimeSecret = showLogin && pwdMethod === 'one_time_link' && (
+        $('ho-sec-pass').value.trim() || $('ho-sec-extra').value.trim()
+      );
       const publishDoc = $('ho-publish-doc').checked && !$('ho-publish-doc').disabled;
       const skipProbe = Boolean(p && p.is_simulation && $('ho-skip-probe').checked);
       const btn = $('btn-submit-handover');
@@ -2594,10 +3123,33 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           production_url: $('ho-url').value.trim(),
           publish_doc: publishDoc,
           skip_live_probe: skipProbe,
+          admin_access: {
+            management_mode: mode,
+            admin_login_url: showLogin ? $('ho-admin-url').value.trim() : '',
+            admin_username: showLogin ? userVal : '',
+            admin_email: userVal.includes('@') ? userVal : '',
+            password_delivery_method: pwdMethod,
+            hosting_provider: $('ho-hosting').value.trim(),
+            domain_registrar: $('ho-registrar').value.trim(),
+          },
         });
+        let createdSecretUrl = '';
+        let createdSecretExp = '';
+        if (wantOneTimeSecret) {
+          const secRes = await apiPost(`/projects/${encodeURIComponent(projectId)}/handover-secret`, {
+            admin_login_url: $('ho-admin-url').value.trim(),
+            admin_username: userVal,
+            admin_password: $('ho-sec-pass').value.trim(),
+            hosting_credentials: $('ho-sec-extra').value.trim(),
+            ttl_hours: Number($('ho-sec-ttl').value || 24),
+          });
+          createdSecretUrl = window.location.origin + secRes.share_path;
+          createdSecretExp = secRes.expires_at;
+        }
         showToast(`Đã bàn giao ${p ? p.domain : projectId} → chuyển sang GĐ3 Quản lý & Bảo trì!`, 'ok');
         closeModal('handover-modal');
         await loadDashboard();
+        openHandoverZaloModal(projectId, createdSecretUrl, createdSecretExp);
       } catch (err) {
         $('ho-probe-box').className = 'probe-box show fail';
         $('ho-probe-box').textContent = err.message;
@@ -3323,6 +3875,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
                <div class="kcard-meta">Bảo mật SSL còn: <strong>${m.ssl_days_remaining != null ? m.ssl_days_remaining + ' ngày' : '—'}</strong> · ${shortTime(m.checked_at)}</div>`}
           <div class="kcard-links">
             <button class="btn-approve btn-sm" onclick="runMaintCheck('${esc(probeProjId)}','${esc(cleanUrl)}')">🔍 Quét ngay</button>
+            ${linkedProj ? `<button class="btn-subtle btn-sm" onclick="openProjectDrawer('${esc(linkedProj.id)}')">🔑 Quản trị &amp; Hồ sơ</button>` : ''}
             ${linkedProj ? `<button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(linkedProj.id)}')">+ Yêu cầu GĐ4</button>` : ''}
           </div>
         </div>`;

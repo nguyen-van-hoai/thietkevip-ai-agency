@@ -18,6 +18,18 @@ def _inline_md(text: str) -> str:
         r'<a href="\2" target="_blank" rel="noopener">\1</a>',
         s,
     )
+    # Auto-link bare https://... URLs while leaving existing <a>...</a> untouched
+    def _autolink(m: re.Match[str]) -> str:
+        if m.group(1):
+            return m.group(1)
+        url = m.group(2)
+        trail = ""
+        while url and url[-1] in ".,;:":
+            trail = url[-1] + trail
+            url = url[:-1]
+        return f'<a href="{url}" target="_blank" rel="noopener">{url}</a>{trail}'
+
+    s = re.sub(r"(<a\b[^>]*>.*?</a>)|(https?://[^\s<)]+)", _autolink, s)
     # Bold **...**
     s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
     # Inline code `...`
