@@ -113,6 +113,9 @@ class FounderAuthManager:
         signing_secret: str | None = None,
         founder_api_key: str | None = None,
         env_password_hash: str | None = None,
+        scheduler_service_accounts: str | None = None,
+        scheduler_oidc_audience: str | None = None,
+        oidc_verifier: Any | None = None,
     ) -> None:
         self.store = store
         raw_mode = auth_mode if auth_mode is not None else os.getenv("TKV_AUTH_MODE", "off")
@@ -123,6 +126,21 @@ class FounderAuthManager:
         self.allowed_emails = frozenset(
             e.strip().lower() for e in raw_emails.split(",") if e.strip()
         ) or frozenset({"vanhoai@gmail.com"})
+
+        raw_sched_sas = (
+            scheduler_service_accounts
+            if scheduler_service_accounts is not None
+            else os.getenv("TKV_SCHEDULER_SA_EMAILS", "sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com")
+        )
+        self.allowed_scheduler_sas = frozenset(
+            e.strip().lower() for e in raw_sched_sas.split(",") if e.strip()
+        )
+        self.scheduler_oidc_audience = (
+            scheduler_oidc_audience
+            if scheduler_oidc_audience is not None
+            else os.getenv("TKV_SCHEDULER_OIDC_AUDIENCE", "https://tkv-orchestrator-493249363486.asia-southeast1.run.app")
+        ).strip().rstrip("/")
+        self._oidc_verifier = oidc_verifier
 
         self._signing_secret = (signing_secret if signing_secret is not None else os.getenv("TKV_SIGNING_SECRET", "")).strip()
         self._founder_api_key = (founder_api_key if founder_api_key is not None else os.getenv("TKV_FOUNDER_API_KEY", "")).strip()
@@ -347,6 +365,40 @@ class FounderAuthManager:
         if not candidate or not self._founder_api_key:
             return False
         return hmac.compare_digest(candidate.strip().encode("utf-8"), self._founder_api_key.encode("utf-8"))
+
+    def verify_scheduler_oidc(self, auth_header: str | None) -> str | None:
+        """Verify a Google-signed Cloud Scheduler OIDC Bearer token; returns SA email or None."""
+        if not auth_header or not self.allowed_scheduler_sas or not self.scheduler_oidc_audience:
+            return None
+        parts = auth_header.strip().split(" ", 1)
+        if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+            return None
+        token = parts[1].strip()
+        try:
+            if self._oidc_verifier is not None:
+                claims = self._oidc_verifier(token, self.scheduler_oidc_audience)
+            else:
+                from google.auth.transport import requests as google_requests
+                from google.oauth2 import id_token
+
+                claims = id_token.verify_oauth2_token(
+                    token,
+                    google_requests.Request(),
+                    audience=self.scheduler_oidc_audience,
+                )
+            if not isinstance(claims, dict):
+                return None
+            iss = str(claims.get("iss") or "")
+            if iss not in ("https://accounts.google.com", "accounts.google.com"):
+                return None
+            if claims.get("email_verified") is not True:
+                return None
+            email = str(claims.get("email") or "").strip().lower()
+            if email not in self.allowed_scheduler_sas:
+                return None
+            return email
+        except Exception:
+            return None
 
 
 def is_local_proxy_origin(origin_header: str | None, referer_header: str | None = None) -> bool:

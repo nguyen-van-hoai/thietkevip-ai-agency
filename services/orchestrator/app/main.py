@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.19.0"
+APP_VERSION = "0.19.1"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -140,6 +140,7 @@ def create_app(
     signing_secret: str | None = None,
     founder_api_key: str | None = None,
     allowed_emails: str | None = None,
+    oidc_verifier: Callable[..., dict[str, Any]] | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -155,6 +156,7 @@ def create_app(
         allowed_emails=allowed_emails,
         signing_secret=signing_secret,
         founder_api_key=founder_api_key,
+        oidc_verifier=oidc_verifier,
     )
     engine = OrchestratorEngine(store)
     runner = audit_runner or run_audit_auto
@@ -254,7 +256,15 @@ def create_app(
             elif not is_public_get:
                 session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
                 api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
-                if not session and not api_key_ok:
+                scheduler_sa: str | None = None
+                if (
+                    not session
+                    and not api_key_ok
+                    and method == "POST"
+                    and path in ("/workflows/wf10/scheduled-sweep", "/ops/cleanup-expired")
+                ):
+                    scheduler_sa = auth.verify_scheduler_oidc(request.headers.get("authorization"))
+                if not session and not api_key_ok and not scheduler_sa:
                     if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or path.endswith("/export-html") or path.endswith("/download") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
                         return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
                     return JSONResponse(
@@ -262,7 +272,7 @@ def create_app(
                         status_code=401,
                         headers={"Cache-Control": "no-store"},
                     )
-                if session and not api_key_ok and method in ("POST", "PUT", "PATCH", "DELETE"):
+                if session and not api_key_ok and not scheduler_sa and method in ("POST", "PUT", "PATCH", "DELETE"):
                     if not is_same_origin_request(
                         request.headers.get("origin"),
                         request.headers.get("referer"),
@@ -274,7 +284,11 @@ def create_app(
                             status_code=403,
                             headers={"Cache-Control": "no-store"},
                         )
-                request.state.founder_email = session["sub"] if session else sorted(auth.allowed_emails)[0]
+                request.state.founder_email = (
+                    session["sub"]
+                    if session
+                    else (scheduler_sa or sorted(auth.allowed_emails)[0])
+                )
 
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

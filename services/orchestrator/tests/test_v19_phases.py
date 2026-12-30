@@ -265,3 +265,63 @@ def test_modular_static_assets_locked_behind_app_auth():
     js = client.get("/static/crm.js")
     assert js.status_code == 200
     assert "runScheduledMaintenanceSweep" in js.text
+
+
+def test_scheduler_oidc_strictly_scoped_to_ops_endpoints():
+    def fake_oidc(token: str, audience: str):
+        if token == "valid-sa-token":
+            return {
+                "iss": "https://accounts.google.com",
+                "aud": audience,
+                "email": "sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com",
+                "email_verified": True,
+            }
+        if token == "wrong-sa-token":
+            return {
+                "iss": "https://accounts.google.com",
+                "aud": audience,
+                "email": "attacker@other-project.iam.gserviceaccount.com",
+                "email_verified": True,
+            }
+        raise ValueError("Invalid token")
+
+    app = create_app(
+        store=StateStore(),
+        maintenance_probe=_fake_probe_ok,
+        qa_probe=_fake_probe_ok,
+        auth_mode="app_auth",
+        signing_secret="super-strong-signing-secret-v191-oidc-check",
+        oidc_verifier=fake_oidc,
+    )
+    client = TestClient(app)
+
+    # Wrong SA / invalid token rejected (401)
+    assert client.post(
+        "/workflows/wf10/scheduled-sweep",
+        headers={"Authorization": "Bearer wrong-sa-token"},
+        json={},
+    ).status_code == 401
+
+    # Valid scheduler SA token works ONLY on scheduled-sweep & cleanup-expired
+    sw = client.post(
+        "/workflows/wf10/scheduled-sweep",
+        headers={"Authorization": "Bearer valid-sa-token"},
+        json={"include_simulations": False},
+    )
+    assert sw.status_code == 200 and sw.json()["checked_count"] == 1
+    cl = client.post(
+        "/ops/cleanup-expired",
+        headers={"Authorization": "Bearer valid-sa-token"},
+    )
+    assert cl.status_code == 200
+
+    # Valid scheduler SA token CANNOT access non-scheduler CRM/admin endpoints (least privilege!)
+    assert client.get(
+        "/dashboard/full",
+        headers={"Authorization": "Bearer valid-sa-token"},
+    ).status_code == 401
+    assert client.post(
+        "/workflows/wf05/onboard",
+        headers={"Authorization": "Bearer valid-sa-token"},
+        json={"contract_id": "X", "domain": "x.vn"},
+    ).status_code == 401
