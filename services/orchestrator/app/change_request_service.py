@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import hashlib
 from enum import Enum
-from typing import Any
+from typing import Any, Callable
 
 from pydantic import BaseModel, Field
 
-from .delivery_service import ProjectStage
+from .delivery_service import PaymentRecord, ProjectStage, default_qa_probe
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
 from .models import AgentId, Priority, TaskCreateRequest, utc_now_iso
 from .store import StateStore
@@ -78,6 +78,8 @@ class Stage4CRCompleteRequest(BaseModel):
     qa_actor: str = Field(default="A09", min_length=2, max_length=40)
     qa_passed: bool = True
     handover_note: str = Field(default="", max_length=400)
+    skip_live_probe: bool = False
+    verify_url: str = Field(default="", max_length=500)
 
 
 class ChangeRequestRecord(BaseModel):
@@ -100,6 +102,7 @@ class ChangeRequestRecord(BaseModel):
     requested_by: str = "client"
     staging_note: str = ""
     qa_actor: str | None = None
+    qa_probe_summary: dict[str, Any] = Field(default_factory=dict)
     handover_note: str = ""
     returned_to_stage3: bool = False
     created_by: str = "A10"
@@ -116,9 +119,15 @@ def cr_id_for_request(project_id: str, summary: str, date_tag: str) -> str:
 
 
 class ChangeRequestService:
-    def __init__(self, store: StateStore, orchestrator: OrchestratorEngine) -> None:
+    def __init__(
+        self,
+        store: StateStore,
+        orchestrator: OrchestratorEngine,
+        qa_probe: Callable[..., dict[str, Any]] | None = None,
+    ) -> None:
         self.store = store
         self.orchestrator = orchestrator
+        self.qa_probe = qa_probe or default_qa_probe
 
     def create_request(self, req: Stage4CRCreateRequest) -> dict[str, Any]:
         proj = self.store.get_project(req.project_id)
@@ -228,21 +237,61 @@ class ChangeRequestService:
             self.store.put_change_request(rec)
             return {"change_request": rec.model_dump(), "returned_to_stage3": False}
 
+        if req.skip_live_probe and not rec.is_simulation:
+            raise PermissionDeniedError(
+                "Dự án thương mại THỰC TẾ bắt buộc quét sống lại website sau khi nâng cấp — không được phép bỏ qua kiểm tra mạng."
+            )
+
+        proj = self.store.get_project(rec.project_id)
+        verify_url = req.verify_url.strip() or f"https://{rec.domain}"
+        probe_summary: dict[str, Any] = {"probe_mode": "skipped_simulation", "url": verify_url}
+        if not req.skip_live_probe:
+            impl_val = proj.implementation_type.value if proj is not None else "wordpress"
+            probe = self.qa_probe(verify_url, store=self.store, implementation_type=impl_val)
+            p_err = probe.get("error")
+            p_status = probe.get("http_status")
+            probe_summary = {
+                "probe_mode": probe.get("probe_mode", "live_http"),
+                "url": verify_url,
+                "http_status": p_status,
+                "latency_ms": probe.get("latency_ms"),
+                "ssl_valid": probe.get("ssl_valid"),
+                "error": p_err,
+            }
+            if p_err or p_status is None or int(p_status) >= 400:
+                reason = p_err or f"HTTP {p_status}"
+                rec.qa_probe_summary = probe_summary
+                rec.updated_at = utc_now_iso()
+                rec.version += 1
+                self.store.put_change_request(rec)
+                raise StateConflictError(
+                    f"Chưa thể nghiệm thu {cr_id}: Website {verify_url} chưa truy cập được ({reason}). "
+                    f"Hãy kiểm tra & khắc phục trước khi đóng yêu cầu!"
+                )
+
         now = utc_now_iso()
         rec.status = CRStatus.DONE
         rec.qa_actor = qa_actor
-        rec.handover_note = req.handover_note.strip() or "QA đạt chuẩn, đã bàn giao và quay về giai đoạn bảo trì (GĐ3)"
+        rec.qa_probe_summary = probe_summary
+        rec.handover_note = req.handover_note.strip() or "Kiểm duyệt đạt chuẩn, đã bàn giao và quay về giai đoạn bảo trì (GĐ3)"
         rec.returned_to_stage3 = True
         rec.completed_at = now
         rec.updated_at = now
         rec.version += 1
         self.store.put_change_request(rec)
 
-        # Ensure parent project is cleanly in Stage 3 Maintenance (closed loop!)
-        proj = self.store.get_project(rec.project_id)
+        # Ensure parent project returns cleanly to Stage 3 Maintenance & logs paid CR invoice if > 0 VND
         project_stage = None
         if proj is not None:
             proj.stage = ProjectStage.MAINTENANCE
+            if rec.quote_vnd > 0 and not any(p.id == f"PAY-{rec.id}" for p in proj.payments):
+                proj.payments.append(PaymentRecord(
+                    id=f"PAY-{rec.id}",
+                    label=f"Phí nâng cấp GĐ4 ({rec.id}): {rec.request_summary[:70]}",
+                    amount_vnd=rec.quote_vnd,
+                    status="pending",
+                    created_at=now,
+                ))
             proj.updated_at = now
             proj.version += 1
             self.store.put_project(proj)
@@ -254,7 +303,7 @@ class ChangeRequestService:
             "severity": "info",
             "actor": qa_actor,
             "target_ref": cr_id,
-            "details": f"project={rec.project_id} returned to stage={project_stage}; quote_vnd={rec.quote_vnd}",
+            "details": f"project={rec.project_id} returned to stage={project_stage}; quote_vnd={rec.quote_vnd}; probe={probe_summary.get('probe_mode')}",
         })
         return {"change_request": rec.model_dump(), "returned_to_stage3": True, "project_stage": project_stage}
 

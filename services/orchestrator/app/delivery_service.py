@@ -111,13 +111,27 @@ def default_qa_probe(
     store: StateStore | None = None,
     implementation_type: str = "wordpress",
     source_demo_pack_id: str | None = None,
+    custom_staging_html: str | None = None,
 ) -> dict[str, Any]:
     """Perform real live HTTP/SSL/HTML probing of external staging URLs or internal CRM demo previews."""
     raw = (url or "").strip()
     t0 = time.perf_counter()
 
-    # Case 1: Internal CRM Staging Preview (from approved Stage 1 Demo Pack)
-    if source_demo_pack_id or raw.startswith("/projects/") or raw.startswith("/stage1/demo-packs/"):
+    # Case 1: Internal CRM Staging Preview (edited custom_staging_html or Stage 1 Demo Pack)
+    if custom_staging_html or source_demo_pack_id or raw.startswith("/projects/") or raw.startswith("/stage1/demo-packs/"):
+        if custom_staging_html:
+            html_doc = inject_demo_header_guard(custom_staging_html)
+            return {
+                "url": raw or "/projects/staging-preview",
+                "probe_mode": "crm_internal_html",
+                "http_status": 200,
+                "latency_ms": max(1, int((time.perf_counter() - t0) * 1000)),
+                "ssl_valid": True,
+                "ssl_days_remaining": None,
+                "html": html_doc,
+                "error": None,
+                "source_demo_pack_id": source_demo_pack_id,
+            }
         pack_id = source_demo_pack_id
         if not pack_id and raw.startswith("/stage1/demo-packs/"):
             parts = [seg for seg in raw.split("/") if seg]
@@ -226,6 +240,7 @@ def evaluate_staging_probe(
     probe: dict[str, Any],
     *,
     implementation_type: str = "wordpress",
+    is_simulation: bool = False,
 ) -> dict[str, Any]:
     """Turn raw live probe telemetry into deterministic QA pass/fail checks & defects."""
     url = str(probe.get("url") or "")
@@ -322,12 +337,18 @@ def evaluate_staging_probe(
     else:
         placeholder_count = html_text.count(PLACEHOLDER)
         if placeholder_count > 0:
+            sev = "medium" if is_simulation else "high"
+            note = (
+                "lưu ý thay nội dung thật (chỉ cảnh báo ở chế độ mô phỏng)"
+                if is_simulation
+                else "bắt buộc điền đầy đủ thông tin thật của khách bằng trình sửa nhanh trước khi phát hành"
+            )
             defects.append(QADefect(
                 id="QA-PLACEHOLDER-PENDING",
-                severity="medium",
-                title=f"Còn {placeholder_count} vị trí giữ chỗ '{PLACEHOLDER}' — lưu ý thay nội dung thật trước khi bàn giao",
+                severity=sev,
+                title=f"Còn {placeholder_count} vị trí giữ chỗ '{PLACEHOLDER}' — {note}",
                 steps_to_reproduce=f"Tìm cụm '{PLACEHOLDER}' trên {url}",
-                evidence=f"placeholder_count={placeholder_count}",
+                evidence=f"placeholder_count={placeholder_count}, is_simulation={is_simulation}",
                 status="open",
             ))
         else:
@@ -484,6 +505,39 @@ class QAReportRecord(BaseModel):
     created_at: str = Field(default_factory=utc_now_iso)
 
 
+class PaymentRecord(BaseModel):
+    id: str
+    label: str
+    amount_vnd: int = Field(ge=0)
+    status: str = Field(default="pending", pattern="^(pending|paid)$")
+    due_date: str = ""
+    paid_at: str | None = None
+    method: str = ""
+    note: str = ""
+    created_at: str = Field(default_factory=utc_now_iso)
+
+
+class PaymentAddRequest(BaseModel):
+    label: str = Field(min_length=2, max_length=160)
+    amount_vnd: int = Field(ge=0, le=5_000_000_000)
+    status: str = Field(default="pending", pattern="^(pending|paid)$")
+    due_date: str = Field(default="", max_length=20)
+    method: str = Field(default="", max_length=80)
+    note: str = Field(default="", max_length=300)
+
+
+class PaymentUpdateRequest(BaseModel):
+    status: str | None = Field(default=None, pattern="^(pending|paid)$")
+    amount_vnd: int | None = Field(default=None, ge=0, le=5_000_000_000)
+    method: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class StagingContentUpdateRequest(BaseModel):
+    replacements: list[str] = Field(default_factory=list)
+    html_content: str | None = None
+
+
 class ProjectRecord(BaseModel):
     id: str
     contract_id: str
@@ -495,6 +549,7 @@ class ProjectRecord(BaseModel):
     package_code: str = "RDS-1"
     implementation_type: ImplementationType = ImplementationType.WORDPRESS
     source_demo_pack_id: str | None = None
+    custom_staging_html: str = ""
     tech_stack: str = ""
     repo_url: str = ""
     price_vnd: int = 0
@@ -520,6 +575,7 @@ class ProjectRecord(BaseModel):
     milestones: list[ProjectMilestone] = Field(default_factory=list)
     qa_reports: list[QAReportRecord] = Field(default_factory=list)
     change_requests: list[dict[str, Any]] = Field(default_factory=list)
+    payments: list[PaymentRecord] = Field(default_factory=list)
     created_by: str = "A10"
     created_at: str = Field(default_factory=utc_now_iso)
     updated_at: str = Field(default_factory=utc_now_iso)
@@ -537,6 +593,7 @@ class OnboardRequest(BaseModel):
     tech_stack: str = Field(default="", max_length=120)
     price_vnd: int = Field(default=15_000_000, ge=0)
     is_simulation: bool = False
+    allow_duplicate_domain: bool = False
     provision_workspace: bool = False
     drive_folder_url: str = Field(default="", max_length=500)
     draft_recipient_email: str = "vanhoai@gmail.com"
@@ -589,6 +646,7 @@ class HandoverRequest(BaseModel):
     actor: str = "A10"
     production_url: str = Field(min_length=8, max_length=500)
     publish_doc: bool = False
+    skip_live_probe: bool = False
 
 
 def _default_milestones(impl_type: ImplementationType = ImplementationType.WORDPRESS) -> list[ProjectMilestone]:
@@ -668,8 +726,10 @@ class DeliveryService:
         }
 
     def render_staging_preview_html(self, project_id: str) -> str:
-        """Render the live CRM staging HTML for a Custom Web project backed by a Stage 1 Demo Pack."""
+        """Render the live CRM staging HTML for a Custom Web project backed by a Stage 1 Demo Pack or edited HTML."""
         proj = self.get_project(project_id)
+        if proj.custom_staging_html:
+            return inject_demo_header_guard(proj.custom_staging_html)
         pack_id = proj.source_demo_pack_id
         if not pack_id:
             raise NotFoundError(f"Dự án {project_id} chưa gắn Bản xem thử GĐ1 làm bản chạy thử nội bộ")
@@ -680,6 +740,172 @@ class DeliveryService:
         if not html_doc:
             raise NotFoundError(f"Bản xem thử {pack_id} chưa có mã HTML để xem trước")
         return html_doc
+
+    def get_staging_placeholders(self, project_id: str) -> dict[str, Any]:
+        """Extract all `[Cần khách cung cấp]` occurrences with surrounding context for quick editing."""
+        proj = self.get_project(project_id)
+        try:
+            html_doc = self.render_staging_preview_html(project_id)
+        except NotFoundError:
+            return {"project_id": project_id, "count": 0, "items": [], "has_internal_html": False}
+
+        items: list[dict[str, Any]] = []
+        idx = 0
+        pos = 0
+        while True:
+            found = html_doc.find(PLACEHOLDER, pos)
+            if found == -1:
+                break
+            raw_before = html_doc[max(0, found - 140):found]
+            raw_after = html_doc[found + len(PLACEHOLDER):found + len(PLACEHOLDER) + 120]
+            clean_before = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw_before)).strip()[-70:]
+            clean_after = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", raw_after)).strip()[:60]
+            items.append({
+                "index": idx,
+                "context_before": clean_before,
+                "context_after": clean_after,
+                "snippet": f"…{clean_before} [{PLACEHOLDER}] {clean_after}…".strip(),
+            })
+            idx += 1
+            pos = found + len(PLACEHOLDER)
+        return {
+            "project_id": project_id,
+            "domain": proj.domain,
+            "count": len(items),
+            "items": items,
+            "has_internal_html": True,
+        }
+
+    def update_staging_content(self, project_id: str, req: StagingContentUpdateRequest) -> dict[str, Any]:
+        """Replace `[Cần khách cung cấp]` placeholders (or update custom HTML) directly in CRM."""
+        proj = self.get_project(project_id)
+        if req.html_content is not None and req.html_content.strip():
+            updated_html = inject_demo_header_guard(req.html_content.strip())
+            replaced_count = 1
+        else:
+            html_doc = self.render_staging_preview_html(project_id)
+            out_parts: list[str] = []
+            pos = 0
+            idx = 0
+            replaced_count = 0
+            while True:
+                found = html_doc.find(PLACEHOLDER, pos)
+                if found == -1:
+                    out_parts.append(html_doc[pos:])
+                    break
+                out_parts.append(html_doc[pos:found])
+                val = req.replacements[idx].strip() if idx < len(req.replacements) else ""
+                if val:
+                    safe_val = (
+                        val.replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    )
+                    out_parts.append(safe_val)
+                    replaced_count += 1
+                else:
+                    out_parts.append(PLACEHOLDER)
+                pos = found + len(PLACEHOLDER)
+                idx += 1
+            updated_html = inject_demo_header_guard("".join(out_parts))
+
+        proj.custom_staging_html = updated_html
+        proj.updated_at = utc_now_iso()
+        proj.version += 1
+        self.store.put_project(proj)
+        remaining = updated_html.count(PLACEHOLDER)
+        self.store.append_event({
+            "timestamp": proj.updated_at,
+            "type": "project.staging_content_updated",
+            "severity": "info",
+            "actor": "founder",
+            "target_ref": project_id,
+            "details": f"replaced={replaced_count}, remaining_placeholders={remaining}",
+        })
+        return {
+            "project_id": project_id,
+            "replaced_count": replaced_count,
+            "remaining_placeholders": remaining,
+            "staging_url": proj.staging_url or f"/projects/{project_id}/staging-preview",
+        }
+
+    def export_clean_production_html(self, project_id: str) -> tuple[str, str]:
+        """Return (filename, clean standalone production HTML without noindex/demo expiry banner)."""
+        proj = self.get_project(project_id)
+        html_doc = self.render_staging_preview_html(project_id)
+        # Strip noindex meta so exported production HTML is ready for Google indexing
+        clean = re.sub(
+            r"<meta[^>]+name=[\"']robots[\"'][^>]*noindex[^>]*>\s*",
+            "",
+            html_doc,
+            flags=re.I,
+        )
+        # Strip staging/demo expiry bar if marked with standard demo banner classes/text
+        clean = re.sub(
+            r"<div[^>]*class=[\"'][^\"']*demo-banner[^\"']*[\"'][^>]*>[\s\S]*?</div>",
+            "",
+            clean,
+            flags=re.I,
+        )
+        safe_dom = re.sub(r"[^a-z0-9.-]", "_", proj.domain.lower())
+        return f"{safe_dom}-website.html", clean
+
+    def add_payment(self, project_id: str, req: PaymentAddRequest) -> ProjectRecord:
+        proj = self.get_project(project_id)
+        now = utc_now_iso()
+        pay_id = f"PAY-{len(proj.payments) + 1:02d}-{hashlib.sha256(f'{project_id}|{req.label}|{now}'.encode()).hexdigest()[:6]}"
+        rec = PaymentRecord(
+            id=pay_id,
+            label=req.label.strip(),
+            amount_vnd=req.amount_vnd,
+            status=req.status,
+            due_date=req.due_date.strip(),
+            paid_at=now if req.status == "paid" else None,
+            method=req.method.strip(),
+            note=req.note.strip(),
+            created_at=now,
+        )
+        proj.payments.append(rec)
+        proj.updated_at = now
+        proj.version += 1
+        self.store.put_project(proj)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "project.payment_recorded",
+            "severity": "info",
+            "actor": "founder",
+            "target_ref": project_id,
+            "details": f"payment={pay_id}, label={rec.label}, amount_vnd={rec.amount_vnd}, status={rec.status}, sim={proj.is_simulation}",
+        })
+        return proj
+
+    def update_payment(self, project_id: str, payment_id: str, req: PaymentUpdateRequest) -> ProjectRecord:
+        proj = self.get_project(project_id)
+        target = next((p for p in proj.payments if p.id == payment_id), None)
+        if target is None:
+            raise NotFoundError(f"Không tìm thấy đợt thanh toán '{payment_id}' trong dự án {project_id}")
+        now = utc_now_iso()
+        if req.status is not None:
+            target.status = req.status
+            target.paid_at = now if req.status == "paid" else None
+        if req.amount_vnd is not None:
+            target.amount_vnd = req.amount_vnd
+        if req.method is not None:
+            target.method = req.method.strip()
+        if req.note is not None:
+            target.note = req.note.strip()
+        proj.updated_at = now
+        proj.version += 1
+        self.store.put_project(proj)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "project.payment_recorded",
+            "severity": "info",
+            "actor": "founder",
+            "target_ref": project_id,
+            "details": f"payment={payment_id}, status={target.status}, amount_vnd={target.amount_vnd}, sim={proj.is_simulation}",
+        })
+        return proj
 
     # --- WF05 Customer Onboarding ---
     def onboard_customer(self, req: OnboardRequest) -> dict[str, Any]:
@@ -710,6 +936,24 @@ class DeliveryService:
             domain = normalize_domain(raw_domain)
         except ValueError:
             domain = raw_domain.strip().lower().removeprefix("https://").removeprefix("http://").removeprefix("www.").strip("/")
+
+        # Guard against accidentally creating 2 parallel active projects for the same domain
+        if not req.allow_duplicate_domain:
+            active_same = next(
+                (
+                    p for p in self.store.all_projects()
+                    if p.domain.lower() == domain.lower()
+                    and bool(p.is_simulation) == is_sim
+                    and p.stage not in (ProjectStage.MAINTENANCE, ProjectStage.LIVE, ProjectStage.CLOSED)
+                ),
+                None,
+            )
+            if active_same is not None:
+                raise StateConflictError(
+                    f"Đang có dự án đang triển khai cho website {domain} ({active_same.id}). "
+                    f"Vui lòng tiếp tục dự án hiện có hoặc bật 'Cho phép tạo trùng domain' nếu thật sự mở dự án song song."
+                )
+
         pkg = prop.package_code.value if prop else req.package_code
         price = prop.total_vnd if prop else req.price_vnd
         audit_id = prop.audit_id if prop else None
@@ -819,6 +1063,15 @@ class DeliveryService:
                         f"Không thể tự tạo thư mục Google Drive lúc này ({exc}) — đã tự động tạo Kế hoạch Khởi động trực tiếp ngay trên CRM."
                     )
 
+        default_payments: list[PaymentRecord] = []
+        if price > 0:
+            deposit = price // 2
+            balance = price - deposit
+            default_payments = [
+                PaymentRecord(id="PAY-01", label="Đặt cọc 50% khi ký hợp đồng", amount_vnd=deposit, status="pending"),
+                PaymentRecord(id="PAY-02", label="Tất toán 50% khi bàn giao website", amount_vnd=balance, status="pending"),
+            ]
+
         project = ProjectRecord(
             id=project_id,
             contract_id=req.contract_id,
@@ -840,6 +1093,7 @@ class DeliveryService:
             brief_doc_url=brief_doc_url,
             onboarding_draft_id=draft_id,
             milestones=_default_milestones(impl_type),
+            payments=default_payments,
         )
         self.store.put_project(project)
         # Promote matching lead to WON only for real commercial projects (never for simulations)
@@ -1177,8 +1431,13 @@ class DeliveryService:
                 store=self.store,
                 implementation_type=proj.implementation_type.value,
                 source_demo_pack_id=proj.source_demo_pack_id if proj.staging_url.startswith("/projects/") else None,
+                custom_staging_html=proj.custom_staging_html if proj.staging_url.startswith("/projects/") and proj.custom_staging_html else None,
             )
-            ev = evaluate_staging_probe(probe, implementation_type=proj.implementation_type.value)
+            ev = evaluate_staging_probe(
+                probe,
+                implementation_type=proj.implementation_type.value,
+                is_simulation=bool(proj.is_simulation),
+            )
             auto_checks = ev["checks_passed"]
             auto_defects = ev["defects"]
             probe_mode = ev["probe_mode"]
@@ -1277,9 +1536,46 @@ class DeliveryService:
                 f"Production deployment blocked: Founder must approve {proj.prod_deploy_approval_id} first (MP §9)"
             )
 
+        if req.skip_live_probe and not proj.is_simulation:
+            raise PermissionDeniedError(
+                "Dự án thương mại THỰC TẾ bắt buộc kiểm tra sống đường dẫn website chính thức trước khi bàn giao."
+            )
+
+        handover_probe_summary: dict[str, Any] = {"probe_mode": "skipped_simulation"}
+        if not req.skip_live_probe:
+            prod_probe = self.qa_probe(
+                req.production_url,
+                store=self.store,
+                implementation_type=proj.implementation_type.value,
+            )
+            p_err = prod_probe.get("error")
+            p_status = prod_probe.get("http_status")
+            p_ssl = prod_probe.get("ssl_valid")
+            if p_err or p_status is None or int(p_status) >= 400:
+                reason = p_err or f"HTTP {p_status}"
+                raise StateConflictError(
+                    f"Chưa thể bàn giao: Website chính thức {req.production_url} chưa truy cập được ({reason}). "
+                    f"Vui lòng kiểm tra DNS/máy chủ trước khi xác nhận bàn giao!"
+                )
+            if req.production_url.lower().startswith("https://") and p_ssl is False:
+                raise StateConflictError(
+                    f"Chưa thể bàn giao: Chứng chỉ bảo mật HTTPS/SSL của {req.production_url} chưa hợp lệ."
+                )
+            handover_probe_summary = {
+                "probe_mode": prod_probe.get("probe_mode", "live_http"),
+                "http_status": p_status,
+                "latency_ms": prod_probe.get("latency_ms"),
+                "ssl_valid": p_ssl,
+                "ssl_days_remaining": prod_probe.get("ssl_days_remaining"),
+            }
+
         proj.production_approved = True
         proj.stage = ProjectStage.MAINTENANCE
-        proj.wp_build_manifest = {**dict(proj.wp_build_manifest or {}), "production_url": req.production_url}
+        proj.wp_build_manifest = {
+            **dict(proj.wp_build_manifest or {}),
+            "production_url": req.production_url,
+            "handover_probe": handover_probe_summary,
+        }
         _mark_milestone(proj, "M6", approval_id=apr.approval_id)
         _mark_milestone(proj, "M7")
         if not proj.handover_doc_url:

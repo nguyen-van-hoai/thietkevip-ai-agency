@@ -38,17 +38,36 @@
     header {
       background: var(--navy);
       color: #f8fafc;
-      padding: 13px 22px;
+      padding: 11px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       border-bottom: 3px solid var(--c1);
+      position: relative;
+      z-index: 60;
     }
-    .brand h1 { margin: 0; font-size: 17px; }
-    .brand .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 16.5px; letter-spacing: .2px; }
+    .brand .sub { font-size: 11.5px; color: #94a3b8; }
     .header-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .hdr-menu-wrap { position: relative; }
+    .hdr-menu {
+      display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px;
+      background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 12px 30px rgba(15,23,42,.22); padding: 6px; z-index: 200;
+    }
+    .hdr-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .hdr-menu-item {
+      display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+      padding: 8px 10px; border-radius: 7px; background: transparent; color: var(--text);
+      text-decoration: none; font-size: 12.5px; font-weight: 600; border: none; cursor: pointer;
+    }
+    .hdr-menu-item:hover { background: #f1f5f9; color: var(--navy); }
+    .hdr-menu-item.danger { color: var(--danger); }
+    .hdr-menu-item.danger:hover { background: var(--danger-bg); }
+    .hdr-menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }
     a.nav-link {
       color: #e2e8f0; text-decoration: none; font-size: 12px; font-weight: 600;
       padding: 6px 10px; border: 1px solid #334155; border-radius: 8px; white-space: nowrap;
@@ -91,22 +110,87 @@
       font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
 
-    /* 5 KPI Cards */
+    /* 5 KPI Cards (Interactive) */
     .kpi-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-      gap: 12px; margin-bottom: 16px;
+      gap: 11px; margin-bottom: 13px;
     }
     .kpi-card {
       background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--c1);
-      border-radius: var(--radius); padding: 12px 15px; box-shadow: var(--shadow);
+      border-radius: var(--radius); padding: 11px 14px; box-shadow: var(--shadow);
+      cursor: pointer; transition: transform .12s, box-shadow .15s, border-color .15s;
     }
+    .kpi-card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,23,42,.08); }
     .kpi-card.k-warn { border-top-color: #d97706; }
     .kpi-card.k-purple { border-top-color: var(--c2); }
     .kpi-card.k-green { border-top-color: var(--c3); }
     .kpi-card.k-teal { border-top-color: var(--c4); }
     .kpi-label { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .35px; }
-    .kpi-value { font-size: 23px; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-value { font-size: 22px; font-weight: 800; margin: 3px 0 2px; font-variant-numeric: tabular-nums; }
     .kpi-sub { font-size: 11.5px; color: var(--muted); }
+
+    /* Smart Collapsible Approval Bar */
+    .approval-compact-bar {
+      display: none; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534;
+      border-radius: var(--radius); padding: 9px 14px; margin-bottom: 13px;
+      align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow);
+    }
+    .approval-compact-bar.show { display: flex; }
+
+    /* Mobile 4-Stage Sticky Switcher */
+    .mobile-stage-tabs {
+      display: none; position: sticky; top: 0; z-index: 45;
+      background: rgba(241, 245, 249, .96); backdrop-filter: blur(6px);
+      padding: 8px 0; margin: 0 0 10px; gap: 6px; overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+    }
+    .mstage-btn {
+      flex: 1 0 auto; padding: 8px 10px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      background: #fff; color: #334155; border: 1px solid #cbd5e1; min-height: 38px;
+    }
+    .mstage-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    @media (max-width: 768px) {
+      .mobile-stage-tabs { display: flex; }
+      .kanban.mobile-tabbed .kcol { display: none; }
+      .kanban.mobile-tabbed .kcol.m-active { display: block; }
+      button, .kcard-links a { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+    }
+
+    /* Slide-Over Project Detail Side Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,.48);
+      display: none; justify-content: flex-end; z-index: 1050;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(580px, 100vw); height: 100vh; background: #fff;
+      box-shadow: -12px 0 36px rgba(15,23,42,.25);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .drawer-hdr {
+      background: var(--navy); color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      border-bottom: 3px solid var(--c2);
+    }
+    .drawer-hdr h3 { margin: 0; font-size: 15.5px; }
+    .drawer-body { padding: 16px 18px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .drawer-sec { border: 1px solid var(--border); border-radius: 10px; padding: 12px 13px; background: #fff; }
+    .drawer-sec h4 { margin: 0 0 9px; font-size: 13px; color: var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .stepper { display: flex; flex-direction: column; gap: 6px; }
+    .step-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px;
+    }
+    .step-row.done { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .step-row.current { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; font-weight: 700; }
+    .pay-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; margin-bottom: 6px; font-size: 12px;
+    }
+    .pay-row.paid { background: #f0fdf4; border-color: #bbf7d0; }
+    .pay-add-row { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 6px; margin-top: 8px; }
+    @media (max-width: 520px) { .pay-add-row { grid-template-columns: 1fr; } }
 
     /* Panel & Approval Inbox */
     section.panel {
@@ -354,65 +438,80 @@
 <body>
   <header>
     <div class="brand">
-      <h1>THIETKEVIP — Trung tâm Điều hành CRM</h1>
-      <div class="sub">Mô hình 4 Giai Đoạn Khép Kín · Dữ liệu đồng bộ trực tiếp (<span id="hdr-backend">đang tải…</span>)</div>
+      <h1>THIETKEVIP</h1>
+      <span class="pill pill-live" id="hdr-status">● TRỰC TUYẾN</span>
+      <span class="sub">CRM 4 Giai Đoạn · <span id="hdr-backend">đang tải…</span></span>
     </div>
     <div class="header-actions">
-      <span class="pill pill-live" id="hdr-status">● TRỰC TUYẾN</span>
-      <a class="nav-link" id="link-sheets" href="#" target="_blank" rel="noopener">Bảng CRM Sheets ↗</a>
-      <a class="nav-link" id="link-drive" href="#" target="_blank" rel="noopener">Thư mục Drive ↗</a>
-      <a class="nav-link" id="link-budgets" href="#" target="_blank" rel="noopener">Ngân sách hạ tầng ↗</a>
-      <button class="btn-ghost btn-sm" onclick="exportLeadsCsv()">📥 Xuất danh sách Excel (CSV)</button>
       <button class="btn-ghost btn-sm" id="btn-refresh">↻ Làm mới</button>
-      <span class="pill" id="hdr-auth-user" style="display:none;background:#1e3a5f;color:#e2e8f0;border:1px solid #334155">👤 —</span>
-      <button class="btn-ghost btn-sm" id="btn-change-pw" style="display:none" onclick="openChangePasswordModal()">🔑 Đổi mật khẩu</button>
-      <button class="btn-ghost btn-sm" id="btn-logout" style="display:none" onclick="logoutSession()">🚪 Đăng xuất</button>
+      <div class="hdr-menu-wrap">
+        <button type="button" class="btn-ghost btn-sm" onclick="toggleHeaderMenu('menu-tools', event)">⚙️ Công cụ ▾</button>
+        <div class="hdr-menu" id="menu-tools">
+          <a class="hdr-menu-item" id="link-sheets" href="#" target="_blank" rel="noopener">📊 Bảng CRM Google Sheets ↗</a>
+          <a class="hdr-menu-item" id="link-drive" href="#" target="_blank" rel="noopener">📁 Thư mục Google Drive ↗</a>
+          <a class="hdr-menu-item" id="link-budgets" href="#" target="_blank" rel="noopener">💳 Ngân sách hạ tầng GCP ↗</a>
+          <div class="hdr-menu-sep"></div>
+          <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();exportLeadsCsv()">📥 Xuất danh sách Excel (CSV)</button>
+        </div>
+      </div>
+      <div class="hdr-menu-wrap" id="hdr-account-wrap" style="display:none">
+        <button type="button" class="btn-ghost btn-sm" id="hdr-auth-user" onclick="toggleHeaderMenu('menu-account', event)">👤 Giám đốc ▾</button>
+        <div class="hdr-menu" id="menu-account">
+          <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();openChangePasswordModal()">🔑 Đổi mật khẩu quản trị</button>
+          <div class="hdr-menu-sep"></div>
+          <button type="button" class="hdr-menu-item danger" onclick="closeHeaderMenus();logoutSession()">🚪 Đăng xuất an toàn</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main>
-    <div class="banner">
-      <span><strong>Minh bạch dữ liệu:</strong> Toàn bộ số liệu đọc trực tiếp từ hệ thống thật — tách rõ <strong>Thực tế</strong> và <strong>Mô phỏng</strong>. Hệ thống không tự gửi email khách hàng hay đưa website lên chạy chính thức khi chưa có Giám đốc duyệt.</span>
-      <span class="mono" id="last-updated">Cập nhật: —</span>
-    </div>
-
-    <!-- 5 KPI Cards -->
+    <!-- 5 Interactive KPI Cards -->
     <div class="kpi-grid">
-      <div class="kpi-card k-warn">
-        <div class="kpi-label">⚡ Chờ Giám đốc phê duyệt</div>
+      <div class="kpi-card k-warn" onclick="kpiJump('approvals')" title="Bấm để mở Hộp thư Phê duyệt">
+        <div class="kpi-label">⚡ Chờ Giám đốc duyệt</div>
         <div class="kpi-value" id="kpi-pending">—</div>
-        <div class="kpi-sub">Các bước duyệt quan trọng (G1–G4)</div>
+        <div class="kpi-sub">Các bước duyệt cứng (G1–G4)</div>
       </div>
-      <div class="kpi-card">
+      <div class="kpi-card" onclick="kpiJump('s1')" title="Bấm để xem Khách hàng & Bản mẫu">
         <div class="kpi-label">GĐ1 · Khách hàng & Bản mẫu</div>
         <div class="kpi-value" id="kpi-leads">—</div>
-        <div class="kpi-sub" id="kpi-leads-sub">Khách tiềm năng · Bản xem thử · Phân tích</div>
+        <div class="kpi-sub" id="kpi-leads-sub">Khách tiềm năng · Bản xem thử</div>
       </div>
-      <div class="kpi-card k-purple">
-        <div class="kpi-label">GĐ2 · Triển khai & Báo giá</div>
+      <div class="kpi-card k-purple" onclick="kpiJump('s2')" title="Bấm để xem Dự án đang triển khai">
+        <div class="kpi-label">GĐ2 · Dự án & Hợp đồng</div>
         <div class="kpi-value" id="kpi-projects">—</div>
-        <div class="kpi-sub" id="kpi-projects-sub">Tách rõ dự án thật vs mô phỏng</div>
+        <div class="kpi-sub" id="kpi-projects-sub">Tách rõ thực tế vs mô phỏng</div>
       </div>
-      <div class="kpi-card k-green">
+      <div class="kpi-card k-green" onclick="kpiJump('s3')" title="Bấm để xem Giám sát & Bảo trì">
         <div class="kpi-label">GĐ3 · Giám sát & Bảo trì</div>
         <div class="kpi-value" id="kpi-maint">—</div>
-        <div class="kpi-sub" id="kpi-maint-sub">Hoạt động · Bảo mật · Biểu mẫu liên hệ</div>
+        <div class="kpi-sub" id="kpi-maint-sub">Hoạt động · Bảo mật · Biểu mẫu</div>
       </div>
-      <div class="kpi-card k-teal">
-        <div class="kpi-label">GĐ4 · Nâng cấp & Chi phí</div>
-        <div class="kpi-value" id="kpi-crs">—</div>
-        <div class="kpi-sub" id="kpi-cost-sub">Doanh thu thật: 0 ₫ · Chi phí hạ tầng: 0 ₫</div>
+      <div class="kpi-card k-teal" onclick="kpiJump('s4')" title="Bấm để xem Dòng tiền & Yêu cầu GĐ4">
+        <div class="kpi-label">💰 Doanh thu thật & GĐ4</div>
+        <div class="kpi-value" id="kpi-revenue">0 ₫</div>
+        <div class="kpi-sub" id="kpi-cost-sub">Công nợ: 0 ₫ · Nâng cấp mở: 0</div>
       </div>
     </div>
 
-    <!-- Approval Inbox (Gates G1-G4) -->
+    <!-- Smart Compact Approval Bar (shown when 0 pending -> Kanban rises above the fold!) -->
+    <div class="approval-compact-bar" id="approval-compact-bar">
+      <span>✅ <strong>Hộp thư Phê duyệt (G1–G4):</strong> Đã xử lý hết (0 yêu cầu đang chờ) · Hệ thống chỉ gửi email/xuất bản khi Giám đốc duyệt.</span>
+      <button type="button" class="btn-subtle btn-sm" onclick="toggleApprovalPanel(true)">📜 Xem lịch sử duyệt (<span id="compact-decided-count">0</span>)</button>
+    </div>
+
+    <!-- Approval Inbox (Auto-expanded when pending > 0) -->
     <section class="panel" id="sec-approvals">
       <div class="panel-head">
         <h2>⚡ Hộp thư Phê duyệt của Giám đốc (G1–G4)</h2>
-        <span class="pill pill-warn" id="badge-pending">0 đang chờ</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="pill pill-warn" id="badge-pending">0 đang chờ</span>
+          <button type="button" class="btn-subtle btn-sm" id="btn-collapse-approvals" style="display:none" onclick="toggleApprovalPanel(false)">▲ Thu gọn</button>
+        </div>
       </div>
       <div id="approval-list"><div class="empty">Đang tải danh sách phê duyệt…</div></div>
-      <details style="margin-top:8px">
+      <details id="decided-details" style="margin-top:8px">
         <summary style="cursor:pointer;color:var(--muted);font-weight:600;font-size:12px">Lịch sử quyết định gần đây (<span id="decided-count">0</span>)</summary>
         <div class="table-wrap" style="margin-top:8px">
           <table>
@@ -445,7 +544,16 @@
       </div>
       <div class="toolbar-right">
         <span class="pill pill-info" id="badge-adk">Trợ lý AI: —</span>
+        <span class="mono" id="last-updated" style="font-size:11px;color:var(--muted)">—</span>
       </div>
+    </div>
+
+    <!-- Sticky Mobile 4-Stage Navigation (< 768px) -->
+    <div class="mobile-stage-tabs" id="mobile-stage-tabs" role="tablist" aria-label="Chuyển nhanh 4 giai đoạn">
+      <button type="button" class="mstage-btn active" id="mtab-s1" onclick="setMobileStage('s1')">1. Mẫu (<span id="mcnt-s1">0</span>)</button>
+      <button type="button" class="mstage-btn" id="mtab-s2" onclick="setMobileStage('s2')">2. Dự án (<span id="mcnt-s2">0</span>)</button>
+      <button type="button" class="mstage-btn" id="mtab-s3" onclick="setMobileStage('s3')">3. Bảo trì (<span id="mcnt-s3">0</span>)</button>
+      <button type="button" class="mstage-btn" id="mtab-s4" onclick="setMobileStage('s4')">4. Nâng cấp (<span id="mcnt-s4">0</span>)</button>
     </div>
 
     <!-- 4-COLUMN STAGE KANBAN -->
@@ -454,9 +562,9 @@
       <span class="kcard-meta" id="kanban-filter-hint"></span>
     </div>
 
-    <div class="kanban">
+    <div class="kanban mobile-tabbed" id="kanban-board">
       <!-- Column 1: Stage 1 -->
-      <div class="kcol s1">
+      <div class="kcol s1 m-active" id="kcol-s1">
         <div class="kcol-hdr">
           <div><h3>1. Tìm khách & Bản mẫu</h3><small>Phân tích → Thiết kế mẫu → Báo cáo</small></div>
           <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s1">0</span>
@@ -496,7 +604,7 @@
       </div>
 
       <!-- Column 2: Stage 2 -->
-      <div class="kcol s2">
+      <div class="kcol s2" id="kcol-s2">
         <div class="kcol-hdr">
           <div><h3>2. Triển khai & Bàn giao</h3><small>Yêu cầu → Thiết kế → Chạy thử → Kiểm duyệt → Bàn giao</small></div>
           <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s2">0</span>
@@ -505,7 +613,7 @@
       </div>
 
       <!-- Column 3: Stage 3 -->
-      <div class="kcol s3">
+      <div class="kcol s3" id="kcol-s3">
         <div class="kcol-hdr">
           <div><h3>3. Quản lý & Bảo trì</h3><small>Hoạt động · Bảo mật · Tốc độ · Biểu mẫu · Hỗ trợ</small></div>
           <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s3">0</span>
@@ -514,7 +622,7 @@
       </div>
 
       <!-- Column 4: Stage 4 -->
-      <div class="kcol s4">
+      <div class="kcol s4" id="kcol-s4">
         <div class="kcol-hdr">
           <div><h3>4. Yêu cầu nâng cấp ↩</h3><small>Phân tích → Duyệt báo giá → Kiểm duyệt → về GĐ3</small></div>
           <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s4">0</span>
@@ -886,6 +994,11 @@
           <input id="ob-provision-ws" type="checkbox" checked />
           <span id="ob-provision-ws-lbl">Tự động tạo <strong>Kế hoạch Khởi động</strong> ngay trên CRM (xem trực tiếp, in PDF &amp; copy sang Google Docs)</span>
         </label>
+        <label class="check-row" for="ob-allow-dup" id="ob-dup-wrap" style="display:none;background:#fffbeb;border-color:#fcd34d;color:#92400e">
+          <input id="ob-allow-dup" type="checkbox" />
+          <span><strong>Cho phép tạo thêm dự án song song</strong> cho tên miền đang có dự án hoạt động</span>
+        </label>
+        <div class="inline-err" id="ob-err"></div>
       </div>
       <div class="modal-ftr">
         <button class="btn-subtle" onclick="closeModal('onboard-modal')">Hủy</button>
@@ -1053,13 +1166,14 @@
       </div>
       <div class="modal-ftr">
         <button class="btn-subtle btn-sm" id="btn-qa-change-url" style="margin-right:auto;display:none" onclick="switchQaToEditStaging()">🔧 Đổi link chạy thử</button>
+        <button class="btn-primary btn-sm" id="btn-qa-fill-ph" style="display:none" onclick="switchQaToPlaceholderEditor()">✏️ Điền nhanh thông tin khách</button>
         <button class="btn-subtle" onclick="closeModal('qa-modal')">Đóng</button>
         <button class="btn-purple" id="btn-run-qa" onclick="submitQaModal()">🧪 Bắt đầu kiểm duyệt sống</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 6: Stage 2 M7 Production Handover (replaces raw window.prompt) -->
+  <!-- MODAL 6: Stage 2 M7 Production Handover (with Live Verification) -->
   <div class="modal-backdrop" id="handover-modal" onclick="if(event.target===this)closeModal('handover-modal')">
     <div class="modal">
       <div class="modal-hdr">
@@ -1072,21 +1186,100 @@
         <input type="hidden" id="ho-project-id" />
         <div>
           <label for="ho-url">Địa chỉ website chính thức bàn giao cho khách *</label>
-          <input id="ho-url" type="url" oninput="validateHandoverUrl()" placeholder="https://tenmien.vn" />
+          <div style="display:flex;gap:8px;align-items:center;margin-top:3px">
+            <input id="ho-url" type="url" oninput="validateHandoverUrl()" placeholder="https://tenmien.vn" style="flex:1" />
+            <button type="button" class="btn-subtle btn-sm" id="btn-probe-ho" onclick="probeHandoverUrlNow()" style="white-space:nowrap;padding:8px 11px">🔍 Kiểm tra web chính</button>
+          </div>
         </div>
         <div class="inline-err" id="ho-err"></div>
+        <div class="probe-box" id="ho-probe-box"></div>
         <label class="check-row" for="ho-publish-doc" id="ho-doc-row">
           <input id="ho-publish-doc" type="checkbox" />
-          <span id="ho-doc-label">Xuất Hồ sơ Bàn giao & Hướng dẫn sử dụng lên Google Docs</span>
+          <span id="ho-doc-label">Xuất Hồ sơ Bàn giao & Hướng dẫn sử dụng</span>
+        </label>
+        <div id="ho-real-lock" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600">
+          🔒 Dự án THỰC TẾ: Hệ thống tự động kiểm tra sống đường dẫn website chính thức trước khi xác nhận bàn giao.
+        </div>
+        <label class="check-row" for="ho-skip-probe" id="ho-skip-wrap" style="display:none;background:#f5f3ff;border-color:#ddd6fe">
+          <input id="ho-skip-probe" type="checkbox" />
+          <span><strong>Bỏ qua kiểm tra sống domain chính</strong> (chỉ dành cho dự án <strong>MÔ PHỎNG</strong>)</span>
         </label>
         <div class="kcard-meta" style="background:#f0fdf4;padding:8px 10px;border-radius:8px;border:1px solid #bbf7d0;color:#166534">
-          Sau khi xác nhận, dự án sẽ hoàn thành <strong>7/7 mốc (100%)</strong> và tự động xuất hiện ở <strong>Cột 3 · Quản lý & Bảo trì</strong> để theo dõi định kỳ.
+          Sau khi xác nhận, dự án sẽ hoàn thành <strong>7/7 mốc (100%)</strong> và tự động xuất hiện ở <strong>Cột 3 · Quản lý & Bảo trì</strong>.
         </div>
       </div>
       <div class="modal-ftr">
         <button class="btn-subtle" onclick="closeModal('handover-modal')">Hủy</button>
         <button class="btn-approve" id="btn-submit-handover" onclick="submitHandoverModal()">🚀 Xác nhận bàn giao & Vào GĐ3</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 10: Quick Placeholder Editor for Custom Web Staging -->
+  <div class="modal-backdrop" id="placeholder-modal" onclick="if(event.target===this)closeModal('placeholder-modal')">
+    <div class="modal" style="max-width:620px">
+      <div class="modal-hdr">
+        <h3>✏️ Điền nhanh thông tin khách vào Bản chạy thử</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('placeholder-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ph-project-id" />
+        <div class="kcard-meta" id="ph-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+        <div class="kcard-meta">Điền thông tin thật của doanh nghiệp thay cho các chữ giữ chỗ <code>[Cần khách cung cấp]</code> bên dưới. Lưu xong có thể chạy Kiểm duyệt sống ngay để đạt 6/6!</div>
+        <div id="ph-list" style="display:flex;flex-direction:column;gap:9px"></div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('placeholder-modal')">Đóng</button>
+        <button class="btn-primary" id="btn-save-ph" onclick="submitPlaceholderEditor()">💾 Lưu nội dung thật & Kiểm tra lại</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 11: Stage 4 CR Live Completion Modal -->
+  <div class="modal-backdrop" id="cr-complete-modal" onclick="if(event.target===this)closeModal('cr-complete-modal')">
+    <div class="modal" style="max-width:520px">
+      <div class="modal-hdr">
+        <h3>✓ Nghiệm thu Yêu cầu Nâng cấp & Quay về GĐ3</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('cr-complete-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="crc-id" />
+        <div class="kcard-meta" id="crc-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+        <div>
+          <label for="crc-url">Website sẽ quét sống kiểm tra sau cập nhật *</label>
+          <input id="crc-url" type="url" placeholder="https://tenmien.vn" />
+        </div>
+        <div>
+          <label for="crc-note">Ghi chú nghiệm thu</label>
+          <input id="crc-note" type="text" value="Kiểm duyệt đạt chuẩn, đã bàn giao và quay về GĐ3 Bảo trì" />
+        </div>
+        <div id="crc-real-lock" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600">
+          🔒 Dự án THỰC TẾ: Hệ thống tự động quét sống website để chắc chắn web vẫn hoạt động ổn định sau khi chỉnh sửa.
+        </div>
+        <label class="check-row" for="crc-skip-probe" id="crc-skip-wrap" style="display:none;background:#f5f3ff;border-color:#ddd6fe">
+          <input id="crc-skip-probe" type="checkbox" />
+          <span><strong>Bỏ qua quét mạng thật</strong> (chỉ dành cho yêu cầu <strong>MÔ PHỎNG</strong>)</span>
+        </label>
+        <div class="inline-err" id="crc-err"></div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('cr-complete-modal')">Hủy</button>
+        <button class="btn-approve" id="btn-submit-crc" onclick="submitCompleteCRModal()">✓ Quét sống & Hoàn tất về GĐ3</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER SIDE DRAWER: Project 7-Step Detail + Docs + Cashflow Ledger -->
+  <div class="drawer-backdrop" id="project-drawer" onclick="if(event.target===this)closeProjectDrawer()">
+    <div class="drawer">
+      <div class="drawer-hdr">
+        <div>
+          <h3 id="drw-title">Chi tiết Dự án</h3>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:3px" id="drw-sub">—</div>
+        </div>
+        <button class="btn-ghost btn-sm" onclick="closeProjectDrawer()">✕ Đóng</button>
+      </div>
+      <div class="drawer-body" id="drw-body"></div>
     </div>
   </div>
 
@@ -1430,14 +1623,72 @@
     // State
     let __lastData = null;
     let __scopeFilter = 'all'; // all | real | sim
+    let __mobileStage = 's1';
+    let __approvalPanelForcedOpen = false;
+    let __openDrawerProjectId = null;
     let __demosById = new Map();
     let __demosByDomain = new Map();
     let __leadsById = new Map();
     let __projectsById = new Map();
     let __projectsByDomain = new Map();
+    let __crsById = new Map();
     let __selectedCardVer = {}; // domain -> pack_id
     let __refImageDataUrl = '';
     let __onboardSimTouched = false;
+
+    function toggleHeaderMenu(menuId, ev) {
+      if (ev) ev.stopPropagation();
+      const target = $(menuId);
+      const willOpen = !target.classList.contains('open');
+      closeHeaderMenus();
+      if (willOpen) target.classList.add('open');
+    }
+    function closeHeaderMenus() {
+      document.querySelectorAll('.hdr-menu.open').forEach((m) => m.classList.remove('open'));
+    }
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('.hdr-menu-wrap')) closeHeaderMenus();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        closeHeaderMenus();
+        closeProjectDrawer();
+        document.querySelectorAll('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+      }
+    });
+    function setMobileStage(stageKey) {
+      __mobileStage = stageKey;
+      ['s1', 's2', 's3', 's4'].forEach((k) => {
+        const col = $('kcol-' + k);
+        const tab = $('mtab-' + k);
+        if (col) col.classList.toggle('m-active', k === stageKey);
+        if (tab) tab.classList.toggle('active', k === stageKey);
+      });
+    }
+    function toggleApprovalPanel(open) {
+      __approvalPanelForcedOpen = Boolean(open);
+      const pendingCnt = (__lastData && __lastData.ai_operations && __lastData.ai_operations.pending_approvals || []).length;
+      const showFull = pendingCnt > 0 || __approvalPanelForcedOpen;
+      $('sec-approvals').style.display = showFull ? 'block' : 'none';
+      $('approval-compact-bar').classList.toggle('show', !showFull);
+      $('btn-collapse-approvals').style.display = (pendingCnt === 0 && __approvalPanelForcedOpen) ? 'inline-block' : 'none';
+      if (open && pendingCnt === 0) $('decided-details').open = true;
+    }
+    function kpiJump(target) {
+      if (target === 'approvals') {
+        toggleApprovalPanel(true);
+        $('sec-approvals').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      setMobileStage(target);
+      const col = $('kcol-' + target);
+      if (col) {
+        col.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        col.classList.remove('flash-highlight');
+        void col.offsetWidth;
+        col.classList.add('flash-highlight');
+      }
+    }
 
     function setScopeFilter(mode) {
       __scopeFilter = mode;
@@ -1448,6 +1699,7 @@
         el.setAttribute('aria-pressed', isOn ? 'true' : 'false');
       });
       renderFiltered();
+      if (__openDrawerProjectId) renderProjectDrawer(__openDrawerProjectId);
     }
     function onFilterChange() { renderFiltered(); }
     function clearFilters() {
@@ -1476,7 +1728,7 @@
       if (btnEl) btnEl.textContent = `✓ Phê duyệt v${d.version || 1}`;
     }
 
-    async function approveSelectedDemoVersion(approvalId) {
+    function approveSelectedDemoVersion(approvalId) {
       const sel = document.getElementById(`ver-sel-${approvalId}`);
       if (!sel) return decideApproval(approvalId, 'approved');
       const packId = sel.value;
@@ -1484,13 +1736,22 @@
       const ver = d ? (d.version || 1) : '?';
       const dom = d ? (d.company_name || d.domain) : packId;
       const noteEl = document.getElementById(`note-${approvalId}`);
-      const note = noteEl ? noteEl.value.trim() : '';
-      if (!confirm(`Xác nhận Founder PHÊ DUYỆT bản Demo v${ver} (${packId}) cho ${dom}?\n(Các phiên bản khác của cùng domain sẽ chuyển sang Đã thay thế; lịch sử duyệt bất biến.)`)) return;
-      try {
-        const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/approve`, { actor: 'founder', note });
-        showToast(`Đã PHÊ DUYỆT phiên bản v${res.version} (${res.approved_pack_id}) thành công!`, 'ok');
-        await loadDashboard();
-      } catch (err) { showToast(`Lỗi phê duyệt phiên bản: ${err.message}`, 'error'); }
+      const preNote = noteEl ? noteEl.value.trim() : '';
+      openDecisionModal({
+        title: `✓ Phê duyệt bản Demo v${ver}`,
+        desc: `Xác nhận Giám đốc PHÊ DUYỆT bản xem thử v${ver} (${packId}) cho ${dom}? Các phiên bản khác cùng tên miền sẽ chuyển sang "Đã thay thế".`,
+        confirmLabel: `✓ Phê duyệt v${ver}`,
+        confirmClass: 'btn-approve',
+        showNote: true,
+        defaultNote: preNote,
+        onConfirm: async (note) => {
+          try {
+            const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/approve`, { actor: 'founder', note });
+            showToast(`Đã PHÊ DUYỆT phiên bản v${res.version} (${res.approved_pack_id}) thành công!`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(`Lỗi phê duyệt phiên bản: ${err.message}`, 'error'); }
+        },
+      });
     }
 
     function redesignSelectedDemoVersion(approvalId) {
@@ -1523,18 +1784,29 @@
     function onCardVersionChange(domain, packId) {
       __selectedCardVer[domain] = packId;
       renderFiltered();
+      if (__openDrawerProjectId) renderProjectDrawer(__openDrawerProjectId);
     }
 
-    async function decideApproval(approvalId, decision) {
+    function decideApproval(approvalId, decision) {
       const noteEl = document.getElementById(`note-${approvalId}`);
-      const note = noteEl ? noteEl.value.trim() : '';
-      const label = decision === 'approved' ? 'PHÊ DUYỆT' : 'TỪ CHỐI';
-      if (!confirm(`Xác nhận Founder ${label} yêu cầu ${approvalId}?\n(Quyết định bất biến và tự động lan truyền trạng thái sang bản ghi liên kết.)`)) return;
-      try {
-        await apiPost(`/approvals/${encodeURIComponent(approvalId)}/decide`, { actor: 'founder', decision, note });
-        showToast(`Đã ${label} ${approvalId} thành công.`, 'ok');
-        await loadDashboard();
-      } catch (err) { showToast(`Lỗi phê duyệt: ${err.message}`, 'error'); }
+      const preNote = noteEl ? noteEl.value.trim() : '';
+      const isApprove = decision === 'approved';
+      const label = isApprove ? 'PHÊ DUYỆT' : 'TỪ CHỐI';
+      openDecisionModal({
+        title: isApprove ? `✓ Xác nhận Phê duyệt (${approvalId})` : `✕ Xác nhận Từ chối (${approvalId})`,
+        desc: `Xác nhận Giám đốc ${label} yêu cầu ${approvalId}? Quyết định sẽ được lưu bất biến và tự động cập nhật trạng thái liên kết.`,
+        confirmLabel: isApprove ? '✓ Phê duyệt ngay' : '✕ Xác nhận từ chối',
+        confirmClass: isApprove ? 'btn-approve' : 'btn-reject',
+        showNote: true,
+        defaultNote: preNote,
+        onConfirm: async (note) => {
+          try {
+            await apiPost(`/approvals/${encodeURIComponent(approvalId)}/decide`, { actor: 'founder', decision, note });
+            showToast(`Đã ${label} ${approvalId} thành công.`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(`Lỗi phê duyệt: ${err.message}`, 'error'); }
+        },
+      });
     }
 
     // --- Stage 1 Actions: Discover, Build Demo from Lead, Redesign, Outreach ---
@@ -1745,6 +2017,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const isSimAuto = looksLikeSimulation(customerName);
       $('ob-sim').checked = isSimAuto;
       $('ob-drive-url').value = '';
+      $('ob-allow-dup').checked = false;
+      $('ob-dup-wrap').style.display = 'none';
+      $('ob-err').classList.remove('show');
       const hasWsCli = Boolean(__lastData && __lastData.workspace_cli_available);
       $('ob-provision-ws').checked = !hasWsCli;
       $('ob-provision-ws-lbl').innerHTML = hasWsCli
@@ -1773,6 +2048,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const drive_folder_url = $('ob-drive-url').value.trim();
       const implementation_type = $('ob-impl-type').value || 'wordpress';
       const source_demo_pack_id = implementation_type === 'custom_web' ? ($('ob-demo-pack').value || null) : null;
+      const allow_duplicate_domain = $('ob-allow-dup').checked;
+      $('ob-err').classList.remove('show');
       const btn = $('btn-submit-onboard');
       btn.disabled = true; btn.textContent = '⏳ Đang khởi tạo…';
       try {
@@ -1786,6 +2063,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           source_demo_pack_id,
           price_vnd: Number($('ob-price').value || 0),
           is_simulation: $('ob-sim').checked,
+          allow_duplicate_domain,
           provision_workspace: provision,
           drive_folder_url,
         });
@@ -1793,7 +2071,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         showToast(`Đã khởi tạo dự án GĐ2 ${res.project.id} (7 mốc triển khai)${warnNote}!`, 'ok');
         closeModal('onboard-modal');
         await loadDashboard();
-      } catch (err) { showToast(`Lỗi khởi tạo dự án: ${err.message}`, 'error'); }
+      } catch (err) {
+        $('ob-err').textContent = err.message;
+        $('ob-err').classList.add('show');
+        if (/đang có dự án/i.test(err.message)) $('ob-dup-wrap').style.display = 'flex';
+        showToast(`Chưa thể khởi tạo dự án: ${err.message}`, 'error');
+      }
       finally { btn.disabled = false; btn.textContent = '🚀 Khởi tạo Dự án GĐ2 (7 mốc)'; }
     }
 
@@ -1997,6 +2280,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('qa-skip-wrap').style.display = p.is_simulation ? 'flex' : 'none';
       $('qa-real-lock').style.display = p.is_simulation ? 'none' : 'block';
       $('btn-qa-change-url').style.display = 'inline-block';
+      const hasPhDefect = Boolean(p.latest_qa && (p.latest_qa.defects || []).some((d) => d.id === 'QA-PLACEHOLDER-PENDING'));
+      $('btn-qa-fill-ph').style.display = (p.has_internal_html && hasPhDefect) ? 'inline-block' : 'none';
       const resBox = $('qa-result-box');
       if (p.latest_qa && p.latest_qa.release_recommendation === 'fail') {
         resBox.className = 'probe-box show fail';
@@ -2014,6 +2299,11 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const pid = $('qa-project-id').value;
       closeModal('qa-modal');
       if (pid) openStagingModal(pid);
+    }
+    function switchQaToPlaceholderEditor() {
+      const pid = $('qa-project-id').value;
+      closeModal('qa-modal');
+      if (pid) openPlaceholderModal(pid);
     }
     async function submitQaModal() {
       const projectId = $('qa-project-id').value;
@@ -2039,6 +2329,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           closeModal('qa-modal');
         } else {
           const qr = res.qa_report || {};
+          const hasPh = (qr.defects || []).some((d) => d.id === 'QA-PLACEHOLDER-PENDING');
+          $('btn-qa-fill-ph').style.display = (p && p.has_internal_html && hasPh) ? 'inline-block' : 'none';
           resBox.className = 'probe-box show fail';
           resBox.innerHTML = renderProbeSummaryHtml(
             { passed: false, checks_passed: qr.checks_passed, defects: qr.defects, summary: qr.probe_summary },
@@ -2056,7 +2348,178 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
     }
 
-    // --- Modal 6: Production Handover (M7) ---
+    // --- Modal 10: Quick Placeholder Editor (Custom Web) ---
+    async function openPlaceholderModal(projectId) {
+      const p = __projectsById.get(projectId);
+      if (!p) return;
+      $('ph-project-id').value = projectId;
+      $('ph-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
+      $('ph-list').innerHTML = '<div class="empty">⏳ Đang quét các vị trí chữ giữ chỗ…</div>';
+      $('placeholder-modal').classList.add('open');
+      try {
+        const res = await apiRequest('GET', `/projects/${encodeURIComponent(projectId)}/staging-placeholders`);
+        const items = res.items || [];
+        if (!items.length) {
+          $('ph-list').innerHTML = '<div class="probe-box show ok"><strong>✅ Tuyệt vời!</strong> Không còn vị trí <code>[Cần khách cung cấp]</code> nào trên bản chạy thử.</div>';
+          $('btn-save-ph').disabled = true;
+          return;
+        }
+        $('btn-save-ph').disabled = false;
+        $('ph-list').innerHTML = items.map((it) => `
+          <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:9px 10px">
+            <div style="font-size:11.5px;color:var(--muted);margin-bottom:4px">Vị trí #${it.index + 1}: <span>${esc(it.context_before)}</span> <strong style="color:var(--danger)">[Cần khách cung cấp]</strong> <span>${esc(it.context_after)}</span></div>
+            <input type="text" class="ph-input" data-idx="${it.index}" placeholder="Nhập thông tin thật của khách (để trống nếu giữ nguyên)…" />
+          </div>
+        `).join('');
+      } catch (err) {
+        $('ph-list').innerHTML = `<div class="inline-err show">${esc(err.message)}</div>`;
+        $('btn-save-ph').disabled = true;
+      }
+    }
+    async function submitPlaceholderEditor() {
+      const projectId = $('ph-project-id').value;
+      const inputs = [...document.querySelectorAll('#ph-list .ph-input')];
+      const replacements = inputs.map((el) => el.value.trim());
+      const btn = $('btn-save-ph');
+      btn.disabled = true; btn.textContent = '⏳ Đang cập nhật…';
+      try {
+        const res = await apiPost(`/projects/${encodeURIComponent(projectId)}/staging-content`, { replacements });
+        showToast(`Đã cập nhật ${res.replaced_count} vị trí nội dung thật (còn ${res.remaining_placeholders} chỗ giữ chỗ)!`, 'ok');
+        closeModal('placeholder-modal');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi lưu nội dung: ${err.message}`, 'error'); }
+      finally { btn.disabled = false; btn.textContent = '💾 Lưu nội dung thật & Kiểm tra lại'; }
+    }
+
+    // --- Slide-Over Project Detail Side Drawer (7-Step Stepper + Docs + Payments) ---
+    const M_LABEL_VI = {
+      M1: 'Bước 1 · Duyệt Hồ sơ yêu cầu',
+      M2: 'Bước 2 · Lập phương án trải nghiệm',
+      M3: 'Bước 3 · Chốt giao diện thiết kế',
+      M4: 'Bước 4 · Dựng & gắn bản chạy thử',
+      M5: 'Bước 5 · Kiểm duyệt chất lượng sống',
+      M6: 'Bước 6 · Giám đốc duyệt xuất bản',
+      M7: 'Bước 7 · Bàn giao & kích hoạt bảo trì',
+    };
+    function openProjectDrawer(projectId) {
+      __openDrawerProjectId = projectId;
+      renderProjectDrawer(projectId);
+      $('project-drawer').classList.add('open');
+    }
+    function closeProjectDrawer() {
+      __openDrawerProjectId = null;
+      $('project-drawer').classList.remove('open');
+    }
+    function renderProjectDrawer(projectId) {
+      const p = __projectsById.get(projectId);
+      if (!p) return closeProjectDrawer();
+      const isCustom = p.implementation_type === 'custom_web';
+      const cleanCust = p.customer_name.replace(/^\[SIMULATION\]\s*/i, '');
+      $('drw-title').textContent = `${normDomain(p.domain)} — ${cleanCust}`;
+      $('drw-sub').innerHTML = `${esc(p.id)} · HĐ ${esc(p.contract_id || '—')} · ${esc(p.package_code)} (${fmtVnd(p.price_vnd)}) · ${isCustom ? '⚡ Website tự phát triển' : '🧩 WordPress'} · ${p.is_simulation ? 'MÔ PHỎNG' : 'THỰC TẾ'}`;
+
+      const ms = p.milestones || [];
+      let foundCurrent = false;
+      const stepperHtml = ms.map((m) => {
+        const done = m.status === 'done' || (m.code === 'M6' && p.production_approved);
+        let cls = '';
+        if (done) cls = 'done';
+        else if (!foundCurrent) { cls = 'current'; foundCurrent = true; }
+        let act = '';
+        if (cls === 'current' && p.stage !== 'maintenance' && p.stage !== 'closed') {
+          if (m.code === 'M1') act = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','brief')">✓ Duyệt Bước 1</button>`;
+          else if (m.code === 'M2' || m.code === 'M3') {
+            act = p.stage === 'ux'
+              ? `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập giao diện</button>`
+              : `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','freeze')">🔒 Chốt thiết kế</button>`;
+          } else if (m.code === 'M4') act = `<button class="btn-purple btn-sm" onclick="openStagingModal('${esc(p.id)}')">🏗 Gắn chạy thử</button>`;
+          else if (m.code === 'M5') act = `<button class="btn-purple btn-sm" onclick="openQaModal('${esc(p.id)}')">🧪 Kiểm duyệt sống</button>`;
+          else if (m.code === 'M6') act = `<button class="btn-subtle btn-sm" onclick="closeProjectDrawer();focusApprovalInbox('${esc(p.prod_deploy_approval_id || '')}')">⚡ Mở phiếu duyệt</button>`;
+          else if (m.code === 'M7') act = `<button class="btn-approve btn-sm" onclick="openHandoverModal('${esc(p.id)}')">🚀 Bàn giao</button>`;
+        }
+        const icon = done ? '✅' : (cls === 'current' ? '👉' : '○');
+        return `<div class="step-row ${cls}"><span>${icon} ${esc(M_LABEL_VI[m.code] || m.name)}</span><span>${act || (done ? shortTime(m.completed_at) : 'Chờ')}</span></div>`;
+      }).join('');
+
+      const docsLinks = [
+        p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">📋 Kế hoạch Khởi động ↗</a>` : '',
+        p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">🎨 Bản chốt Giao diện ↗</a>` : '',
+        p.staging_url ? `<a href="${esc(p.staging_url)}" target="_blank" rel="noopener">🌐 Mở Bản chạy thử ↗</a>` : '',
+        p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">📘 Hồ sơ Bàn giao ↗</a>` : '',
+        p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">📁 Thư mục Drive ↗</a>` : '',
+      ].filter(Boolean).join('');
+
+      const customTools = p.has_internal_html ? `
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn-primary btn-sm" onclick="openPlaceholderModal('${esc(p.id)}')">✏️ Điền nhanh thông tin khách</button>
+          <a href="/projects/${encodeURIComponent(p.id)}/export-html" class="btn-subtle btn-sm" style="text-decoration:none;padding:5px 10px;border-radius:7px;font-weight:700">📦 Tải gói HTML bàn giao</a>
+        </div>` : '';
+
+      const lqa = p.latest_qa;
+      const qaHtml = lqa
+        ? `<div class="probe-box show ${lqa.release_recommendation === 'pass' ? 'ok' : 'fail'}">${renderProbeSummaryHtml({ passed: lqa.release_recommendation === 'pass', checks_passed: lqa.checks_passed, defects: lqa.defects, summary: lqa.probe_summary }, `Kiểm duyệt vòng ${p.qa_rounds}`)}</div>`
+        : '<div class="empty">Chưa chạy vòng kiểm duyệt chất lượng nào.</div>';
+
+      const pays = p.payments || [];
+      const paysHtml = pays.length ? pays.map((pay) => {
+        const isPaid = pay.status === 'paid';
+        return `<div class="pay-row ${isPaid ? 'paid' : ''}">
+          <div>
+            <strong>${esc(pay.label)}</strong>
+            <div class="kcard-meta">${fmtVnd(pay.amount_vnd)} · ${isPaid ? `✅ Đã thu (${shortTime(pay.paid_at)})` : '⏳ Chưa thu'}${pay.method ? ` · ${esc(pay.method)}` : ''}</div>
+          </div>
+          <button class="${isPaid ? 'btn-subtle' : 'btn-approve'} btn-sm" onclick="togglePaymentStatus('${esc(p.id)}','${esc(pay.id)}','${isPaid ? 'pending' : 'paid'}')">${isPaid ? '↩ Hoàn chưa thu' : '✓ Đánh dấu đã thu'}</button>
+        </div>`;
+      }).join('') : '<div class="empty">Chưa có đợt thanh toán nào.</div>';
+
+      $('drw-body').innerHTML = `
+        <div class="drawer-sec">
+          <h4><span>🗺 Lộ trình triển khai 7 bước</span><span class="pill pill-info">${p.milestones_done}/${p.milestones_total} mốc</span></h4>
+          <div class="stepper">${stepperHtml}</div>
+        </div>
+        <div class="drawer-sec">
+          <h4><span>📂 Tài liệu & Công cụ dự án</span>${p.staging_ready && !p.qa_passed ? `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi bản chạy thử</button>` : ''}</h4>
+          <div class="kcard-links" style="margin-top:0">${docsLinks || '<span class="empty">Chưa có tài liệu</span>'}</div>
+          ${customTools}
+        </div>
+        <div class="drawer-sec">
+          <h4><span>🧪 Kết quả Kiểm duyệt gần nhất</span><button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}');closeProjectDrawer()">+ Yêu cầu GĐ4</button></h4>
+          ${qaHtml}
+        </div>
+        <div class="drawer-sec">
+          <h4><span>💰 Sổ Thanh toán & Công nợ</span><span><strong style="color:var(--ok)">${fmtVnd(p.paid_vnd || 0)}</strong> / ${fmtVnd((p.paid_vnd || 0) + (p.outstanding_vnd || 0))}</span></h4>
+          ${p.is_simulation ? '<div class="kcard-meta" style="margin-bottom:6px;color:#6d28d9">Dự án MÔ PHỎNG — thanh toán thử nghiệm sẽ KHÔNG cộng vào doanh thu thật.</div>' : ''}
+          ${paysHtml}
+          <div class="pay-add-row">
+            <input type="text" id="drw-pay-label" placeholder="VD: Phí bảo trì tháng 01/2027" />
+            <input type="number" id="drw-pay-amount" step="100000" min="0" placeholder="Số tiền (VNĐ)" value="1000000" />
+            <button class="btn-primary btn-sm" onclick="addProjectPayment('${esc(p.id)}')">+ Thêm đợt thu</button>
+          </div>
+        </div>
+      `;
+    }
+    async function togglePaymentStatus(projectId, paymentId, nextStatus) {
+      try {
+        await apiPatch(`/projects/${encodeURIComponent(projectId)}/payments/${encodeURIComponent(paymentId)}`, {
+          status: nextStatus,
+          method: nextStatus === 'paid' ? 'Chuyển khoản ngân hàng' : '',
+        });
+        showToast(nextStatus === 'paid' ? 'Đã ghi nhận thu tiền thành công!' : 'Đã chuyển về trạng thái chưa thu.', 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi cập nhật thanh toán: ${err.message}`, 'error'); }
+    }
+    async function addProjectPayment(projectId) {
+      const label = ($('drw-pay-label').value || '').trim();
+      const amount_vnd = Number($('drw-pay-amount').value || 0);
+      if (label.length < 2 || amount_vnd <= 0) return showToast('Nhập tên đợt thu và số tiền > 0 ₫.', 'error');
+      try {
+        await apiPost(`/projects/${encodeURIComponent(projectId)}/payments`, { label, amount_vnd, status: 'pending' });
+        showToast(`Đã thêm đợt thu "${label}" (${fmtVnd(amount_vnd)})!`, 'ok');
+        await loadDashboard();
+      } catch (err) { showToast(`Lỗi thêm đợt thu: ${err.message}`, 'error'); }
+    }
+
+    // --- Modal 6: Production Handover (M7 + Live Domain Check) ---
     function openHandoverModal(projectId) {
       const p = __projectsById.get(projectId);
       if (!p) return;
@@ -2073,6 +2536,11 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('ho-doc-label').textContent = hasDriveAndCli
         ? 'Tự động xuất Hồ sơ Bàn giao & Hướng dẫn sử dụng lên Google Docs (trong thư mục Drive dự án)'
         : 'Tự động tạo Hồ sơ Bàn giao & Hướng dẫn sử dụng trên CRM (xem trực tiếp, in PDF & copy sang Google Docs)';
+      $('ho-skip-probe').checked = false;
+      $('ho-skip-wrap').style.display = p.is_simulation ? 'flex' : 'none';
+      $('ho-real-lock').style.display = p.is_simulation ? 'none' : 'block';
+      $('ho-probe-box').className = 'probe-box';
+      $('ho-probe-box').innerHTML = '';
       validateHandoverUrl();
       $('handover-modal').classList.add('open');
       $('ho-url').focus();
@@ -2086,27 +2554,60 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('btn-submit-handover').disabled = !ok;
       return ok;
     }
+    async function probeHandoverUrlNow() {
+      if (!validateHandoverUrl()) return;
+      const p = __projectsById.get($('ho-project-id').value);
+      const btn = $('btn-probe-ho');
+      const box = $('ho-probe-box');
+      btn.disabled = true; btn.textContent = '⏳ Đang quét…';
+      box.className = 'probe-box show';
+      box.textContent = '⏳ Đang kiểm tra kết nối sống website chính thức…';
+      try {
+        const res = await apiPost('/workflows/wf08/probe-staging', {
+          staging_url: $('ho-url').value.trim(),
+          implementation_type: (p && p.implementation_type) || 'wordpress',
+        });
+        const sum = res.summary || {};
+        const reachable = !sum.error && sum.http_status >= 200 && sum.http_status < 400;
+        box.className = `probe-box show ${reachable ? 'ok' : 'fail'}`;
+        box.innerHTML = reachable
+          ? `<strong>✅ Website chính thức đang hoạt động!</strong> HTTP ${sum.http_status} · ${sum.latency_ms ?? '—'} ms · HTTPS ${sum.ssl_valid ? '✓' : '—'}`
+          : `<strong>❌ Không truy cập được website chính:</strong> ${esc(sum.error || ('HTTP ' + sum.http_status))}`;
+      } catch (err) {
+        box.className = 'probe-box show fail';
+        box.textContent = `Lỗi kiểm tra: ${err.message}`;
+      } finally {
+        btn.disabled = false; btn.textContent = '🔍 Kiểm tra web chính';
+      }
+    }
     async function submitHandoverModal() {
       if (!validateHandoverUrl()) return;
       const projectId = $('ho-project-id').value;
       const p = __projectsById.get(projectId);
       const publishDoc = $('ho-publish-doc').checked && !$('ho-publish-doc').disabled;
+      const skipProbe = Boolean(p && p.is_simulation && $('ho-skip-probe').checked);
       const btn = $('btn-submit-handover');
-      btn.disabled = true; btn.textContent = publishDoc ? '⏳ Đang xuất Hồ sơ Bàn giao…' : '⏳ Đang hoàn tất bàn giao…';
+      btn.disabled = true; btn.textContent = skipProbe ? '⏳ Đang hoàn tất bàn giao…' : '⏳ Đang kiểm tra web chính & bàn giao…';
       try {
         await apiPost(`/projects/${encodeURIComponent(projectId)}/handover`, {
           actor: 'A10',
           production_url: $('ho-url').value.trim(),
           publish_doc: publishDoc,
+          skip_live_probe: skipProbe,
         });
         showToast(`Đã bàn giao ${p ? p.domain : projectId} → chuyển sang GĐ3 Quản lý & Bảo trì!`, 'ok');
         closeModal('handover-modal');
         await loadDashboard();
-      } catch (err) { showToast(`Chưa thể bàn giao: ${err.message}`, 'error'); }
+      } catch (err) {
+        $('ho-probe-box').className = 'probe-box show fail';
+        $('ho-probe-box').textContent = err.message;
+        showToast(`Chưa thể bàn giao: ${err.message}`, 'error');
+      }
       finally { btn.disabled = false; btn.textContent = '🚀 Xác nhận bàn giao & Vào GĐ3'; }
     }
 
     function focusApprovalInbox(approvalId) {
+      toggleApprovalPanel(true);
       const sec = $('sec-approvals');
       if (sec) {
         sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2126,39 +2627,83 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       if (step === 'staging') return openStagingModal(projectId);
       if (step === 'qa') return openQaModal(projectId);
       if (step === 'handover') return openHandoverModal(projectId);
-      try {
-        if (step === 'brief') {
-          if (!confirm(`Xác nhận duyệt Hồ sơ yêu cầu (Bước 1) cho dự án ${p.domain}?`)) return;
-          await apiPost(`/projects/${encodeURIComponent(projectId)}/brief-approve`, { actor: 'founder', note: 'Duyệt Hồ sơ yêu cầu từ CRM' });
-          showToast(`Đã duyệt Hồ sơ yêu cầu (Bước 1) cho ${p.domain}.`, 'ok');
-        } else if (step === 'uxui') {
+      if (step === 'brief') {
+        return openDecisionModal({
+          title: `✓ Duyệt Hồ sơ yêu cầu (Bước 1)`,
+          desc: `Xác nhận duyệt Hồ sơ yêu cầu cho dự án ${p.domain} để mở khóa bước thiết kế giao diện?`,
+          confirmLabel: '✓ Duyệt Bước 1',
+          confirmClass: 'btn-purple',
+          showNote: true,
+          defaultNote: 'Duyệt Hồ sơ yêu cầu từ CRM',
+          onConfirm: async (note) => {
+            try {
+              await apiPost(`/projects/${encodeURIComponent(projectId)}/brief-approve`, { actor: 'founder', note });
+              showToast(`Đã duyệt Hồ sơ yêu cầu (Bước 1) cho ${p.domain}.`, 'ok');
+              await loadDashboard();
+            } catch (err) { showToast(`Chưa thể chuyển bước: ${err.message}`, 'error'); }
+          },
+        });
+      }
+      if (step === 'uxui') {
+        try {
           await apiPost(`/workflows/wf07/ux-ui/${encodeURIComponent(projectId)}`, { publish_doc: false });
           showToast(`Đã hoàn tất phương án giao diện cho ${p.domain}.`, 'ok');
-        } else if (step === 'freeze') {
-          if (!confirm(`Chốt giao diện thiết kế (Bước 2–3) cho ${p.domain} để chuyển sang dựng bản chạy thử?`)) return;
-          await apiPost(`/projects/${encodeURIComponent(projectId)}/design-freeze`, { actor: 'founder', note: 'Chốt giao diện từ CRM' });
-          showToast(`Đã chốt giao diện thiết kế cho ${p.domain}.`, 'ok');
-        }
-        await loadDashboard();
-      } catch (err) { showToast(`Chưa thể chuyển bước: ${err.message}`, 'error'); }
+          await loadDashboard();
+        } catch (err) { showToast(`Chưa thể chuyển bước: ${err.message}`, 'error'); }
+        return;
+      }
+      if (step === 'freeze') {
+        return openDecisionModal({
+          title: `🔒 Chốt giao diện thiết kế (Bước 2–3)`,
+          desc: `Xác nhận chốt giao diện thiết kế cho ${p.domain} để chuyển sang dựng bản chạy thử (Bước 4)?`,
+          confirmLabel: '🔒 Chốt giao diện',
+          confirmClass: 'btn-purple',
+          showNote: true,
+          defaultNote: 'Chốt giao diện từ CRM',
+          onConfirm: async (note) => {
+            try {
+              await apiPost(`/projects/${encodeURIComponent(projectId)}/design-freeze`, { actor: 'founder', note });
+              showToast(`Đã chốt giao diện thiết kế cho ${p.domain}.`, 'ok');
+              await loadDashboard();
+            } catch (err) { showToast(`Chưa thể chuyển bước: ${err.message}`, 'error'); }
+          },
+        });
+      }
     }
 
     // --- Audit, Proposal, Maintenance & CR Actions ---
-    async function approveAudit(auditId) {
-      if (!confirm(`Duyệt báo cáo phân tích ${auditId} để mở khóa tạo Đề xuất báo giá?`)) return;
-      try {
-        await apiPost(`/audits/${encodeURIComponent(auditId)}/approve`, { actor: 'founder', note: 'Duyệt từ Trung tâm Điều hành' });
-        showToast(`Đã duyệt báo cáo phân tích ${auditId}.`, 'ok');
-        await loadDashboard();
-      } catch (err) { showToast(err.message, 'error'); }
+    function approveAudit(auditId) {
+      openDecisionModal({
+        title: `✓ Duyệt báo cáo phân tích`,
+        desc: `Xác nhận duyệt báo cáo phân tích ${auditId} để mở khóa tạo Đề xuất báo giá?`,
+        confirmLabel: '✓ Duyệt phân tích',
+        confirmClass: 'btn-primary',
+        showNote: true,
+        defaultNote: 'Duyệt từ Trung tâm Điều hành',
+        onConfirm: async (note) => {
+          try {
+            await apiPost(`/audits/${encodeURIComponent(auditId)}/approve`, { actor: 'founder', note });
+            showToast(`Đã duyệt báo cáo phân tích ${auditId}.`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(err.message, 'error'); }
+        },
+      });
     }
-    async function generateProposal(auditId) {
-      if (!confirm(`Tạo bản nháp Đề xuất báo giá cho báo cáo phân tích ${auditId}?`)) return;
-      try {
-        const d = await apiPost('/workflows/wf04/proposal', { audit_id: auditId, publish_workspace: false });
-        showToast(d.deduplicated ? `Đề xuất báo giá cho ${auditId} đã tồn tại.` : `Đã tạo Đề xuất ${d.proposal.id} & gửi lên Hộp thư Phê duyệt.`, 'ok');
-        await loadDashboard();
-      } catch (err) { showToast(err.message, 'error'); }
+    function generateProposal(auditId) {
+      openDecisionModal({
+        title: `📄 Tạo Đề xuất báo giá`,
+        desc: `Tạo bản nháp Đề xuất báo giá từ báo cáo phân tích ${auditId} và gửi lên Hộp thư Phê duyệt?`,
+        confirmLabel: '📄 Tạo đề xuất báo giá',
+        confirmClass: 'btn-primary',
+        showNote: false,
+        onConfirm: async () => {
+          try {
+            const d = await apiPost('/workflows/wf04/proposal', { audit_id: auditId, publish_workspace: false });
+            showToast(d.deduplicated ? `Đề xuất báo giá cho ${auditId} đã tồn tại.` : `Đã tạo Đề xuất ${d.proposal.id} & gửi lên Hộp thư Phê duyệt.`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(err.message, 'error'); }
+        },
+      });
     }
     async function runMaintCheck(projectId, url) {
       showToast(`Đang quét sống ${url}…`, 'ok');
@@ -2212,15 +2757,44 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         await loadDashboard();
       } catch (err) { showToast(err.message, 'error'); }
     }
-    async function completeCR(crId) {
-      if (!confirm(`Xác nhận đã kiểm duyệt chất lượng đạt chuẩn và bàn giao ${crId} → quay về GĐ3 Bảo trì?`)) return;
+    function completeCR(crId) {
+      const c = __crsById.get(crId);
+      $('crc-id').value = crId;
+      $('crc-info').textContent = c ? `${c.id} · ${normDomain(c.domain)} — ${c.request_summary}` : crId;
+      $('crc-url').value = c ? `https://${normDomain(c.domain)}` : '';
+      $('crc-note').value = 'Kiểm duyệt đạt chuẩn, đã bàn giao và quay về GĐ3 Bảo trì';
+      $('crc-skip-probe').checked = false;
+      const isSim = Boolean(c && c.is_simulation);
+      $('crc-skip-wrap').style.display = isSim ? 'flex' : 'none';
+      $('crc-real-lock').style.display = isSim ? 'none' : 'block';
+      $('crc-err').classList.remove('show');
+      $('cr-complete-modal').classList.add('open');
+    }
+    async function submitCompleteCRModal() {
+      const crId = $('crc-id').value;
+      const c = __crsById.get(crId);
+      const skipProbe = Boolean(c && c.is_simulation && $('crc-skip-probe').checked);
+      const btn = $('btn-submit-crc');
+      btn.disabled = true; btn.textContent = skipProbe ? '⏳ Đang hoàn tất…' : '⏳ Đang quét sống website…';
+      $('crc-err').classList.remove('show');
       try {
         await apiPost(`/stage4/change-requests/${encodeURIComponent(crId)}/complete`, {
-          qa_actor: 'A09', qa_passed: true, handover_note: 'Kiểm duyệt đạt chuẩn, bàn giao & quay về GĐ3 Bảo trì',
+          qa_actor: 'A09',
+          qa_passed: true,
+          handover_note: $('crc-note').value.trim() || 'Kiểm duyệt đạt chuẩn, bàn giao & quay về GĐ3 Bảo trì',
+          verify_url: $('crc-url').value.trim(),
+          skip_live_probe: skipProbe,
         });
-        showToast(`Hoàn tất ${crId} — đã quay về GĐ3 Bảo trì!`, 'ok');
+        showToast(`Hoàn tất ${crId} — đã quét sống ổn định & quay về GĐ3 Bảo trì!`, 'ok');
+        closeModal('cr-complete-modal');
         await loadDashboard();
-      } catch (err) { showToast(err.message, 'error'); }
+      } catch (err) {
+        $('crc-err').textContent = err.message;
+        $('crc-err').classList.add('show');
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '✓ Quét sống & Hoàn tất về GĐ3';
+      }
     }
     function openCRFormFor(projectId) {
       const det = $('cr-form-details');
@@ -2391,12 +2965,18 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         btn.disabled = false; btn.textContent = '🔑 Cập nhật mật khẩu';
       }
     }
-    async function logoutSession() {
-      if (!confirm('Đăng xuất khỏi Trung tâm Điều hành CRM trên thiết bị này?')) return;
-      try {
-        await apiPost('/auth/logout', {});
-      } catch {}
-      window.location.replace('/login?logged_out=1');
+    function logoutSession() {
+      openDecisionModal({
+        title: '🚪 Đăng xuất tài khoản Giám đốc',
+        desc: 'Anh muốn đăng xuất khỏi Trung tâm Điều hành CRM trên thiết bị này?',
+        confirmLabel: '🚪 Đăng xuất ngay',
+        confirmClass: 'btn-reject',
+        showNote: false,
+        onConfirm: async () => {
+          try { await apiPost('/auth/logout', {}); } catch {}
+          window.location.replace('/login?logged_out=1');
+        },
+      });
     }
 
     // --- Main Render ---
@@ -2404,12 +2984,10 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       __lastData = d;
       $('hdr-backend').textContent = `${d.storage_backend} · v${d.version}`;
       if (d.auth_enabled) {
-        $('hdr-auth-user').style.display = 'inline-flex';
-        $('hdr-auth-user').textContent = `👤 ${d.founder_email || 'Giám đốc'}`;
-        $('btn-change-pw').style.display = 'inline-block';
-        $('btn-logout').style.display = 'inline-block';
+        $('hdr-account-wrap').style.display = 'block';
+        $('hdr-auth-user').textContent = `👤 ${d.founder_email || 'Giám đốc'} ▾`;
       }
-      $('last-updated').textContent = `Cập nhật: ${shortTime(d.generated_at)}`;
+      $('last-updated').textContent = `Cập nhật ${shortTime(d.generated_at)}`;
       $('link-sheets').href = d.workspace_links.crm_sheets;
       $('link-drive').href = d.workspace_links.drive_root;
       $('link-budgets').href = d.workspace_links.gcp_budgets;
@@ -2430,6 +3008,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       __demosById = new Map(demos.map((x) => [x.id, x]));
       __leadsById = new Map(leads.map((l) => [l.id, l]));
       __projectsById = new Map(projects.map((p) => [p.id, p]));
+      __crsById = new Map(crs.map((c) => [c.id, c]));
       __projectsByDomain = new Map();
       for (const p of [...projects].sort((a, b) => (a.is_simulation === b.is_simulation ? 0 : (a.is_simulation ? 1 : -1)))) {
         const dk = normDomain(p.domain);
@@ -2450,9 +3029,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('kpi-pending').textContent = pending.length;
       $('badge-pending').textContent = `${pending.length} đang chờ`;
       $('kpi-leads').textContent = `${leads.length} / ${__demosByDomain.size}`;
-      $('kpi-leads-sub').textContent = `${leads.length} khách · ${demos.length} bản mẫu (${__demosByDomain.size} website)${dueLeads ? ` · ⏰ ${dueLeads} đến hạn` : ''}`;
+      $('kpi-leads-sub').textContent = `${leads.length} khách · ${demos.length} bản mẫu${dueLeads ? ` · ⏰ ${dueLeads} đến hạn` : ''}`;
       $('kpi-projects').textContent = `${d.business.active_projects}`;
-      $('kpi-projects-sub').textContent = `Thật: ${d.business.active_projects} · Mô phỏng: ${d.business.simulation_projects || 0} · Báo giá: ${fmtVnd(d.business.pipeline_value_vnd || 0)}`;
+      $('kpi-projects-sub').textContent = `Thật: ${d.business.active_projects} (${fmtVnd(d.business.contracted_value_vnd || 0)}) · Mô phỏng: ${d.business.simulation_projects || 0}`;
 
       const latestByDom = new Map();
       for (const m of maint) {
@@ -2463,11 +3042,15 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const okMaint = uniqueMaint.filter((m) => m.status === 'ok').length;
       const minSsl = uniqueMaint.map((m) => m.ssl_days_remaining).filter((x) => typeof x === 'number');
       $('kpi-maint').textContent = `${okMaint}/${uniqueMaint.length}`;
-      $('kpi-maint-sub').textContent = minSsl.length ? `Ổn định · Bảo mật ngắn nhất: ${Math.min(...minSsl)} ngày` : 'Chưa có lượt quét';
+      $('kpi-maint-sub').textContent = minSsl.length ? `Ổn định · SSL ngắn nhất: ${Math.min(...minSsl)} ngày` : 'Chưa có lượt quét';
 
       const openCrs = crs.filter((c) => !['done', 'cancelled', 'rejected'].includes(c.status)).length;
-      $('kpi-crs').textContent = openCrs;
-      $('kpi-cost-sub').textContent = `Doanh thu thật: ${fmtVnd(d.business.revenue_vnd)} · Chi phí hạ tầng: ${fmtVnd(d.financial.gcp_spend_recorded_vnd + d.financial.gemini_spend_recorded_vnd)}`;
+      $('kpi-revenue').textContent = fmtVnd(d.business.revenue_vnd || 0);
+      $('kpi-cost-sub').textContent = `Công nợ thật: ${fmtVnd(d.business.outstanding_payments_vnd || 0)} · Nâng cấp mở: ${openCrs}`;
+
+      const decided = d.ai_operations.decided_approvals || [];
+      $('compact-decided-count').textContent = decided.length;
+      toggleApprovalPanel(__approvalPanelForcedOpen);
 
       // Approval Inbox (with Demo Version Picker & Non-Tech Labels)
       const demoByApr = new Map(demos.map((x) => [x.approval_id, x]));
@@ -2516,7 +3099,6 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         </div>`;
       }).join('') : '<div class="empty">✓ Không có yêu cầu nào đang chờ Giám đốc phê duyệt.</div>';
 
-      const decided = d.ai_operations.decided_approvals || [];
       $('decided-count').textContent = decided.length;
       $('decided-body').innerHTML = decided.length
         ? decided.map((a) => `<tr><td class="mono">${esc(a.approval_id)}</td><td>${esc(actionLabel(a.action_type))}</td><td>${statusPill(a.status)}</td><td>${esc(actorLabel(a.decided_by || ''))}</td><td>${esc(a.note || '—')}</td><td class="mono nowrap">${shortTime(a.decided_at)}</td></tr>`).join('')
@@ -2532,6 +3114,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       updateCRQuotePreview();
 
       renderFiltered();
+      if (__openDrawerProjectId) renderProjectDrawer(__openDrawerProjectId);
     }
 
     function renderFiltered() {
@@ -2640,6 +3223,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       });
 
       $('cnt-s1').textContent = demoGroups.length + leads.length;
+      $('mcnt-s1').textContent = demoGroups.length + leads.length;
       const s1Blocks = [];
       if (groupedDemoCards.length) {
         s1Blocks.push(`<div class="section-divider"><span>Bản Demo thiết kế (${groupedDemoCards.length} doanh nghiệp)</span></div>`, ...groupedDemoCards);
@@ -2649,8 +3233,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
       $('col-s1-cards').innerHTML = s1Blocks.join('') || '<div class="empty">Không có Demo hoặc Lead phù hợp bộ lọc.</div>';
 
-      // --- KANBAN COL 2: Stage 2 (Projects with Dual-Platform & Live QA Feedback) ---
+      // --- KANBAN COL 2: Stage 2 (Clean Single-CTA Cards + Slide-Over 7-Step Drawer) ---
       $('cnt-s2').textContent = projects.length;
+      $('mcnt-s2').textContent = projects.length;
       $('col-s2-cards').innerHTML = projects.length ? projects.map((p) => {
         const pct = p.milestones_total ? Math.round((p.milestones_done / p.milestones_total) * 100) : 0;
         const simTag = p.is_simulation ? '<span class="pill pill-purple">MÔ PHỎNG</span>' : '<span class="pill pill-ok">THỰC TẾ</span>';
@@ -2662,16 +3247,16 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         let nextActionBtn = '';
         let secondaryBtn = '';
         if (p.stage !== 'maintenance' && p.stage !== 'closed') {
-          if (!p.brief_approved) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','brief')">✓ Duyệt Yêu cầu (Bước 1)</button>`;
-          else if (p.stage === 'ux') nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập phương án giao diện</button>`;
-          else if (!p.design_frozen) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','freeze')">🔒 Chốt giao diện thiết kế</button>`;
-          else if (!p.staging_ready) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','staging')">🏗 ${isCustom ? 'Dựng / Gắn bản chạy thử' : 'Gắn link bản chạy thử'}</button>`;
+          if (!p.brief_approved) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','brief')">✓ Duyệt Bước 1</button>`;
+          else if (p.stage === 'ux') nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập giao diện</button>`;
+          else if (!p.design_frozen) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','freeze')">🔒 Chốt thiết kế</button>`;
+          else if (!p.staging_ready) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','staging')">🏗 ${isCustom ? 'Dựng chạy thử' : 'Gắn chạy thử'}</button>`;
           else if (!p.qa_passed) {
-            const qaBtnText = (lqa && lqa.release_recommendation === 'fail') ? '🧪 Kiểm duyệt lại' : '🧪 Chạy kiểm duyệt sống';
+            const qaBtnText = (lqa && lqa.release_recommendation === 'fail') ? '🧪 Kiểm duyệt lại' : '🧪 Kiểm duyệt sống';
             nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','qa')">${qaBtnText}</button>`;
-            secondaryBtn = `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi bản chạy thử</button>`;
+            secondaryBtn = `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi link</button>`;
           }
-          else if (!p.production_approved) nextActionBtn = `<button class="btn-subtle btn-sm" style="border-color:#f59e0b;background:#fffbeb;color:#b45309" onclick="focusApprovalInbox('${esc(p.prod_deploy_approval_id || '')}')">⏳ Chờ Giám đốc duyệt xuất bản ↑</button>`;
+          else if (!p.production_approved) nextActionBtn = `<button class="btn-subtle btn-sm" style="border-color:#f59e0b;background:#fffbeb;color:#b45309" onclick="focusApprovalInbox('${esc(p.prod_deploy_approval_id || '')}')">⏳ Chờ duyệt xuất bản ↑</button>`;
           else nextActionBtn = `<button class="btn-approve btn-sm" onclick="advanceProjectStage('${esc(p.id)}','handover')">🚀 Bàn giao & Vào GĐ3</button>`;
         }
         let qaBoxHtml = '';
@@ -2684,36 +3269,33 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           } else if (lqa.release_recommendation === 'pass') {
             const sum = lqa.probe_summary || {};
             const modeTxt = lqa.probe_mode === 'skipped_simulation'
-              ? 'Chế độ mô phỏng · bỏ qua quét mạng'
+              ? 'Mô phỏng · bỏ qua quét mạng'
               : (lqa.probe_mode === 'crm_internal_html'
-                  ? `Quét sống bản chạy thử CRM · HTTP 200 (${(lqa.checks_passed || []).length} tiêu chí)`
-                  : `Quét sống ĐẠT · HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms`);
+                  ? `Quét sống CRM · HTTP 200`
+                  : `Quét sống HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms`);
             qaBoxHtml = `<div class="qa-card-box ok"><strong>✓ Kiểm duyệt ĐẠT:</strong> ${esc(modeTxt)}</div>`;
           }
         }
+        const totalPay = (p.paid_vnd || 0) + (p.outstanding_vnd || 0);
+        const payMeta = totalPay > 0
+          ? `💰 Đã thu <strong>${fmtVnd(p.paid_vnd || 0)}</strong> / ${fmtVnd(totalPay)}`
+          : `${esc(p.package_code)} (${fmtVnd(p.price_vnd)})`;
         return `<div class="kcard" style="border-left:3.5px solid var(--c2)">
-          <div class="kcard-title"><span>${esc(normDomain(p.domain))}</span><span style="display:flex;gap:4px;align-items:center">${implTag}${simTag}</span></div>
-          <div class="kcard-meta">${esc(p.customer_name.replace(/^\[SIMULATION\]\s*/i, ''))} · ${esc(p.package_code)} (${fmtVnd(p.price_vnd)})</div>
+          <div class="kcard-title">
+            <a href="javascript:void(0)" onclick="openProjectDrawer('${esc(p.id)}')" style="color:var(--navy);text-decoration:none">${esc(normDomain(p.domain))}</a>
+            <span style="display:flex;gap:4px;align-items:center">${implTag}${simTag}</span>
+          </div>
+          <div class="kcard-meta">${esc(p.customer_name.replace(/^\[SIMULATION\]\s*/i, ''))}</div>
           <div class="prog"><span style="width:${pct}%"></span></div>
-          <div class="kcard-meta"><strong>${p.milestones_done}/${p.milestones_total} mốc</strong> (${pct}%) · Kiểm duyệt ${p.qa_rounds} vòng</div>
-          <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
-            ${statusPill(p.stage)}
-            ${p.brief_approved ? '<span class="pill pill-ok">Yêu cầu ✓</span>' : ''}
-            ${p.design_frozen ? '<span class="pill pill-ok">Thiết kế ✓</span>' : ''}
-            ${p.staging_ready ? '<span class="pill pill-ok">Chạy thử ✓</span>' : ''}
-            ${p.qa_passed ? '<span class="pill pill-ok">Kiểm duyệt ✓</span>' : ''}
-            ${p.production_approved ? '<span class="pill pill-ok">Duyệt xuất bản ✓</span>' : ''}
+          <div class="kcard-meta" style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">
+            <span><strong>${p.milestones_done}/${p.milestones_total} mốc</strong> (${pct}%) · ${statusPill(p.stage)}</span>
+            <span>${payMeta}</span>
           </div>
           ${qaBoxHtml}
           <div class="kcard-links">
             ${nextActionBtn}
             ${secondaryBtn}
-            ${p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">📋 Kế hoạch ↗</a>` : ''}
-            ${p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">🎨 Giao diện ↗</a>` : ''}
-            ${p.staging_url ? `<a href="${esc(p.staging_url)}" target="_blank" rel="noopener">🌐 Bản chạy thử ↗</a>` : ''}
-            ${p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Thư mục Drive ↗</a>` : ''}
-            ${p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">📘 Hồ sơ bàn giao ↗</a>` : ''}
-            <button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}')">+ Nâng cấp GĐ4</button>
+            <button class="btn-subtle btn-sm" onclick="openProjectDrawer('${esc(p.id)}')">📋 Chi tiết & Thu tiền</button>
           </div>
         </div>`;
       }).join('') : '<div class="empty">Không có dự án phù hợp bộ lọc.</div>';
@@ -2726,6 +3308,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
       const uniqueMaint = [...latestByDomCol.values()];
       $('cnt-s3').textContent = uniqueMaint.length;
+      $('mcnt-s3').textContent = uniqueMaint.length;
       $('col-s3-cards').innerHTML = uniqueMaint.length ? uniqueMaint.map((m) => {
         const cleanDom = normDomain(m.domain || m.url);
         const cleanUrl = `https://${cleanDom}`;
@@ -2747,6 +3330,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
       // --- KANBAN COL 4: Stage 4 (Change Requests Loop) ---
       $('cnt-s4').textContent = crs.length;
+      $('mcnt-s4').textContent = crs.length;
       $('col-s4-cards').innerHTML = crs.length ? crs.map((c) => {
         let actionBtn = '';
         if (c.status === 'approved') actionBtn = `<button class="btn-primary btn-sm" onclick="startCR('${esc(c.id)}')">▶ Bắt đầu triển khai</button>`;

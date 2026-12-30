@@ -391,9 +391,15 @@ def test_live_qa_blocks_dead_staging_url_and_enforces_simulation_only_skip():
 
 def test_custom_web_flow_uses_approved_stage1_demo_as_live_crm_staging():
     """Flow B (custom_web): select approved Stage 1 Demo directly at Step 4 -> live CRM staging preview -> passes real QA."""
+    from app.delivery_service import default_qa_probe
+
+    def hybrid_probe(url: str, **kwargs):
+        if url.startswith("/projects/") or url.startswith("/stage1/"):
+            return default_qa_probe(url, **kwargs)
+        return _fake_qa_probe_ok(url, **kwargs)
+
     store = StateStore()
-    # Use REAL default_qa_probe (no mock!) to prove internal CRM HTML staging passes real live inspection!
-    client = TestClient(create_app(store=store, maintenance_probe=_fake_probe_ok))
+    client = TestClient(create_app(store=store, maintenance_probe=_fake_probe_ok, qa_probe=hybrid_probe))
 
     # Create a Stage 1 Demo Pack for lithaco.vn and approve it
     store.put_demo_pack("DEMO-LITHACO-V2", {
@@ -502,5 +508,112 @@ def test_wordpress_fatal_error_html_blocked_by_live_qa():
     qa = client.post(f"/workflows/wf09/qa/{pid}", json={"actor": "A09"}).json()
     assert qa["passed"] is False
     assert any(d["id"] == "QA-WP-RUNTIME-ERROR" for d in qa["qa_report"]["defects"])
+
+
+def test_v16_cashflow_ledger_duplicate_guard_placeholder_editor_and_live_handover():
+    """Verify v0.16.0 Package 1: duplicate domain guard, cashflow KPI, placeholder blocker+editor, HTML export & live handover."""
+    from app.delivery_service import default_qa_probe
+
+    prod_state = {"alive": False}
+
+    def hybrid_probe(url: str, **kwargs):
+        if url.startswith("/projects/") or url.startswith("/stage1/"):
+            return default_qa_probe(url, **kwargs)
+        if not prod_state["alive"]:
+            return _fake_qa_probe_dead(url, **kwargs)
+        return _fake_qa_probe_ok(url, **kwargs)
+
+    store = StateStore()
+    client = TestClient(create_app(store=store, maintenance_probe=_fake_probe_ok, qa_probe=hybrid_probe))
+
+    # Demo pack containing a `[Cần khách cung cấp]` placeholder + noindex meta
+    store.put_demo_pack("DEMO-PH-01", {
+        "id": "DEMO-PH-01",
+        "version": 1,
+        "domain": "minhphat.vn",
+        "status": "approved_to_send",
+        "design_mode": "ai_custom",
+        "html_content": (
+            "<!doctype html><html lang='vi'><head><meta charset='utf-8'>"
+            "<meta name='robots' content='noindex, nofollow'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            "<title>Cơ khí Minh Phát</title></head>"
+            "<body><h1>Gia công Cơ khí Minh Phát</h1>"
+            "<p>Nhà xưởng gia công cơ khí chính xác theo bản vẽ kỹ thuật, hotline: [Cần khách cung cấp] — phục vụ toàn quốc.</p>"
+            "<form><input name='phone'/><button>Báo giá</button></form></body></html>"
+        ),
+        "created_at": "2026-12-30T01:00:00Z",
+    })
+
+    # 1. Onboard real custom_web project -> auto-seeds 2 payment tranches (50%/50%)
+    ob = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-MP-01",
+        "customer_name": "Công ty TNHH Cơ khí Minh Phát",
+        "domain": "minhphat.vn",
+        "package_code": "RDS-1",
+        "price_vnd": 15_000_000,
+        "implementation_type": "custom_web",
+        "is_simulation": False,
+    })
+    assert ob.status_code == 200
+    proj = ob.json()["project"]
+    pid = proj["id"]
+    assert len(proj["payments"]) == 2
+    assert sum(p["amount_vnd"] for p in proj["payments"]) == 15_000_000
+
+    # Duplicate active domain blocked with 409 unless allow_duplicate_domain=True
+    dup_block = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-MP-02",
+        "customer_name": "Công ty TNHH Cơ khí Minh Phát",
+        "domain": "minhphat.vn",
+        "is_simulation": False,
+    })
+    assert dup_block.status_code == 409
+
+    # 2. Cashflow ledger: mark PAY-01 paid -> real revenue_vnd updates to 7.5M, outstanding = 7.5M
+    p_upd = client.patch(f"/projects/{pid}/payments/PAY-01", json={"status": "paid", "method": "Chuyển khoản"})
+    assert p_upd.status_code == 200
+    p_add = client.post(f"/projects/{pid}/payments", json={"label": "Phí bảo trì tháng 01", "amount_vnd": 1_000_000, "status": "pending"})
+    assert p_add.status_code == 200
+    d1 = client.get("/dashboard/full").json()
+    assert d1["business"]["revenue_vnd"] == 7_500_000
+    assert d1["business"]["outstanding_payments_vnd"] == 8_500_000
+
+    # 3. Advance to Step 4 & Step 5 -> placeholder MUST BLOCK real commercial custom_web project!
+    client.post(f"/projects/{pid}/brief-approve", json={"actor": "founder"})
+    client.post(f"/workflows/wf07/ux-ui/{pid}", json={})
+    client.post(f"/projects/{pid}/design-freeze", json={"actor": "founder"})
+    client.post(f"/workflows/wf08/staging-build/{pid}", json={"implementation_type": "custom_web", "source_demo_pack_id": "DEMO-PH-01"})
+
+    qa_blocked = client.post(f"/workflows/wf09/qa/{pid}", json={"actor": "A09"}).json()
+    assert qa_blocked["passed"] is False
+    assert any(d["id"] == "QA-PLACEHOLDER-PENDING" and d["severity"] == "high" for d in qa_blocked["qa_report"]["defects"])
+
+    # 4. Quick Placeholder Editor replaces placeholder -> re-running live QA PASSES!
+    ph_list = client.get(f"/projects/{pid}/staging-placeholders").json()
+    assert ph_list["count"] == 1
+    ph_save = client.post(f"/projects/{pid}/staging-content", json={"replacements": ["0909 888 777"]}).json()
+    assert ph_save["replaced_count"] == 1 and ph_save["remaining_placeholders"] == 0
+
+    qa_ok = client.post(f"/workflows/wf09/qa/{pid}", json={"actor": "A09"}).json()
+    assert qa_ok["passed"] is True
+    apr_id = qa_ok["qa_report"]["prod_deploy_approval_id"]
+    assert apr_id is not None
+
+    # Clean HTML export strips noindex meta
+    exp = client.get(f"/projects/{pid}/export-html")
+    assert exp.status_code == 200
+    assert "0909 888 777" in exp.text
+    assert "noindex" not in exp.text.lower()
+
+    # 5. Approve Gate 3 -> Step 7 Handover blocks dead production URL (409) & forbids real skip (403)
+    client.post(f"/approvals/{apr_id}/decide", json={"actor": "founder", "decision": "approved"})
+    assert client.post(f"/projects/{pid}/handover", json={"production_url": "https://minhphat.vn", "skip_live_probe": True}).status_code == 403
+    assert client.post(f"/projects/{pid}/handover", json={"production_url": "https://minhphat.vn"}).status_code == 409
+
+    # Once live production URL responds 200 -> handover succeeds!
+    prod_state["alive"] = True
+    ho = client.post(f"/projects/{pid}/handover", json={"production_url": "https://minhphat.vn"})
+    assert ho.status_code == 200 and ho.json()["stage"] == "maintenance"
 
 

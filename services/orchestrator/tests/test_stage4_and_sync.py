@@ -33,10 +33,36 @@ def _seed_maintenance_project(store: StateStore) -> ProjectRecord:
     return proj
 
 
+def _fake_cr_probe_ok(url: str, **_kwargs):
+    return {
+        "url": url,
+        "probe_mode": "live_http",
+        "http_status": 200,
+        "latency_ms": 180,
+        "ssl_valid": True,
+        "ssl_days_remaining": 120,
+        "html": "<html><head><title>OK</title></head><body><h1>OK</h1></body></html>",
+        "error": None,
+    }
+
+
+def _fake_cr_probe_dead(url: str, **_kwargs):
+    return {
+        "url": url,
+        "probe_mode": "live_http",
+        "http_status": None,
+        "latency_ms": 100,
+        "ssl_valid": False,
+        "ssl_days_remaining": None,
+        "html": "",
+        "error": "Không tìm thấy tên miền trên DNS",
+    }
+
+
 def test_stage4_cr_closed_loop_gate4_and_independent_qa():
     store = StateStore()
     proj = _seed_maintenance_project(store)
-    client = TestClient(create_app(store=store))
+    client = TestClient(create_app(store=store, qa_probe=_fake_cr_probe_ok))
 
     # Unknown project -> 404
     assert client.post("/stage4/change-requests", json={
@@ -105,10 +131,51 @@ def test_stage4_cr_closed_loop_gate4_and_independent_qa():
     assert done.json()["project_stage"] == "maintenance"
     assert done.json()["change_request"]["status"] == "done"
 
-    # Dashboard reflects completed CR & zero open CRs
+    # Dashboard reflects completed CR, zero open CRs & CR invoice synced to parent project payments
     summary = client.get("/dashboard/summary").json()
     assert summary["change_requests_total"] == 1
     assert summary["change_requests_open"] == 0
+    updated_proj = store.get_project(proj.id)
+    assert any(p.id == f"PAY-{cr['id']}" and p.amount_vnd == 1_500_000 for p in updated_proj.payments)
+
+
+def test_stage4_complete_blocks_dead_live_site_and_forbids_real_skip():
+    """Stage 4 completion MUST live-probe website; real projects forbid skip_live_probe=True."""
+    store = StateStore()
+    real_proj = ProjectRecord(
+        id="PRJ-real01",
+        customer_id="CUST-real01",
+        customer_name="Công ty Thật",
+        domain="congtythat.vn",
+        package_code="RDS-1",
+        price_vnd=15_000_000,
+        contract_id="HD-REAL-01",
+        is_simulation=False,
+        stage=ProjectStage.MAINTENANCE,
+    )
+    store.put_project(real_proj)
+    client = TestClient(create_app(store=store, qa_probe=_fake_cr_probe_dead))
+
+    cr = client.post("/stage4/change-requests", json={
+        "project_id": real_proj.id,
+        "request_summary": "Cập nhật bảng giá sản phẩm 2027",
+        "category": "content_edit",
+        "est_hours": 1.0,
+        "included_in_care_plan": True,
+    }).json()["change_request"]
+    client.post(f"/approvals/{cr['approval_id']}/decide", json={"actor": "founder", "decision": "approved"})
+    client.post(f"/stage4/change-requests/{cr['id']}/start", json={"actor": "A07"})
+
+    # Real project cannot skip live probe -> 403
+    assert client.post(f"/stage4/change-requests/{cr['id']}/complete", json={
+        "qa_actor": "A09", "qa_passed": True, "skip_live_probe": True,
+    }).status_code == 403
+
+    # Dead live website after CR edit -> 409 Conflict, CR stays in_progress!
+    assert client.post(f"/stage4/change-requests/{cr['id']}/complete", json={
+        "qa_actor": "A09", "qa_passed": True,
+    }).status_code == 409
+    assert store.get_change_request(cr["id"]).status == CRStatus.IN_PROGRESS
 
 
 def test_stage4_minor_bug_included_in_care_plan_is_zero_vnd():

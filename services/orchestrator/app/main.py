@@ -9,8 +9,10 @@ from typing import Any, Callable
 from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
+
+APP_VERSION = "0.16.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -41,8 +43,11 @@ from .delivery_service import (
     DeliveryService,
     HandoverRequest,
     OnboardRequest,
+    PaymentAddRequest,
+    PaymentUpdateRequest,
     QARunRequest,
     StagingBuildRequest,
+    StagingContentUpdateRequest,
     StagingProbeRequest,
     UXUIProduceRequest,
 )
@@ -136,9 +141,9 @@ def create_app(
     delivery = DeliveryService(store=store, orchestrator=engine, qa_probe=qa_probe)
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
     demos = DemoService(store=store, orchestrator=engine)
-    change_requests = ChangeRequestService(store=store, orchestrator=engine)
+    change_requests = ChangeRequestService(store=store, orchestrator=engine, qa_probe=qa_probe)
 
-    app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": "0.15.0"}
+    app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": APP_VERSION}
     if auth.enabled:
         app_kwargs.update({"docs_url": None, "redoc_url": None, "openapi_url": None})
     app = FastAPI(**app_kwargs)
@@ -214,7 +219,7 @@ def create_app(
                 session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
                 api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
                 if not session and not api_key_ok:
-                    if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
+                    if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or path.endswith("/export-html") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
                         return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
                     return JSONResponse(
                         {"detail": "Vui lòng đăng nhập tài khoản Giám đốc THIETKEVIP để tiếp tục."},
@@ -363,14 +368,14 @@ def create_app(
             return {
                 "status": "ok",
                 "service": "tkv-orchestrator",
-                "version": "0.14.0",
+                "version": APP_VERSION,
                 "auth_mode": auth.mode,
                 "timestamp": utc_now_iso(),
             }
         return {
             "status": "ok",
             "service": "tkv-orchestrator",
-            "version": "0.14.0",
+            "version": APP_VERSION,
             "auth_mode": auth.mode,
             "storage_backend": store.backend_name,
             "adk_llm_enabled": is_adk_llm_enabled(),
@@ -699,6 +704,8 @@ def create_app(
             return delivery.onboard_customer(req)
         except NotFoundError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
 
@@ -802,6 +809,49 @@ def create_app(
                 "Cache-Control": "no-store",
             },
         )
+
+    @app.get("/projects/{project_id}/staging-placeholders")
+    def get_project_staging_placeholders(project_id: str) -> dict[str, Any]:
+        try:
+            return delivery.get_staging_placeholders(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/staging-content")
+    def update_project_staging_content(project_id: str, req: StagingContentUpdateRequest) -> dict[str, Any]:
+        try:
+            return delivery.update_staging_content(project_id, req)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.get("/projects/{project_id}/export-html")
+    def export_project_clean_html(project_id: str) -> Response:
+        try:
+            filename, clean_html = delivery.export_clean_production_html(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        return Response(
+            content=clean_html.encode("utf-8"),
+            media_type="text/html; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/projects/{project_id}/payments")
+    def add_project_payment(project_id: str, req: PaymentAddRequest) -> dict[str, Any]:
+        try:
+            return delivery.add_payment(project_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.patch("/projects/{project_id}/payments/{payment_id}")
+    def update_project_payment(project_id: str, payment_id: str, req: PaymentUpdateRequest) -> dict[str, Any]:
+        try:
+            return delivery.update_payment(project_id, payment_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
 
     @app.post("/workflows/wf08/probe-staging")
     def wf08_probe_staging(req: StagingProbeRequest) -> dict[str, Any]:
@@ -1025,16 +1075,24 @@ def create_app(
                 if m.status.value == "done" or (m.code == "M6" and eff_prod_approved)
             )
             latest_qa_rec = p.qa_reports[-1] if p.qa_reports else None
+            paid_vnd = sum(pay.amount_vnd for pay in p.payments if pay.status == "paid")
+            outstanding_vnd = sum(pay.amount_vnd for pay in p.payments if pay.status != "paid")
+            has_internal_html = bool(p.custom_staging_html or (p.implementation_type.value == "custom_web" and p.source_demo_pack_id))
             projects_payload.append({
                 "id": p.id,
+                "contract_id": p.contract_id,
                 "customer_name": p.customer_name,
                 "domain": p.domain,
                 "package_code": p.package_code,
                 "implementation_type": p.implementation_type.value,
                 "source_demo_pack_id": p.source_demo_pack_id,
+                "has_internal_html": has_internal_html,
                 "tech_stack": p.tech_stack,
                 "repo_url": p.repo_url,
                 "price_vnd": p.price_vnd,
+                "paid_vnd": paid_vnd,
+                "outstanding_vnd": outstanding_vnd,
+                "payments": [pay.model_dump() for pay in p.payments],
                 "is_simulation": p.is_simulation,
                 "stage": p.stage.value,
                 "brief_approved": p.brief_approved,
@@ -1044,6 +1102,7 @@ def create_app(
                 "production_approved": eff_prod_approved,
                 "milestones_done": done_cnt,
                 "milestones_total": len(p.milestones),
+                "milestones": [m.model_dump() for m in p.milestones],
                 "drive_folder_url": p.drive_folder_url,
                 "brief_doc_url": p.brief_doc_url,
                 "ux_ui_doc_url": p.ux_ui_doc_url,
@@ -1065,9 +1124,13 @@ def create_app(
                 } if latest_qa_rec else None,
             })
 
+        real_revenue_vnd = sum(pay.amount_vnd for p in live_projs for pay in p.payments if pay.status == "paid")
+        real_outstanding_vnd = sum(pay.amount_vnd for p in live_projs for pay in p.payments if pay.status != "paid")
+        real_contracted_vnd = sum(p.price_vnd for p in live_projs)
+
         return {
             "data_type": "live_operational",
-            "version": "0.15.0",
+            "version": APP_VERSION,
             "storage_backend": store.backend_name,
             "auth_enabled": auth.enabled,
             "workspace_cli_available": is_workspace_cli_available(),
@@ -1089,8 +1152,9 @@ def create_app(
                 "active_projects": len(live_projs),
                 "simulation_projects": len(sim_projs),
                 "pipeline_value_vnd": pipeline_vnd,
-                "revenue_vnd": 0,
-                "outstanding_payments_vnd": 0,
+                "contracted_value_vnd": real_contracted_vnd,
+                "revenue_vnd": real_revenue_vnd,
+                "outstanding_payments_vnd": real_outstanding_vnd,
                 "leads": [l.model_dump() for l in leads],
                 "demo_packs": [
                     {

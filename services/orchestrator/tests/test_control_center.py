@@ -95,7 +95,8 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
     store = StateStore()
     client = TestClient(create_app(store=store, maintenance_probe=fake_probe, qa_probe=fake_qa_probe))
 
-    # --- UX 1, 2, 3, 4 & Bug 7: Control Center HTML assertions ---
+    # --- UX 1, 2, 3, 4, Bug 7 & v0.16.0 Overhaul: Control Center HTML assertions ---
+    assert client.get("/health").json()["version"] == "0.16.0"
     html = client.get("/").text
     assert 'id="ob-impl-type"' in html
     assert 'id="stg-impl-type"' in html
@@ -105,6 +106,13 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
     assert 'id="staging-modal"' in html
     assert 'id="handover-modal"' in html
     assert 'id="decision-modal"' in html
+    assert 'id="placeholder-modal"' in html
+    assert 'id="cr-complete-modal"' in html
+    assert 'id="project-drawer"' in html
+    assert 'id="mobile-stage-tabs"' in html
+    assert 'id="approval-compact-bar"' in html
+    assert 'id="menu-tools"' in html
+    assert 'id="kpi-revenue"' in html
     assert 'id="cr-quote-preview"' in html
     assert 'id="busy-banner"' in html
     assert 'id="ob-sim-banner"' in html
@@ -113,6 +121,7 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
     assert "Phát hành Production" not in html
     assert "window.open(" not in html
     assert "prompt(" not in html
+    assert "confirm(" not in html
 
     # --- Bug 3: Auto-detect [MÔ PHỎNG] on WF05 onboarding even when is_simulation=False ---
     ob = client.post("/workflows/wf05/onboard", json={
