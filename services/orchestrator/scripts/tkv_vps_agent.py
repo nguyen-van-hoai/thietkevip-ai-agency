@@ -13,6 +13,7 @@ Security guarantees:
 """
 import base64
 import hashlib
+import io
 import json
 import os
 import posixpath
@@ -21,6 +22,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
+import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
@@ -164,6 +167,32 @@ def run_cmd(args, timeout=90, input_text=None, check=True, env=None):
     return r
 
 
+def _download_and_extract_zip(url, dest_dir, strip_prefix="", skip_prefixes=()):
+    """Download an official WordPress.org ZIP in memory and extract with ZipSlip protection (no PHP ZipArchive needed)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "THIETKEVIP-VPS-Agent/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = resp.read()
+    os.makedirs(dest_dir, exist_ok=True)
+    dest_real = os.path.realpath(dest_dir)
+    with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
+        for info in zf.infolist():
+            name = info.filename.replace("\\", "/")
+            if strip_prefix:
+                if not name.startswith(strip_prefix):
+                    continue
+                name = name[len(strip_prefix):]
+            if not name or name.endswith("/"):
+                continue
+            if any(name.startswith(sp) for sp in skip_prefixes):
+                continue
+            target = os.path.realpath(os.path.join(dest_dir, name))
+            if not (target == dest_real or target.startswith(dest_real + os.sep)):
+                raise ValueError("ZipSlip path blocked: " + info.filename)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zf.open(info, "r") as src, open(target, "wb") as dst:
+                dst.write(src.read())
+
+
 def collect_health():
     disk_out = run_cmd(["df", "-Pm", "/"], timeout=10, check=False).stdout.strip().splitlines()
     disk_total = disk_used = disk_avail = disk_pct = 0
@@ -216,22 +245,38 @@ def collect_health():
 
     total_sites = 0
     managed_stg = []
-    sites_raw = run_cmd(["cyberpanel", "listWebsitesJson"], timeout=15, check=False).stdout.strip()
-    if sites_raw:
-        try:
-            parsed = json.loads(sites_raw)
-            if isinstance(parsed, str):
-                parsed = json.loads(parsed)
-            if isinstance(parsed, list):
-                total_sites = len(parsed)
-                for item in parsed:
-                    d = str((item or {}).get("domain") or "").strip().lower()
-                    try:
-                        managed_stg.append(validate_staging_domain(d))
-                    except ValueError:
-                        pass
-        except Exception:
-            pass
+    # Query CyberPanel's MariaDB website table directly (~20ms vs 5-18s Django CLI cold start!)
+    db_sites = run_cmd(
+        ["mysql", "-u", "root", "-N", "-e", "SELECT domain FROM cyberpanel.websiteFunctions_websites ORDER BY domain;"],
+        timeout=10,
+        check=False,
+        env=mysql_env(),
+    )
+    if db_sites.returncode == 0 and db_sites.stdout.strip():
+        doms = [ln.strip().lower() for ln in db_sites.stdout.splitlines() if ln.strip()]
+        total_sites = len(doms)
+        for d in doms:
+            try:
+                managed_stg.append(validate_staging_domain(d))
+            except ValueError:
+                pass
+    else:
+        sites_raw = run_cmd(["cyberpanel", "listWebsitesJson"], timeout=25, check=False).stdout.strip()
+        if sites_raw:
+            try:
+                parsed = json.loads(sites_raw)
+                if isinstance(parsed, str):
+                    parsed = json.loads(parsed)
+                if isinstance(parsed, list):
+                    total_sites = len(parsed)
+                    for item in parsed:
+                        d = str((item or {}).get("domain") or "").strip().lower()
+                        try:
+                            managed_stg.append(validate_staging_domain(d))
+                        except ValueError:
+                            pass
+            except Exception:
+                pass
 
     blockers = []
     warnings = []
@@ -346,7 +391,12 @@ def handle_provision(payload):
             return run_cmd([PHP_BIN, WP_BIN, "--allow-root", "--path=" + pub] + list(extra), timeout=120, check=check)
 
         if not os.path.isfile(os.path.join(pub, "wp-includes", "version.php")):
-            wp_cmd("core", "download", "--skip-content", "--force")
+            _download_and_extract_zip(
+                "https://wordpress.org/latest.zip",
+                pub,
+                strip_prefix="wordpress/",
+                skip_prefixes=("wp-content/themes/", "wp-content/plugins/akismet/", "wp-content/plugins/hello.php"),
+            )
 
         wp_cmd("config", "create", "--dbname=" + dbn, "--dbuser=" + dbu, "--dbpass=" + dbp, "--dbhost=localhost", "--force")
         os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
@@ -363,14 +413,28 @@ def handle_provision(payload):
                 "--admin_email=" + wp_email,
                 "--skip-email",
             )
-            wp_cmd("language", "core", "install", "vi", "--activate", check=False)
         else:
             wp_cmd("option", "update", "blogname", site_title)
             wp_cmd("user", "update", wp_user, "--user_pass=" + wp_pass, check=False)
 
-        wp_cmd("theme", "install", "astra", "--force")
+        themes_root = os.path.join(pub, "wp-content", "themes")
+        if not os.path.isdir(os.path.join(themes_root, "astra")):
+            _download_and_extract_zip(
+                "https://downloads.wordpress.org/theme/astra.latest-stable.zip",
+                themes_root,
+            )
+
+        plugins_root = os.path.join(pub, "wp-content", "plugins")
         for pl in plugins:
-            wp_cmd("plugin", "install", pl, "--activate", check=False)
+            if not os.path.isdir(os.path.join(plugins_root, pl)):
+                try:
+                    _download_and_extract_zip(
+                        "https://downloads.wordpress.org/plugin/{0}.latest-stable.zip".format(pl),
+                        plugins_root,
+                    )
+                except Exception:
+                    continue
+            wp_cmd("plugin", "activate", pl, check=False)
 
         pages = payload.get("pages") or []
         home_id = ""
