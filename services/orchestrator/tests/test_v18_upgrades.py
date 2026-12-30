@@ -137,7 +137,7 @@ def test_dashboard_eliminates_n_plus_1_and_supports_gzip():
 
     resp = client.get("/dashboard/full", headers={"Accept-Encoding": "gzip"})
     assert resp.status_code == 200
-    assert resp.json()["version"] == "0.19.1"
+    assert resp.json()["version"] == "0.20.0"
     assert store.per_project_secret_calls == 0
     assert store.batch_secret_calls == 1
     assert store.demo_summary_calls == 1

@@ -279,7 +279,7 @@ def _collect_package_files(
             database_included = False
             restore_test = "verified_theme_scripts_manifest_no_external_wp_db_connected"
         database_required = True
-        runtime_reqs = {"php": ">=8.2", "database": "MySQL 8.0 / MariaDB 10.6+", "parent_theme": "astra"}
+        runtime_reqs = {"php": ">=8.2", "database": "MySQL 8.0 / MariaDB 10.5+", "parent_theme": "astra"}
 
     files_bytes: dict[str, bytes] = {
         rel: txt.encode("utf-8") for rel, txt in sorted(files_text.items())

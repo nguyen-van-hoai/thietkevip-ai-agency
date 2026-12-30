@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>THIETKEVIP – Trung tâm Điều hành CRM (4 Giai Đoạn)</title>
-  <link rel="stylesheet" href="/static/crm.css?v=0.19.0" />
+  <link rel="stylesheet" href="/static/crm.css?v=0.20.0" />
 </head>
 <body>
   <header>
@@ -22,6 +22,7 @@
           <a class="hdr-menu-item" id="link-drive" href="#" target="_blank" rel="noopener">📁 Thư mục Google Drive ↗</a>
           <a class="hdr-menu-item" id="link-budgets" href="#" target="_blank" rel="noopener">💳 Ngân sách hạ tầng GCP ↗</a>
           <div class="hdr-menu-sep"></div>
+          <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();openVpsStatusModal()">🖥️ Sức khỏe VPS Staging</button>
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();runScheduledMaintenanceSweep()">🔄 Quét bảo trì toàn bộ GĐ3</button>
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();runOpsCleanupExpired()">🧹 Dọn link &amp; bản mẫu hết hạn</button>
           <div class="hdr-menu-sep"></div>
@@ -676,6 +677,26 @@
           <div class="kcard-meta" id="stg-demo-hint" style="margin-top:5px;color:#5b21b6"></div>
         </div>
 
+        <!-- WordPress VPS 1-Click Auto-Provision Panel -->
+        <div id="stg-vps-card" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:11px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong style="color:#0c4a6e;font-size:13px">🖥️ Tự dựng WordPress Staging trên VPS CyberPanel</strong>
+            <button type="button" class="btn-subtle btn-sm" onclick="refreshStagingVpsHealth()">🔄 Kiểm tra VPS</button>
+          </div>
+          <div id="stg-vps-health" class="kcard-meta" style="margin-top:6px">Đang kiểm tra trạng thái VPS Staging…</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+            <div style="display:flex;align-items:center;flex:1;min-width:210px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:0 8px">
+              <span style="color:#64748b;font-size:12px;font-weight:700">https://stg-</span>
+              <input id="stg-vps-slug" type="text" placeholder="ten-du-an" style="border:none;outline:none;padding:7px 4px;flex:1;min-width:80px;font-size:13px" />
+              <span style="color:#64748b;font-size:12px;font-weight:700">.thietkevip.com</span>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="btn-vps-provision" onclick="provisionWpOnVpsNow()" style="white-space:nowrap;padding:8px 12px">🚀 Tự dựng WordPress trên VPS</button>
+          </div>
+          <div class="kcard-meta" style="margin-top:5px;color:#0369a1">
+            Tự tạo subdomain <code>stg-*</code> + SSL + PHP 8.3 + WP tiếng Việt + Child Theme từ Blueprint &amp; tự tạo Link mật khẩu 1 lần (an toàn, không chạm 17 web hiện có). Hoặc nhập link hosting ngoài ở ô bên dưới:
+          </div>
+        </div>
+
         <!-- Option 2 (WordPress or Custom Web External URL) -->
         <div id="stg-url-wrap">
           <label for="stg-url">Địa chỉ bản chạy thử thật (không dùng trùng web chính thức) *</label>
@@ -1266,6 +1287,23 @@
     </div>
   </div>
 
-  <script src="/static/crm.js?v=0.19.0"></script>
+  <!-- MODAL 16: VPS Staging Health Inspector -->
+  <div class="modal-backdrop" id="vps-status-modal" onclick="if(event.target===this)closeModal('vps-status-modal')">
+    <div class="modal" style="max-width:580px">
+      <div class="modal-hdr">
+        <h3>🖥️ Sức khỏe Máy chủ VPS WordPress Staging</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('vps-status-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="vps-modal-body" class="kcard-meta">Đang đọc trạng thái máy chủ VPS…</div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="loadVpsHealth('vps-modal-body', false)">🔄 Quét lại ngay</button>
+        <button class="btn-primary" onclick="closeModal('vps-status-modal')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/crm.js?v=0.20.0"></script>
 </body>
 </html>

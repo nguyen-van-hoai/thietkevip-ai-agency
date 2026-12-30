@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.19.1"
+APP_VERSION = "0.20.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -68,6 +68,16 @@ from .ops_service import (
     run_scheduled_maintenance_sweep,
 )
 from .wp_adapter import WpEnvironmentCheckRequest, WpSqlAttachRequest, validate_wp_environment, verify_wp_sql_dump
+from .wp_vps_service import (
+    VpsCommandRunner,
+    VpsConfig,
+    VpsConfigError,
+    VpsConnectionError,
+    VpsGuardError,
+    WordPressVpsService,
+    WpVpsCleanupRequest,
+    WpVpsProvisionRequest,
+)
 from .handover_secret_service import (
     HandoverSecretCreateRequest,
     HandoverSecretRevealRequest,
@@ -141,6 +151,8 @@ def create_app(
     founder_api_key: str | None = None,
     allowed_emails: str | None = None,
     oidc_verifier: Callable[..., dict[str, Any]] | None = None,
+    vps_config: VpsConfig | None = None,
+    vps_runner: VpsCommandRunner | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -168,6 +180,13 @@ def create_app(
     change_requests = ChangeRequestService(store=store, orchestrator=engine, qa_probe=qa_probe)
     handover_secrets = HandoverSecretService(store=store, server_pepper=auth._signing_secret)
     handover_packages = HandoverPackageService(store=store, delivery=delivery)
+    wp_vps = WordPressVpsService(
+        store=store,
+        delivery=delivery,
+        secrets_svc=handover_secrets,
+        config=vps_config,
+        runner=vps_runner,
+    )
 
     app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": APP_VERSION}
     if auth.enabled:
@@ -184,6 +203,7 @@ def create_app(
     app.state.change_requests = change_requests
     app.state.handover_secrets = handover_secrets
     app.state.handover_packages = handover_packages
+    app.state.wp_vps = wp_vps
     adk_exec = adk_runner or run_adk_reasoning
 
     static_dir = Path(__file__).resolve().parent / "static"
@@ -949,6 +969,70 @@ def create_app(
     def wf08_wp_env_check(req: WpEnvironmentCheckRequest) -> dict[str, Any]:
         return validate_wp_environment(req)
 
+    @app.get("/vps/status")
+    def get_vps_status() -> dict[str, Any]:
+        try:
+            return wp_vps.check_health()
+        except VpsConfigError as e:
+            return {
+                "configured": False,
+                "reachable": False,
+                "safe_to_provision": False,
+                "blockers": [str(e)],
+                "warnings": [],
+                "checked_at": utc_now_iso(),
+            }
+        except VpsConnectionError as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/workflows/wf08/wp-provision/{project_id}")
+    def wf08_wp_provision_vps(project_id: str, req: WpVpsProvisionRequest, request: Request) -> dict[str, Any]:
+        try:
+            proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower() or request.url.scheme
+            host = request.headers.get("host", "").strip()
+            origin = f"{proto}://{host}" if host else ""
+            return wp_vps.provision_staging(project_id, req, public_origin=origin, actor="founder")
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except VpsGuardError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except (ValueError, VpsConfigError) as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        except VpsConnectionError as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/wp-export-db")
+    def export_project_wp_db_vps(project_id: str) -> dict[str, Any]:
+        try:
+            return wp_vps.export_database(project_id, actor="founder")
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except VpsGuardError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except VpsConfigError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        except VpsConnectionError as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/wp-cleanup-staging")
+    def cleanup_project_wp_staging_vps(project_id: str, req: WpVpsCleanupRequest) -> dict[str, Any]:
+        try:
+            return wp_vps.cleanup_staging(project_id, req, actor="founder")
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except VpsGuardError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except VpsConfigError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        except VpsConnectionError as e:
+            raise HTTPException(status_code=502, detail=str(e)) from e
+
     @app.post("/projects/{project_id}/wp-sql-attach")
     def attach_project_wp_sql(project_id: str, req: WpSqlAttachRequest) -> dict[str, Any]:
         try:
@@ -1346,6 +1430,8 @@ def create_app(
                 "admin_access": p.admin_access or {},
                 "handover_secrets": secrets_by_project.get(p.id, []),
                 "handover_packages": p.handover_packages or [],
+                "wp_sql_attached": bool((p.wp_sql_dump or "").strip()),
+                "wp_sql_source_note": p.wp_sql_source_note or "",
                 "is_simulation": p.is_simulation,
                 "stage": p.stage.value,
                 "brief_approved": p.brief_approved,
@@ -1387,6 +1473,8 @@ def create_app(
             "storage_backend": store.backend_name,
             "auth_enabled": auth.enabled,
             "workspace_cli_available": is_workspace_cli_available(),
+            "vps_configured": wp_vps.config.is_configured,
+            "vps_staging_pattern": f"{wp_vps.config.staging_prefix}<du-an>.{wp_vps.config.staging_domain_suffix}",
             "founder_email": sorted(auth.allowed_emails)[0],
             "generated_at": utc_now_iso(),
             "workspace_links": {

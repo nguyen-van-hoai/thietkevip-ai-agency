@@ -36,3 +36,17 @@
   1. Giám đốc xác nhận bật lịch **Cloud Scheduler miễn phí (2 job/ngày)** để hệ thống tự quét bảo trì GĐ3 & tự dọn dữ liệu hết hạn mỗi sáng.
   2. Khi có máy chủ/VPS Staging WordPress (cấp SSH + WP-CLI), nối trực tiếp vào `app/wp_adapter.py` để tự cài đặt WP và xuất `website.sql` tự động.
   3. Thiết lập GCP Billing Budget Alert (`$1/$5/$10/tháng`) và tối ưu Mobile LCP cho chính `thietkevip.com` (`RISK-009`).
+
+---
+
+## Bản phát hành `v0.20.0` (2026-12-30 · Tích hợp VPS Staging WordPress thật `45.251.114.211` — CyberPanel + lsphp83 + WP-CLI)
+
+- **Đã hoàn thành:**
+  - **Khảo sát chỉ đọc VPS `45.251.114.211`:** Xác nhận CyberPanel `v2.3 build 1`, OpenLiteSpeed, PHP `8.3.36` (`lsphp83`), MariaDB `10.5.16`, WP-CLI `2.12.0`, DNS wildcard `*.thietkevip.com -> 45.251.114.211`, đang vận hành 17 website thật (kể cả `thietkevip.com`). Phát hiện cảnh báo nghiêm trọng: `/dev/vda1` đầy `92%` (`1.5 GB` trống) và **Inodes đầy `100%`** (`4.9K / 1.2M` trống) chủ yếu do `829.422` tệp phiên PHP cũ tại `/var/lib/php/session`, bản sao cũ `/usr/local/CyberCP/public/imunifyav.old.*` (`~2.0 GB`) và `/var/cache/yum` (`648 MB`).
+  - **Thiết lập SSH Key không dùng mật khẩu:** Sinh cặp khóa `ed25519` riêng (`tkv-crm-orchestrator@thietkevip`), gắn public key lên VPS, xác minh đăng nhập không mật khẩu với dấu vân tay máy chủ ghim cứng (`SHA-256: 5a0f5f87...`), cất private key vào Google Secret Manager (`tkv-vps-ssh-key`), xóa trắng khóa tạm trên máy local.
+  - **`app/wp_vps_service.py` + `app/main.py`:** Bổ sung 4 API bảo vệ sau phiên Giám đốc (`GET /vps/status`, `POST /workflows/wf08/wp-provision/{project_id}`, `POST /projects/{project_id}/wp-export-db`, `POST /projects/{project_id}/wp-cleanup-staging`) với khóa cứng tiền tố cô lập `stg-*.thietkevip.com` + DB `stg_*`, chốt chặn tự dừng nếu đĩa `< 1 GB` / Inodes `< 15.000` / RAM `< 250 MB`, truyền bí mật qua stdin (không lộ argv/Firestore) và tự niêm phong mật khẩu `wp-admin` vào Link tự hủy 1 lần.
+  - **`app/wp_adapter.py` & Frontend (`index.html`, `crm.js`):** Cập nhật tương thích MariaDB `>= 10.5`, thêm bảng theo dõi sức khỏe VPS (Ổ cứng / Inodes / RAM / PHP / WP-CLI), nút 1-bấm `🚀 Tự dựng WordPress trên VPS`, `🗄️ Xuất DB từ VPS` và `🧹 Dọn Staging VPS`.
+- **Kiểm thử tự động:** `75/75 pytest` + `10/10 audit-engine` + `ALL_FRONTEND_CHECKS_OK` (`0` bí mật trong repo).
+- **Chờ Giám đốc xác nhận 2 thao tác cuối để kích hoạt sống trên Cloud Run:**
+  1. Cấp quyền đọc duy nhất secret `tkv-vps-ssh-key` cho `sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com` (IAM tối thiểu quyền) để deploy `v0.20.0` lên Cloud Run.
+  2. Duyệt dọn 3 nhóm tệp rác an toàn trên VPS (`/var/lib/php/session` cũ >24h, `/usr/local/CyberCP/public/imunifyav.old.*`, `yum clean all`) để giải phóng ~`830.000` inodes và ~`5–6 GB` ổ cứng trước khi dựng bản WordPress Staging đầu tiên.

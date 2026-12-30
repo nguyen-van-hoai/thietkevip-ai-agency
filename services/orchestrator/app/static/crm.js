@@ -946,6 +946,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
     function onStagingImplTypeChange() {
       const isCustom = $('stg-impl-type').value === 'custom_web';
       $('stg-custom-source-wrap').style.display = isCustom ? 'block' : 'none';
+      $('stg-vps-card').style.display = isCustom ? 'none' : 'block';
       $('stg-wp-fields').style.display = isCustom ? 'none' : 'grid';
       $('stg-custom-fields').style.display = isCustom ? 'grid' : 'none';
       if (isCustom) {
@@ -958,6 +959,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         $('stg-url-wrap').style.display = 'block';
         $('stg-probe-box').className = 'probe-box';
         validateStagingUrl();
+        refreshStagingVpsHealth();
       }
     }
     function openStagingModal(projectId) {
@@ -968,6 +970,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('stg-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
       $('stg-impl-type').value = p.implementation_type || 'wordpress';
       const mf = p.wp_build_manifest || {};
+      const defaultSlug = normDomain(p.domain).split('.')[0].replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+      const existingStg = String(mf.vps_staging_domain || '');
+      $('stg-vps-slug').value = existingStg.startsWith('stg-') ? existingStg.split('.')[0].slice(4) : defaultSlug;
       $('stg-url').value = (p.staging_url && /^https?:\/\//i.test(p.staging_url)) ? p.staging_url : '';
       $('stg-ver').value = mf.build_version || 'v1.0-staging';
       $('stg-theme').value = mf.theme || 'astra-child-tkv';
@@ -979,6 +984,148 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('stg-probe-box').innerHTML = '';
       onStagingImplTypeChange();
       $('staging-modal').classList.add('open');
+    }
+
+    function renderVpsHealthHtml(d) {
+      if (!d || !d.configured) {
+        const msg = (d && d.blockers && d.blockers[0]) || 'Chưa gắn khóa SSH VPS trên Cloud Run.';
+        return `<div style="color:#92400e">⚠️ <strong>Chưa kết nối VPS Staging:</strong> ${esc(msg)}</div>`;
+      }
+      const ok = Boolean(d.safe_to_provision);
+      const diskGb = ((d.disk_avail_mb || 0) / 1024).toFixed(1);
+      const diskTotGb = ((d.disk_total_mb || 0) / 1024).toFixed(1);
+      const inodesFree = Number(d.inodes_free || 0).toLocaleString('vi-VN');
+      const stgSites = (d.managed_staging_sites || []);
+      const stgListHtml = stgSites.length
+        ? `<div style="margin-top:6px"><strong>Bản staging CRM đang chạy (${stgSites.length}):</strong> ${stgSites.map((s) => `<a href="https://${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`).join(' · ')}</div>`
+        : '<div style="margin-top:6px;color:var(--muted)">Chưa có bản <code>stg-*</code> nào đang chạy trên VPS.</div>';
+      const blockersHtml = (d.blockers || []).length
+        ? `<div style="margin-top:7px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b"><strong>⛔ Tạm khóa tự dựng để bảo vệ website thật:</strong><ul style="margin:4px 0 0 18px;padding:0">${d.blockers.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`
+        : '';
+      const warnsHtml = (d.warnings || []).length
+        ? `<div style="margin-top:6px;color:#b45309">⚠️ ${d.warnings.map((w) => esc(w)).join(' · ')}</div>`
+        : '';
+      return `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="pill ${ok ? 'pill-ok' : 'pill-err'}">${ok ? '✅ Sẵn sàng dựng WordPress' : '⛔ Chặn an toàn tài nguyên'}</span>
+          <span class="pill pill-muted">VPS ${esc(d.host || '')}</span>
+          <span class="pill pill-info">PHP ${esc(d.php_version || '—')} · WP-CLI ${esc(d.wp_cli_version || '—')}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:8px">
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+            <div style="font-size:11px;color:var(--muted)">Ổ cứng trống</div>
+            <strong style="color:${d.disk_avail_mb < 1024 ? '#b91c1c' : '#0f172a'}">${diskGb} GB / ${diskTotGb} GB (${d.disk_use_pct || 0}%)</strong>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+            <div style="font-size:11px;color:var(--muted)">Inodes (số tệp trống)</div>
+            <strong style="color:${d.inodes_free < 15000 ? '#b91c1c' : '#0f172a'}">${inodesFree} (${d.inodes_use_pct || 0}%)</strong>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+            <div style="font-size:11px;color:var(--muted)">RAM khả dụng</div>
+            <strong style="color:${d.ram_avail_mb < 250 ? '#b91c1c' : '#0f172a'}">${d.ram_avail_mb || 0} MB / ${d.ram_total_mb || 0} MB</strong>
+          </div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
+            <div style="font-size:11px;color:var(--muted)">Cơ sở dữ liệu &amp; Web</div>
+            <strong>${esc((d.db_engine || 'mariadb').toUpperCase())} ${esc(d.db_version || '')} · ${d.total_websites_count || 0} web</strong>
+          </div>
+        </div>
+        ${stgListHtml}
+        ${warnsHtml}
+        ${blockersHtml}
+      `;
+    }
+
+    async function loadVpsHealth(targetElId, syncProvisionBtn) {
+      const box = $(targetElId);
+      if (!box) return;
+      box.innerHTML = '⏳ Đang kiểm tra ổ cứng, inodes, RAM &amp; WP-CLI trên VPS…';
+      try {
+        const res = await fetch('/vps/status', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        box.innerHTML = renderVpsHealthHtml(data);
+        if (syncProvisionBtn && $('btn-vps-provision')) {
+          $('btn-vps-provision').disabled = !data.safe_to_provision;
+        }
+      } catch (err) {
+        box.innerHTML = `<div style="color:#b91c1c">❌ Không thể kiểm tra VPS: ${esc(err.message)}</div>`;
+        if (syncProvisionBtn && $('btn-vps-provision')) $('btn-vps-provision').disabled = true;
+      }
+    }
+    function refreshStagingVpsHealth() { loadVpsHealth('stg-vps-health', true); }
+    function openVpsStatusModal() {
+      $('vps-status-modal').classList.add('open');
+      loadVpsHealth('vps-modal-body', false);
+    }
+
+    async function provisionWpOnVpsNow() {
+      const projectId = $('stg-project-id').value;
+      const slug = ($('stg-vps-slug').value || '').trim().toLowerCase();
+      const notes = ($('stg-notes').value || '').trim();
+      const btn = $('btn-vps-provision');
+      btn.disabled = true;
+      btn.textContent = '⏳ Đang dựng WordPress (30–90s)…';
+      startBusy('⏳ Đang dựng WordPress Staging trên VPS CyberPanel (tạo subdomain + SSL + WP-CLI + Child Theme)…');
+      try {
+        const res = await apiPost(`/workflows/wf08/wp-provision/${encodeURIComponent(projectId)}`, {
+          subdomain_slug: slug,
+          notes,
+        });
+        showToast(`✅ Đã dựng xong WordPress Staging tại ${res.staging_url}!`, 'ok');
+        finishBusy(`✅ Đã dựng WordPress Staging: ${res.staging_url}`, res.staging_url, '🌐 Mở bản chạy thử ↗');
+        closeModal('staging-modal');
+        await loadDashboard();
+        if (res.one_time_secret && res.one_time_secret.share_path) {
+          const fullUrl = `${window.location.origin}${res.one_time_secret.share_path}`;
+          openHandoverZaloModal(projectId, fullUrl, res.one_time_secret.expires_at);
+        }
+      } catch (err) {
+        closeBusy();
+        showToast(`Chưa thể tự dựng WordPress trên VPS: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Tự dựng WordPress trên VPS';
+      }
+    }
+
+    async function exportWpDbFromVps(projectId) {
+      startBusy('⏳ Đang xuất cơ sở dữ liệu WordPress thật qua SSH/WP-CLI (quét an toàn bí mật)…');
+      try {
+        const res = await apiPost(`/projects/${encodeURIComponent(projectId)}/wp-export-db`, {});
+        const v = res.sql_verification || {};
+        const kb = Math.max(1, Math.round((v.size_bytes || 0) / 1024));
+        finishBusy(`✅ Đã xuất & kiểm tra Database (${v.tables_detected || 0} bảng · ${kb} KB)!`);
+        showToast(`✅ Đã xuất & kiểm tra Database (${v.tables_detected || 0} bảng · ${kb} KB)! Bấm "Đóng gói bản mới" để kèm vào .zip.`, 'ok');
+        await loadDashboard();
+        openProjectDrawer(projectId);
+      } catch (err) {
+        closeBusy();
+        showToast(`Lỗi xuất Database từ VPS: ${err.message}`, 'error');
+      }
+    }
+
+    async function cleanupWpStagingOnVps(projectId, stagingDomain) {
+      const typed = window.prompt(
+        `Xác nhận xóa bản chạy thử tạm trên VPS để giải phóng dung lượng.\nChỉ xóa được subdomain bắt đầu bằng "stg-" (an toàn cho 17 web thật).\n\nNhập chính xác tên miền để xác nhận: ${stagingDomain}`,
+        ''
+      );
+      if (typed === null) return;
+      if (typed.trim().toLowerCase() !== stagingDomain.toLowerCase()) {
+        return showToast('Tên miền xác nhận không khớp — đã hủy thao tác xóa.', 'error');
+      }
+      startBusy(`⏳ Đang dọn gọn bản staging ${stagingDomain} và database tạm trên VPS…`);
+      try {
+        await apiPost(`/projects/${encodeURIComponent(projectId)}/wp-cleanup-staging`, {
+          confirm_domain: typed.trim().toLowerCase(),
+        });
+        finishBusy(`🧹 Đã dọn sạch ${stagingDomain} trên VPS!`);
+        showToast(`🧹 Đã dọn sạch ${stagingDomain} trên VPS!`, 'ok');
+        await loadDashboard();
+        openProjectDrawer(projectId);
+      } catch (err) {
+        closeBusy();
+        showToast(`Lỗi dọn bản Staging trên VPS: ${err.message}`, 'error');
+      }
     }
     function validateStagingUrl() {
       const isCustom = $('stg-impl-type').value === 'custom_web';
@@ -1338,11 +1485,30 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
       const pkgs = p.handover_packages || [];
       const canPackage = Boolean(p.qa_passed && p.production_approved);
+      const mfVps = p.wp_build_manifest || {};
+      let vpsStgDom = String(mfVps.vps_staging_domain || '').trim().toLowerCase();
+      if (!vpsStgDom && p.staging_url && /^https?:\/\/stg-[a-z0-9-]+\./i.test(p.staging_url)) {
+        try { vpsStgDom = new URL(p.staging_url).hostname.toLowerCase(); } catch {}
+      }
+      const isWpVpsManaged = p.implementation_type === 'wordpress' && Boolean(vpsStgDom);
+      const vpsCleaned = Boolean(mfVps.vps_staging_cleaned_at);
+      const vpsToolsHtml = isWpVpsManaged ? `
+        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:9px 10px;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:12px;color:#0c4a6e"><strong>🖥️ VPS Staging:</strong> <code>${esc(vpsStgDom)}</code>${p.wp_sql_attached ? ' · <span class="pill pill-ok">✓ Đã đính kèm DB thật</span>' : ''}${vpsCleaned ? ' · <span class="pill pill-muted">Đã dọn sạch trên VPS</span>' : ''}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${!vpsCleaned ? `<button class="btn-subtle btn-sm" onclick="exportWpDbFromVps('${esc(p.id)}')">🗄️ Xuất DB từ VPS</button>` : ''}
+              ${!vpsCleaned ? `<button class="btn-subtle btn-sm" style="color:#b91c1c" onclick="cleanupWpStagingOnVps('${esc(p.id)}','${esc(vpsStgDom)}')">🧹 Dọn Staging VPS</button>` : ''}
+            </div>
+          </div>
+          ${p.wp_sql_source_note ? `<div class="kcard-meta" style="margin-top:4px;color:#0369a1">${esc(p.wp_sql_source_note)}</div>` : ''}
+        </div>` : '';
+
       const pkgsListHtml = pkgs.length ? [...pkgs].reverse().map((pk) => {
         const kb = Math.max(1, Math.round((pk.size_bytes || 0) / 1024));
         const dbNote = pk.database_required && !pk.database_included
-          ? ' · ⚠️ Chưa kèm DB WordPress (cần export từ hosting WP)'
-          : (!pk.database_required ? ' · Không cần SQL' : '');
+          ? ' · ⚠️ Chưa kèm DB WordPress (bấm "Xuất DB từ VPS" rồi đóng gói lại)'
+          : (pk.database_included ? ' · ✅ Kèm database/website.sql thật' : ' · Không cần SQL');
         return `<div class="pay-row paid" style="margin-top:6px">
           <div>
             <strong>📦 ${esc(pk.filename)}</strong> <span class="pill pill-ok">✓ Đã kiểm tra SHA-256 &amp; Bí mật</span>
@@ -1364,6 +1530,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         </div>
         <div class="drawer-sec">
           <h4><span>📦 Bộ Bàn Giao Website (.zip)</span>${canPackage ? `<button class="btn-primary btn-sm" onclick="createHandoverPackage('${esc(p.id)}')">📦 Đóng gói bản mới</button>` : ''}</h4>
+          ${vpsToolsHtml}
           ${pkgsListHtml}
         </div>
         <div class="drawer-sec">

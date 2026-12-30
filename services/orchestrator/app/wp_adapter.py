@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 MIN_PHP_VERSION = (8, 2)
 MIN_MYSQL_VERSION = (8, 0)
-MIN_MARIADB_VERSION = (10, 6)
+MIN_MARIADB_VERSION = (10, 5)
 
 APPROVED_WP_PLUGINS: frozenset[str] = frozenset({
     "litespeed-cache",
