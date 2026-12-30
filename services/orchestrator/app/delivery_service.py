@@ -572,6 +572,8 @@ class ProjectRecord(BaseModel):
     blueprint_version: int | None = None
     form_snapshot: dict[str, Any] = Field(default_factory=dict)
     custom_staging_html: str = ""
+    wp_sql_dump: str = ""
+    wp_sql_source_note: str = ""
     tech_stack: str = ""
     repo_url: str = ""
     price_vnd: int = 0

@@ -361,6 +361,7 @@ def approve_demo_and_configure_project(
     proj.blueprint_id = bp["id"]
     proj.blueprint_version = int(bp["version"])
     proj.form_snapshot = dict(bp["form_snapshot"])
+    store.put_project(proj)
     # Save initial non-secret admin access defaults so Handover Modal is pre-populated automatically
     mgmt_mode = bp["form_snapshot"]["management_mode"]
     default_pwd_method = "agency_managed" if mgmt_mode == "agency_care_managed" else "client_email_reset"

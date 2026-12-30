@@ -23,11 +23,13 @@ import zipfile
 from datetime import datetime
 from typing import Any
 
+from .custom_builder import build_custom_static_site, verify_custom_site_links
 from .delivery_service import DeliveryService, ImplementationType, PLACEHOLDER, ProjectRecord
 from .engine import NotFoundError, PermissionDeniedError, StateConflictError
 from .handover_templates import render_handover_markdown
 from .models import ApprovalStatus, utc_now_iso
 from .store import StateStore
+from .wp_adapter import build_wp_migration_script, build_wp_provision_script, verify_wp_sql_dump
 
 SECRET_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("google_api_key", re.compile(r"AIza[0-9A-Za-z_-]{20,}")),
@@ -210,24 +212,25 @@ def _collect_package_files(
 
     if is_custom:
         _, clean_html = delivery.export_clean_production_html(proj.id)
-        files_text["dist/index.html"] = clean_html
+        site_files = build_custom_static_site(proj, blueprint=blueprint, primary_index_html=clean_html)
+        files_text.update(site_files)
         files_text["config/env.example"] = (
             "# Bien moi truong mau cho website tinh (khong chua bi mat)\n"
             f"SITE_DOMAIN={proj.domain}\n"
             f"CONTACT_FORM_EMAIL={(proj.admin_access or {}).get('admin_email') or 'contact@' + proj.domain}\n"
         )
         files_text["docs/INSTALL.md"] = (
-            f"# HƯỚNG DẪN CÀI ĐẶT WEBSITE TỰ PHÁT TRIỂN — {proj.domain}\n\n"
-            "Website tĩnh tốc độ cao, **không yêu cầu cơ sở dữ liệu (SQL)** và không cần cài plugin.\n\n"
+            f"# HƯỚNG DẪN CÀI ĐẶT WEBSITE TỰ PHÁT TRIỂN (ĐA TRANG) — {proj.domain}\n\n"
+            "Website tĩnh tốc độ cao gồm 5 trang chuẩn B2B (`index.html`, `gioi-thieu.html`, `san-pham.html`, `du-an.html`, `lien-he.html`), **không yêu cầu cơ sở dữ liệu (SQL)** và không cần cài plugin.\n\n"
             "## Kiểm tra chạy thử trên máy tính\n"
             "1. Giải nén file `.zip`.\n"
-            "2. Mở trực tiếp `dist/index.html` trên trình duyệt Chrome/Edge để đối chiếu giao diện.\n"
+            "2. Mở trực tiếp `dist/index.html` trên trình duyệt Chrome/Edge và bấm chuyển qua các trang con.\n"
             "3. Đối chiếu `checksums.txt` để xác nhận tệp không bị thay đổi.\n"
         )
         files_text["docs/DEPLOY.md"] = (
             f"# HƯỚNG DẪN ĐƯA LÊN HOSTING CHÍNH — {proj.domain}\n\n"
             "## Cách 1 — Firebase Hosting (Khuyên dùng · Miễn phí SSL)\n"
-            "1. Chép thư mục `dist/` vào dự án Firebase Hosting.\n"
+            "1. Chép toàn bộ thư mục `dist/` (gồm cả `assets/`, `sitemap.xml`, `robots.txt`) vào dự án Firebase Hosting.\n"
             "2. Chạy `firebase deploy --only hosting` và trỏ DNS tên miền chính.\n\n"
             "## Cách 2 — Cloudflare Pages / Netlify / cPanel Hosting\n"
             "1. Tải toàn bộ nội dung trong thư mục `dist/` lên thư mục gốc `public_html/` (hoặc kéo thả thư mục `dist/` lên Cloudflare Pages).\n"
@@ -235,29 +238,47 @@ def _collect_package_files(
         )
         database_included = False
         database_required = False
-        restore_test = "verified_static_html_build_and_checksum"
-        runtime_reqs = {"type": "static_http_server", "database": "none", "https": "required"}
+        restore_test = "verified_multipage_static_build_links_and_checksum"
+        runtime_reqs = {"type": "static_http_server", "pages": 5, "database": "none", "https": "required"}
     else:
         files_text.update(_build_wp_theme_files(proj, blueprint))
+        files_text["scripts/provision-wp-staging.sh"] = build_wp_provision_script(
+            proj,
+            blueprint,
+            staging_url=proj.staging_url or f"https://staging.{proj.domain}",
+        )
+        files_text["scripts/migrate-domain.sh"] = build_wp_migration_script(
+            staging_url=proj.staging_url or f"https://staging.{proj.domain}",
+            prod_url=prod_url,
+        )
         files_text["docs/INSTALL.md"] = (
             f"# HƯỚNG DẪN CÀI ĐẶT BỘ WORDPRESS STARTER — {proj.domain}\n\n"
             "1. Sao lưu toàn bộ website cũ (mã nguồn + database) trước khi thao tác.\n"
             "2. Cài WordPress mới nhất (PHP 8.2+ · MySQL 8.0 / MariaDB 10.6+) và theme nền **Astra**.\n"
-            "3. Tải thư mục `source/wp-content/themes/tkv-*-child/` vào `wp-content/themes/` và kích hoạt.\n"
-            "4. Cấu hình các plugin cho phép: LiteSpeed Cache, WPForms Lite, SEO Schema tối giản.\n"
+            "3. Tải thư mục `source/wp-content/themes/tkv-*-child/` vào `wp-content/themes/` và kích hoạt (hoặc chạy `scripts/provision-wp-staging.sh` bằng WP-CLI).\n"
+            "4. Cấu hình các plugin trong danh sách an toàn: LiteSpeed Cache, WPForms Lite, SEO Schema tối giản.\n"
         )
         files_text["docs/MIGRATION.md"] = (
             f"# HƯỚNG DẪN CHUYỂN DOMAIN AN TOÀN (WP-CLI) — {proj.domain}\n\n"
-            "⚠️ Tuyệt đối không dùng lệnh tìm-thay chuỗi SQL thô trên dữ liệu serialized của WordPress.\n\n"
+            "⚠️ Tuyệt đối không dùng lệnh tìm-thay chuỗi SQL thô trên dữ liệu serialized của WordPress. Hãy chạy sẵn script `scripts/migrate-domain.sh`:\n\n"
             "1. Chạy thử: `wp search-replace 'https://staging.domain' 'https://" + proj.domain + "' --dry-run --all-tables`\n"
             "2. Sao lưu DB: `wp db export pre-migration-backup.sql`\n"
             "3. Chạy thật: `wp search-replace 'https://staging.domain' 'https://" + proj.domain + "' --all-tables`\n"
             "4. Xóa cache & lưu lại Đường dẫn tĩnh (Permalinks) trong wp-admin.\n"
         )
         files_text["docs/ADMIN-GUIDE.md"] = render_handover_markdown(proj, prod_url, approval=apr)
-        database_included = False
+        attached_sql = (getattr(proj, "wp_sql_dump", "") or "").strip()
+        if attached_sql:
+            sql_check = verify_wp_sql_dump(attached_sql)
+            if not sql_check["valid"]:
+                raise StateConflictError("SQL dump WordPress đính kèm không hợp lệ: " + " | ".join(sql_check["errors"]))
+            files_text["database/website.sql"] = attached_sql + ("\n" if not attached_sql.endswith("\n") else "")
+            database_included = True
+            restore_test = "verified_wp_theme_scripts_sql_safety_and_checksum"
+        else:
+            database_included = False
+            restore_test = "verified_theme_scripts_manifest_no_external_wp_db_connected"
         database_required = True
-        restore_test = "verified_theme_manifest_and_checksum_no_external_wp_db_connected"
         runtime_reqs = {"php": ">=8.2", "database": "MySQL 8.0 / MariaDB 10.6+", "parent_theme": "astra"}
 
     files_bytes: dict[str, bytes] = {
@@ -366,22 +387,44 @@ def verify_handover_zip(
 
         # Platform smoke checks
         if implementation_type == ImplementationType.CUSTOM_WEB.value:
-            if "website-handover/dist/index.html" not in names:
-                errors.append("Thiếu dist/index.html trong gói Website tự phát triển.")
+            required_custom = {
+                "website-handover/dist/index.html",
+                "website-handover/dist/gioi-thieu.html",
+                "website-handover/dist/san-pham.html",
+                "website-handover/dist/du-an.html",
+                "website-handover/dist/lien-he.html",
+                "website-handover/dist/assets/styles.css",
+                "website-handover/dist/sitemap.xml",
+                "website-handover/dist/robots.txt",
+            }
+            missing_req = sorted(required_custom - names)
+            if missing_req:
+                errors.append(f"Thiếu tệp website tĩnh bắt buộc: {', '.join(missing_req[:4])}")
             else:
                 html_doc = zf.read("website-handover/dist/index.html").decode("utf-8", errors="ignore")
+                dist_text_map = {
+                    m[len("website-handover/"):]: zf.read(m).decode("utf-8", errors="ignore")
+                    for m in names
+                    if m.startswith("website-handover/dist/")
+                }
+                links_ok, link_errs = verify_custom_site_links(dist_text_map)
                 if "noindex" in html_doc.lower():
                     errors.append("dist/index.html vẫn còn thẻ noindex (sẽ chặn Google lập chỉ mục).")
                 elif not re.search(r"<title[^>]*>.+?</title>", html_doc, re.I | re.S):
                     errors.append("dist/index.html thiếu thẻ <title>.")
                 elif not is_simulation and PLACEHOLDER in html_doc:
                     errors.append(f"dist/index.html dự án THỰC TẾ vẫn còn chữ giữ chỗ {PLACEHOLDER}.")
+                elif not links_ok:
+                    errors.append("; ".join(link_errs[:4]))
                 else:
                     checks_passed.append("custom_html_smoke_verified")
+                    checks_passed.append("multipage_internal_links_verified")
         else:
             theme_jsons = [n for n in names if n.endswith("/theme.json")]
             if not theme_jsons:
                 errors.append("Thiếu theme.json trong gói WordPress Starter.")
+            elif "website-handover/scripts/migrate-domain.sh" not in names:
+                errors.append("Thiếu scripts/migrate-domain.sh (WP-CLI an toàn).")
             else:
                 try:
                     parsed = json.loads(zf.read(theme_jsons[0]).decode("utf-8"))
@@ -389,6 +432,7 @@ def verify_handover_zip(
                         errors.append("theme.json không đúng chuẩn WordPress schema version 3.")
                     else:
                         checks_passed.append("wp_child_theme_smoke_verified")
+                        checks_passed.append("wp_cli_scripts_verified")
                 except Exception as exc:
                     errors.append(f"theme.json lỗi cú pháp JSON: {exc}")
 

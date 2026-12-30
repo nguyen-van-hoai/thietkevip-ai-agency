@@ -13,9 +13,12 @@ def test_cc_01_root_serves_control_center_html():
     assert res.status_code == 200
     assert "text/html" in res.headers["content-type"]
     assert "THIETKEVIP" in res.text
-    assert "/dashboard/full" in res.text
-    assert "/approvals/" in res.text
-    assert "/stage4/change-requests" in res.text
+    assert "/static/crm.js" in res.text
+    js_res = client.get("/static/crm.js")
+    assert js_res.status_code == 200
+    assert "/dashboard/full" in js_res.text
+    assert "/approvals/" in js_res.text
+    assert "/stage4/change-requests" in js_res.text
     assert "4 Giai đoạn khép kín" in res.text
 
 
@@ -95,8 +98,8 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
     store = StateStore()
     client = TestClient(create_app(store=store, maintenance_probe=fake_probe, qa_probe=fake_qa_probe))
 
-    # --- UX 1, 2, 3, 4, Bug 7 & v0.18.0 Overhaul: Control Center HTML assertions ---
-    assert client.get("/health").json()["version"] == "0.18.0"
+    # --- UX 1, 2, 3, 4, Bug 7 & v0.19.0 Overhaul: Control Center HTML assertions ---
+    assert client.get("/health").json()["version"] == "0.19.0"
     html = client.get("/").text
     assert 'id="ob-impl-type"' in html
     assert 'id="stg-impl-type"' in html

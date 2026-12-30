@@ -11,9 +11,10 @@ from urllib.parse import quote, urlparse
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.18.0"
+APP_VERSION = "0.19.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -61,6 +62,12 @@ from .delivery_service import (
     UXUIProduceRequest,
 )
 from .handover_package_service import HandoverPackageService
+from .ops_service import (
+    ScheduledSweepRequest,
+    run_expired_data_cleanup,
+    run_scheduled_maintenance_sweep,
+)
+from .wp_adapter import WpEnvironmentCheckRequest, WpSqlAttachRequest, validate_wp_environment, verify_wp_sql_dump
 from .handover_secret_service import (
     HandoverSecretCreateRequest,
     HandoverSecretRevealRequest,
@@ -181,6 +188,8 @@ def create_app(
     static_index = static_dir / "index.html"
     static_login = static_dir / "login.html"
     static_secret_view = static_dir / "secret_view.html"
+    if static_dir.exists():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
     def _client_ip(request: Request) -> str:
         xff = request.headers.get("x-forwarded-for", "").strip()
@@ -922,6 +931,34 @@ def create_app(
     def wf08_probe_staging(req: StagingProbeRequest) -> dict[str, Any]:
         return delivery.probe_staging(req)
 
+    @app.post("/workflows/wf08/wp-env-check")
+    def wf08_wp_env_check(req: WpEnvironmentCheckRequest) -> dict[str, Any]:
+        return validate_wp_environment(req)
+
+    @app.post("/projects/{project_id}/wp-sql-attach")
+    def attach_project_wp_sql(project_id: str, req: WpSqlAttachRequest) -> dict[str, Any]:
+        try:
+            proj = delivery.get_project(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        check = verify_wp_sql_dump(req.sql_content)
+        if not check["valid"]:
+            raise HTTPException(status_code=400, detail=" | ".join(check["errors"]))
+        proj.wp_sql_dump = req.sql_content.strip()
+        proj.wp_sql_source_note = req.source_note.strip()
+        proj.updated_at = utc_now_iso()
+        proj.version += 1
+        store.put_project(proj)
+        store.append_event({
+            "timestamp": proj.updated_at,
+            "type": "project.wp_sql_attached",
+            "severity": "info",
+            "actor": "founder",
+            "target_ref": project_id,
+            "details": f"tables={check['tables_detected']}, bytes={check['size_bytes']}",
+        })
+        return {"project_id": project_id, "sql_verification": check}
+
     @app.post("/workflows/wf08/staging-build/{project_id}")
     def wf08_staging_build(project_id: str, req: StagingBuildRequest) -> dict[str, Any]:
         try:
@@ -1079,6 +1116,18 @@ def create_app(
             return maintenance.run_check(req).model_dump()
         except AuditInputError as e:
             raise HTTPException(status_code=400, detail=str(e)) from e
+
+    @app.post("/workflows/wf10/scheduled-sweep")
+    def wf10_scheduled_sweep(req: ScheduledSweepRequest | None = None) -> dict[str, Any]:
+        return run_scheduled_maintenance_sweep(
+            store=store,
+            maintenance=maintenance,
+            req=req or ScheduledSweepRequest(),
+        )
+
+    @app.post("/ops/cleanup-expired")
+    def ops_cleanup_expired() -> dict[str, Any]:
+        return run_expired_data_cleanup(store=store, actor="founder")
 
     @app.get("/maintenance")
     def list_maintenance() -> dict[str, Any]:

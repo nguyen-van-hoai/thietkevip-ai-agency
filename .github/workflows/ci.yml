@@ -1,0 +1,73 @@
+name: THIETKEVIP CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-and-frontend:
+    name: Python Orchestrator, Security & Frontend Checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/orchestrator
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pytest suite
+        run: pytest -q
+
+      - name: Validate Frontend JS syntax, brand consistency & no raw confirm()
+        run: |
+          node -e "
+            const fs = require('fs'), vm = require('vm');
+            const js = fs.readFileSync('app/static/crm.js', 'utf8');
+            if (js.includes('THIETKEVIP AI AGENCY')) throw new Error('Legacy brand in crm.js');
+            if (js.includes('confirm(')) throw new Error('Raw confirm() in crm.js');
+            new vm.Script(js);
+            for (const f of ['app/static/index.html', 'app/static/login.html', 'app/static/secret_view.html']) {
+              const h = fs.readFileSync(f, 'utf8');
+              if (h.includes('THIETKEVIP AI AGENCY')) throw new Error('Legacy brand in ' + f);
+              if (h.includes('confirm(')) throw new Error('Raw confirm() in ' + f);
+              if (f !== 'app/static/index.html') {
+                const m = h.match(/<script>([\s\S]*?)<\/script>/);
+                if (!m) throw new Error('Missing inline script in ' + f);
+                new vm.Script(m[1]);
+              }
+            }
+            console.log('ALL_FRONTEND_CHECKS_OK');
+          "
+
+  audit-engine:
+    name: Node.js Audit Engine Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/audit-engine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run zero-dependency audit engine tests
+        run: npm test
