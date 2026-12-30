@@ -39,14 +39,13 @@
 
 ---
 
-## Bản phát hành `v0.20.0` (2026-12-30 · Tích hợp VPS Staging WordPress thật `45.251.114.211` — CyberPanel + lsphp83 + WP-CLI)
+## Bản phát hành `v0.20.0` (2026-12-30 · Commit `1e0c716` · Cloud Run `tkv-orchestrator-00050-85g` — ĐÃ KÍCH HOẠT SỐNG)
 
-- **Đã hoàn thành:**
-  - **Khảo sát chỉ đọc VPS `45.251.114.211`:** Xác nhận CyberPanel `v2.3 build 1`, OpenLiteSpeed, PHP `8.3.36` (`lsphp83`), MariaDB `10.5.16`, WP-CLI `2.12.0`, DNS wildcard `*.thietkevip.com -> 45.251.114.211`, đang vận hành 17 website thật (kể cả `thietkevip.com`). Phát hiện cảnh báo nghiêm trọng: `/dev/vda1` đầy `92%` (`1.5 GB` trống) và **Inodes đầy `100%`** (`4.9K / 1.2M` trống) chủ yếu do `829.422` tệp phiên PHP cũ tại `/var/lib/php/session`, bản sao cũ `/usr/local/CyberCP/public/imunifyav.old.*` (`~2.0 GB`) và `/var/cache/yum` (`648 MB`).
-  - **Thiết lập SSH Key không dùng mật khẩu:** Sinh cặp khóa `ed25519` riêng (`tkv-crm-orchestrator@thietkevip`), gắn public key lên VPS, xác minh đăng nhập không mật khẩu với dấu vân tay máy chủ ghim cứng (`SHA-256: 5a0f5f87...`), cất private key vào Google Secret Manager (`tkv-vps-ssh-key`), xóa trắng khóa tạm trên máy local.
-  - **`app/wp_vps_service.py` + `app/main.py`:** Bổ sung 4 API bảo vệ sau phiên Giám đốc (`GET /vps/status`, `POST /workflows/wf08/wp-provision/{project_id}`, `POST /projects/{project_id}/wp-export-db`, `POST /projects/{project_id}/wp-cleanup-staging`) với khóa cứng tiền tố cô lập `stg-*.thietkevip.com` + DB `stg_*`, chốt chặn tự dừng nếu đĩa `< 1 GB` / Inodes `< 15.000` / RAM `< 250 MB`, truyền bí mật qua stdin (không lộ argv/Firestore) và tự niêm phong mật khẩu `wp-admin` vào Link tự hủy 1 lần.
-  - **`app/wp_adapter.py` & Frontend (`index.html`, `crm.js`):** Cập nhật tương thích MariaDB `>= 10.5`, thêm bảng theo dõi sức khỏe VPS (Ổ cứng / Inodes / RAM / PHP / WP-CLI), nút 1-bấm `🚀 Tự dựng WordPress trên VPS`, `🗄️ Xuất DB từ VPS` và `🧹 Dọn Staging VPS`.
+- **Đã hoàn thành & xác minh sống:**
+  - **Khảo sát & dọn an toàn VPS `45.251.114.211`:** Xác nhận CyberPanel `v2.3 build 1`, OpenLiteSpeed, PHP `8.3.36` (`lsphp83`), MariaDB `10.5.16`, WP-CLI `2.12.0`, DNS wildcard `*.thietkevip.com -> 45.251.114.211`, đang vận hành 17 website thật. Sau khi Giám đốc phê duyệt, đã dọn an toàn 3 nhóm rác (`/var/lib/php/session` cũ >24h, `/usr/local/CyberCP/public/imunifyav.old.*`, `yum clean all`):
+    - **Inodes:** từ `100%` (`4.9K` trống) xuống **`29%` (`875K` trống — giải phóng `~870.000` inodes)**.
+    - **Ổ cứng `/dev/vda1`:** từ `92%` (`1.5 GB` trống) xuống **`78%` (`4.0 GB` trống — giải phóng `2.5 GB`)**.
+    - Xác nhận `mariadb`, `lsws`, `lscpd` đang `active` và `https://thietkevip.com` trả `HTTP/1.1 200 OK`.
+  - **SSH Key không mật khẩu + Secret Manager + Cloud Run:** Sinh cặp khóa `ed25519` (`bc2eeaa43941bf17`), ghim dấu vân tay máy chủ (`SHA-256: 5a0f5f87...`), lưu vào `tkv-vps-ssh-key`, cấp quyền `roles/secretmanager.secretAccessor` tối thiểu cho `sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com` và triển khai sống bản `tkv-orchestrator-00050-85g` (`v0.20.0`, xác nhận `/health` 200 và `/vps/status` khóa `401` khi chưa đăng nhập).
+  - **`app/wp_vps_service.py` + `app/wp_adapter.py` + `app/main.py` + UI (`index.html`, `crm.js`):** Hoàn tất 4 API & nút 1-bấm trên CRM (`🖥️ Sức khỏe VPS Staging`, `🚀 Tự dựng WordPress trên VPS`, `🗄️ Xuất DB từ VPS`, `🧹 Dọn Staging VPS`), khóa cứng tiền tố cô lập `stg-*.thietkevip.com` & DB `stg_*`, chốt tự dừng khi đĩa `< 1 GB` / Inodes `< 15.000` / RAM `< 250 MB`.
 - **Kiểm thử tự động:** `75/75 pytest` + `10/10 audit-engine` + `ALL_FRONTEND_CHECKS_OK` (`0` bí mật trong repo).
-- **Chờ Giám đốc xác nhận 2 thao tác cuối để kích hoạt sống trên Cloud Run:**
-  1. Cấp quyền đọc duy nhất secret `tkv-vps-ssh-key` cho `sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com` (IAM tối thiểu quyền) để deploy `v0.20.0` lên Cloud Run.
-  2. Duyệt dọn 3 nhóm tệp rác an toàn trên VPS (`/var/lib/php/session` cũ >24h, `/usr/local/CyberCP/public/imunifyav.old.*`, `yum clean all`) để giải phóng ~`830.000` inodes và ~`5–6 GB` ổ cứng trước khi dựng bản WordPress Staging đầu tiên.
