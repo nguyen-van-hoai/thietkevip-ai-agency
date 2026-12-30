@@ -16,6 +16,7 @@ Security & Production-Safety Guarantees:
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -25,10 +26,14 @@ import re
 import secrets
 import shlex
 import string
+import time
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 from urllib.parse import urlparse
 
+import httpx
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import BaseModel, Field
 
 from .delivery_service import DeliveryService, ImplementationType, StagingBuildRequest, AdminAccessUpdateRequest
@@ -82,6 +87,7 @@ class VpsConfig:
     host: str = ""
     port: int = 22
     user: str = "root"
+    agent_url: str = ""
     ssh_key_pem: str = ""
     host_key_sha256: str = ""
     staging_domain_suffix: str = DEFAULT_STAGING_SUFFIX
@@ -94,7 +100,13 @@ class VpsConfig:
     min_avail_ram_mb: int = 250
 
     @property
+    def use_https_agent(self) -> bool:
+        return bool(self.agent_url and self.agent_url.startswith("https://"))
+
+    @property
     def is_configured(self) -> bool:
+        if self.use_https_agent:
+            return bool(self.agent_url and self.ssh_key_pem)
         return bool(self.host and self.ssh_key_pem and self.host_key_sha256)
 
     @classmethod
@@ -112,6 +124,7 @@ class VpsConfig:
             host=(os.getenv("TKV_VPS_HOST") or "").strip(),
             port=int(os.getenv("TKV_VPS_PORT") or "22"),
             user=(os.getenv("TKV_VPS_USER") or "root").strip(),
+            agent_url=(os.getenv("TKV_VPS_AGENT_URL") or "").strip().rstrip("/"),
             ssh_key_pem=key_pem,
             host_key_sha256=(os.getenv("TKV_VPS_HOST_KEY_SHA256") or "").strip().lower(),
             staging_domain_suffix=(os.getenv("TKV_VPS_STAGING_DOMAIN_SUFFIX") or DEFAULT_STAGING_SUFFIX).strip().lower().lstrip("."),
@@ -581,6 +594,107 @@ get_footer();
 """
 
 
+def _load_ed25519_private_key(pem_text: str) -> Ed25519PrivateKey:
+    raw = (pem_text or "").strip().encode("utf-8")
+    if not raw:
+        raise VpsConfigError("Chưa cấu hình khóa bí mật Ed25519 (TKV_VPS_SSH_KEY).")
+    try:
+        key = serialization.load_ssh_private_key(raw, password=None)
+    except Exception:
+        try:
+            key = serialization.load_pem_private_key(raw, password=None)
+        except Exception as exc:
+            raise VpsConfigError(f"Khóa bí mật Ed25519 không hợp lệ: {exc}") from exc
+    if not isinstance(key, Ed25519PrivateKey):
+        raise VpsConfigError("Khóa TKV_VPS_SSH_KEY phải là định dạng Ed25519.")
+    return key
+
+
+def sign_agent_request(
+    method: str,
+    path: str,
+    body_bytes: bytes,
+    private_key_pem: str,
+    *,
+    timestamp: int | None = None,
+    nonce: str | None = None,
+) -> dict[str, str]:
+    """Create Ed25519-signed headers for the HTTPS VPS Agent (timestamp + nonce + SHA-256 body)."""
+    priv = _load_ed25519_private_key(private_key_pem)
+    ts_str = str(int(timestamp if timestamp is not None else time.time()))
+    nonce_str = nonce or secrets.token_urlsafe(18)
+    body_sha = hashlib.sha256(body_bytes or b"").hexdigest()
+    canonical = f"{method.upper()}\n{path}\n{ts_str}\n{nonce_str}\n{body_sha}".encode("utf-8")
+    sig_b64 = base64.urlsafe_b64encode(priv.sign(canonical)).rstrip(b"=").decode("ascii")
+    return {
+        "Content-Type": "application/json; charset=utf-8",
+        "X-TKV-Timestamp": ts_str,
+        "X-TKV-Nonce": nonce_str,
+        "X-TKV-Signature": sig_b64,
+    }
+
+
+class HttpsAgentVpsClient:
+    """Ed25519-signed HTTPS client for the localhost-only CyberPanel VPS Agent (port 443)."""
+
+    def __init__(
+        self,
+        config: VpsConfig,
+        *,
+        transport_fn: Callable[[str, str, dict[str, str], bytes, int], tuple[int, dict[str, Any]]] | None = None,
+    ) -> None:
+        self.config = config
+        self._transport_fn = transport_fn
+
+    def call(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        timeout: int = 90,
+    ) -> dict[str, Any]:
+        if not self.config.use_https_agent:
+            raise VpsConfigError("Chưa cấu hình TKV_VPS_AGENT_URL (phải bắt đầu bằng https://).")
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else b""
+        url = f"{self.config.agent_url}{path}"
+
+        def _send_once(ts_override: int | None = None) -> tuple[int, dict[str, Any], str]:
+            headers = sign_agent_request(method, path, body, self.config.ssh_key_pem, timestamp=ts_override)
+            if self._transport_fn is not None:
+                st, dt = self._transport_fn(method, url, headers, body, timeout)
+                return st, dt, ""
+            try:
+                with httpx.Client(timeout=timeout, verify=True, follow_redirects=False) as client:
+                    resp = client.request(method, url, content=body if body else None, headers=headers)
+                try:
+                    dt = resp.json()
+                except Exception:
+                    dt = {"error": resp.text[:300]}
+                return resp.status_code, dt, str(resp.headers.get("X-TKV-Server-Time") or "")
+            except Exception as exc:
+                raise VpsConnectionError(
+                    f"Không thể kết nối HTTPS tới VPS Agent ({self.config.agent_url}): {exc}"
+                ) from exc
+
+        status_code, data, srv_time = _send_once()
+        # Resilient clock-drift recovery: if VPS clock drifted (NTP off), re-sign once with server epoch + fresh nonce
+        if status_code == 403 and "timestamp expired" in str(data.get("error") or "").lower() and srv_time.isdigit():
+            status_code, data, _ = _send_once(ts_override=int(srv_time))
+
+        if status_code == 403:
+            err_msg = str(data.get("error") or "Chữ ký xác thực hoặc phạm vi staging bị từ chối.")
+            if "Forbidden domain" in err_msg or "Forbidden database" in err_msg:
+                raise VpsGuardError(err_msg)
+            raise VpsConnectionError(f"VPS Agent từ chối xác thực (403): {err_msg}")
+        if status_code >= 400:
+            err_msg = str(data.get("error") or f"HTTP {status_code}")
+            if err_msg.startswith("RESOURCE_GUARD:"):
+                raise StateConflictError(err_msg.replace("RESOURCE_GUARD:", "").strip())
+            raise VpsConnectionError(f"VPS Agent báo lỗi ({status_code}): {err_msg}")
+        return data
+
+
 class WordPressVpsService:
     """Orchestrates safe, isolated WordPress staging automation on the THIETKEVIP CyberPanel VPS."""
 
@@ -592,35 +706,54 @@ class WordPressVpsService:
         *,
         config: VpsConfig | None = None,
         runner: VpsCommandRunner | None = None,
+        agent_client: HttpsAgentVpsClient | None = None,
     ) -> None:
         self.store = store
         self.delivery = delivery
         self.secrets_svc = secrets_svc
         self.config = config or VpsConfig.from_env()
         self._runner = runner
+        self._agent_client = agent_client
+
+    def _use_agent(self) -> bool:
+        return self._agent_client is not None or (self._runner is None and self.config.use_https_agent)
+
+    def _get_agent_client(self) -> HttpsAgentVpsClient:
+        if self._agent_client is not None:
+            return self._agent_client
+        return HttpsAgentVpsClient(self.config)
 
     def _get_runner(self) -> VpsCommandRunner:
         if self._runner is not None:
             return self._runner
         if not self.config.is_configured:
             raise VpsConfigError(
-                "Máy chủ VPS Staging chưa được kết nối (thiếu TKV_VPS_HOST, TKV_VPS_SSH_KEY hoặc TKV_VPS_HOST_KEY_SHA256)."
+                "Máy chủ VPS Staging chưa được kết nối (thiếu TKV_VPS_AGENT_URL/TKV_VPS_HOST hoặc TKV_VPS_SSH_KEY)."
             )
         return ParamikoVpsRunner(self.config)
 
     def check_health(self) -> dict[str, Any]:
         """Run a lightweight read-only VPS health probe (disk, inodes, RAM, PHP 8.3, MariaDB, WP-CLI)."""
-        if self._runner is None and not self.config.is_configured:
+        if self._runner is None and self._agent_client is None and not self.config.is_configured:
             return {
                 "configured": False,
                 "reachable": False,
                 "host": self.config.host,
                 "staging_pattern": f"{self.config.staging_prefix}<du-an>.{self.config.staging_domain_suffix}",
                 "safe_to_provision": False,
-                "blockers": ["Chưa cấu hình khóa SSH VPS (TKV_VPS_SSH_KEY) trên máy chủ CRM."],
+                "blockers": ["Chưa cấu hình khóa kết nối VPS (TKV_VPS_SSH_KEY) trên máy chủ CRM."],
                 "warnings": [],
                 "checked_at": utc_now_iso(),
             }
+
+        if self._use_agent():
+            data = self._get_agent_client().call("GET", "/v1/health", timeout=25)
+            data.setdefault("configured", True)
+            data.setdefault("reachable", True)
+            data["host"] = self.config.host or urlparse(self.config.agent_url).hostname or ""
+            data["staging_pattern"] = f"{self.config.staging_prefix}<du-an>.{self.config.staging_domain_suffix}"
+            data["checked_at"] = utc_now_iso()
+            return data
 
         runner = self._get_runner()
         php_q = shlex.quote(self.config.php_bin)
@@ -716,32 +849,58 @@ class WordPressVpsService:
             proj, blueprint
         ).encode("utf-8")
 
-        runner = self._get_runner()
+        if self._use_agent():
+            theme_files_b64 = {
+                posixpath.basename(remote_p): base64.b64encode(raw_b).decode("ascii")
+                for remote_p, raw_b in upload_map.items()
+            }
+            self._get_agent_client().call(
+                "POST",
+                "/v1/provision",
+                payload={
+                    "staging_domain": staging_domain,
+                    "db_name": db_name,
+                    "db_user": db_user,
+                    "db_pass": db_pass,
+                    "wp_admin_user": wp_admin_user,
+                    "wp_admin_pass": wp_admin_pass,
+                    "wp_admin_email": admin_email,
+                    "site_title": clean_name,
+                    "theme_slug": theme_slug,
+                    "plugins": plugins,
+                    "pages": [
+                        {"title": str(p.get("title") or "Trang")[:80], "slug": str(p.get("slug") or "").strip("/") or "trang-chu"}
+                        for p in pages[:8]
+                    ],
+                    "theme_files": theme_files_b64,
+                },
+                timeout=180,
+            )
+        else:
+            runner = self._get_runner()
 
-        # Pass secrets strictly over stdin (never in shell argv or ps aux!)
-        secret_payload = json.dumps({
-            "db_name": db_name,
-            "db_user": db_user,
-            "db_pass": db_pass,
-            "wp_admin_user": wp_admin_user,
-            "wp_admin_pass": wp_admin_pass,
-            "wp_admin_email": admin_email,
-            "site_title": clean_name,
-            "staging_domain": staging_domain,
-            "staging_url": staging_url,
-            "plugins": plugins,
-            "pages": [
-                {"title": str(p.get("title") or "Trang")[:80], "slug": str(p.get("slug") or "").strip("/") or "trang-chu"}
-                for p in pages[:8]
-            ],
-            "php_bin": self.config.php_bin,
-            "wp_bin": self.config.wp_bin,
-            "cp_php": self.config.cyberpanel_php,
-        }, ensure_ascii=False)
+            # Pass secrets strictly over stdin (never in shell argv or ps aux!)
+            secret_payload = json.dumps({
+                "db_name": db_name,
+                "db_user": db_user,
+                "db_pass": db_pass,
+                "wp_admin_user": wp_admin_user,
+                "wp_admin_pass": wp_admin_pass,
+                "wp_admin_email": admin_email,
+                "site_title": clean_name,
+                "staging_domain": staging_domain,
+                "staging_url": staging_url,
+                "plugins": plugins,
+                "pages": [
+                    {"title": str(p.get("title") or "Trang")[:80], "slug": str(p.get("slug") or "").strip("/") or "trang-chu"}
+                    for p in pages[:8]
+                ],
+                "php_bin": self.config.php_bin,
+                "wp_bin": self.config.wp_bin,
+                "cp_php": self.config.cyberpanel_php,
+            }, ensure_ascii=False)
 
-        # Phase A: Create CyberPanel site + isolated DB + WP Core + Astra + plugins + pages (Python3 on VPS via stdin)
-        # Note: CentOS 7 CyberPanel always ships python3 (/usr/local/CyberCP/bin/python3 or python3)
-        remote_step1 = r"""python3 - <<'PYEOF'
+            remote_step1 = r"""python3 - <<'PYEOF'
 import json, os, subprocess, sys
 
 cfg = json.loads(sys.stdin.read())
@@ -771,7 +930,6 @@ if not os.path.isdir(pub):
         "--dkim", "0",
         "--openBasedir", "1",
     ])
-    # Remove default CyberPanel placeholder index.html so WP index.php serves
     idx_html = os.path.join(pub, "index.html")
     if os.path.exists(idx_html):
         os.remove(idx_html)
@@ -851,32 +1009,32 @@ wp_cmd("rewrite", "structure", "/%postname%/", "--hard")
 print("WP_PROVISION_CORE_OK")
 PYEOF"""
 
-        res1 = runner.exec_command(remote_step1, timeout=180, stdin_text=secret_payload)
-        if res1.exit_code != 0 or "WP_PROVISION_CORE_OK" not in res1.stdout:
-            raise VpsConnectionError(
-                f"Dựng WordPress Staging thất bại trên VPS: {(res1.stderr or res1.stdout).strip()[:400]}"
-            )
+            res1 = runner.exec_command(remote_step1, timeout=180, stdin_text=secret_payload)
+            if res1.exit_code != 0 or "WP_PROVISION_CORE_OK" not in res1.stdout:
+                raise VpsConnectionError(
+                    f"Dựng WordPress Staging thất bại trên VPS: {(res1.stderr or res1.stdout).strip()[:400]}"
+                )
 
-        # Phase B: Upload Blueprint Child Theme via SFTP, fix ownership, and activate!
-        runner.upload_files(upload_map)
+            # Phase B: Upload Blueprint Child Theme via SFTP, fix ownership, and activate!
+            runner.upload_files(upload_map)
 
-        dom_q = shlex.quote(staging_domain)
-        theme_q = shlex.quote(theme_slug)
-        php_q = shlex.quote(self.config.php_bin)
-        wp_q = shlex.quote(self.config.wp_bin)
-        remote_step2 = (
-            f"PUB=/home/{dom_q}/public_html; "
-            "OWNER=$(stat -c '%U:%G' \"$PUB\"); "
-            "chown -R \"$OWNER\" \"$PUB\" && chmod 640 \"$PUB/wp-config.php\" && "
-            f"{php_q} {wp_q} --allow-root --path=\"$PUB\" theme activate {theme_q} && "
-            f"({php_q} {wp_q} --allow-root --path=\"$PUB\" cache flush || true) && "
-            "echo WP_THEME_ACTIVATED_OK"
-        )
-        res2 = runner.exec_command(remote_step2, timeout=60)
-        if res2.exit_code != 0 or "WP_THEME_ACTIVATED_OK" not in res2.stdout:
-            raise VpsConnectionError(
-                f"Kích hoạt Child Theme thất bại: {(res2.stderr or res2.stdout).strip()[:400]}"
+            dom_q = shlex.quote(staging_domain)
+            theme_q = shlex.quote(theme_slug)
+            php_q = shlex.quote(self.config.php_bin)
+            wp_q = shlex.quote(self.config.wp_bin)
+            remote_step2 = (
+                f"PUB=/home/{dom_q}/public_html; "
+                "OWNER=$(stat -c '%U:%G' \"$PUB\"); "
+                "chown -R \"$OWNER\" \"$PUB\" && chmod 640 \"$PUB/wp-config.php\" && "
+                f"{php_q} {wp_q} --allow-root --path=\"$PUB\" theme activate {theme_q} && "
+                f"({php_q} {wp_q} --allow-root --path=\"$PUB\" cache flush || true) && "
+                "echo WP_THEME_ACTIVATED_OK"
             )
+            res2 = runner.exec_command(remote_step2, timeout=60)
+            if res2.exit_code != 0 or "WP_THEME_ACTIVATED_OK" not in res2.stdout:
+                raise VpsConnectionError(
+                    f"Kích hoạt Child Theme thất bại: {(res2.stderr or res2.stdout).strip()[:400]}"
+                )
 
         # Phase C: Seal freshly generated wp-admin password directly into One-Time Self-Destructing Secret Vault!
         secret_bundle = self.secrets_svc.create_secret(
@@ -979,18 +1137,28 @@ PYEOF"""
             suffix=self.config.staging_domain_suffix,
         )
 
-        runner = self._get_runner()
-        dom_q = shlex.quote(staging_domain)
-        php_q = shlex.quote(self.config.php_bin)
-        wp_q = shlex.quote(self.config.wp_bin)
-        cmd = f"{php_q} {wp_q} --allow-root --path=/home/{dom_q}/public_html db export - --add-drop-table --single-transaction"
-        res = runner.exec_command(cmd, timeout=90)
-        if res.exit_code != 0 or not res.stdout.strip():
-            raise VpsConnectionError(
-                f"Xuất cơ sở dữ liệu từ {staging_domain} thất bại: {(res.stderr or res.stdout).strip()[:400]}"
+        if self._use_agent():
+            data = self._get_agent_client().call(
+                "POST",
+                "/v1/export-db",
+                payload={"staging_domain": staging_domain},
+                timeout=90,
             )
-
-        sql_text = res.stdout.strip()
+            sql_text = str(data.get("sql_content") or "").strip()
+            if not sql_text:
+                raise VpsConnectionError(f"VPS Agent trả về tệp SQL rỗng cho {staging_domain}.")
+        else:
+            runner = self._get_runner()
+            dom_q = shlex.quote(staging_domain)
+            php_q = shlex.quote(self.config.php_bin)
+            wp_q = shlex.quote(self.config.wp_bin)
+            cmd = f"{php_q} {wp_q} --allow-root --path=/home/{dom_q}/public_html db export - --add-drop-table --single-transaction"
+            res = runner.exec_command(cmd, timeout=90)
+            if res.exit_code != 0 or not res.stdout.strip():
+                raise VpsConnectionError(
+                    f"Xuất cơ sở dữ liệu từ {staging_domain} thất bại: {(res.stderr or res.stdout).strip()[:400]}"
+                )
+            sql_text = res.stdout.strip()
         if len(sql_text.encode("utf-8")) > 2_000_000:
             raise StateConflictError(
                 "Tệp SQL xuất ra vượt quá 2 MB (giới hạn lưu trực tiếp trên CRM). Hãy dọn revision/cache WP trước khi xuất lại."
@@ -1051,23 +1219,31 @@ PYEOF"""
         if not re.fullmatch(r"stg_[a-z0-9_]{4,20}", db_name):
             raise VpsGuardError(f"BỊ CHẶN AN TOÀN: Không được xóa cơ sở dữ liệu ngoài vùng stg_ ('{db_name}').")
 
-        runner = self._get_runner()
-        dom_q = shlex.quote(confirm)
-        # Delete CyberPanel website + drop ONLY isolated stg_* database & user
-        sql_drop = (
-            f"DROP DATABASE IF EXISTS `{db_name}`;\n"
-            f"DROP USER IF EXISTS '{db_name}'@'localhost';\n"
-            "FLUSH PRIVILEGES;\n"
-        )
-        cmd = (
-            f"cyberpanel deleteWebsite --domainName {dom_q} || true; "
-            "mysql -u root && echo WP_VPS_CLEANUP_OK"
-        )
-        res = runner.exec_command(cmd, timeout=90, stdin_text=sql_drop)
-        if res.exit_code != 0 or "WP_VPS_CLEANUP_OK" not in res.stdout:
-            raise VpsConnectionError(
-                f"Dọn bản staging {confirm} thất bại: {(res.stderr or res.stdout).strip()[:400]}"
+        if self._use_agent():
+            self._get_agent_client().call(
+                "POST",
+                "/v1/cleanup",
+                payload={"staging_domain": confirm, "db_name": db_name},
+                timeout=90,
             )
+        else:
+            runner = self._get_runner()
+            dom_q = shlex.quote(confirm)
+            # Delete CyberPanel website + drop ONLY isolated stg_* database & user
+            sql_drop = (
+                f"DROP DATABASE IF EXISTS `{db_name}`;\n"
+                f"DROP USER IF EXISTS '{db_name}'@'localhost';\n"
+                "FLUSH PRIVILEGES;\n"
+            )
+            cmd = (
+                f"cyberpanel deleteWebsite --domainName {dom_q} || true; "
+                "mysql -u root && echo WP_VPS_CLEANUP_OK"
+            )
+            res = runner.exec_command(cmd, timeout=90, stdin_text=sql_drop)
+            if res.exit_code != 0 or "WP_VPS_CLEANUP_OK" not in res.stdout:
+                raise VpsConnectionError(
+                    f"Dọn bản staging {confirm} thất bại: {(res.stderr or res.stdout).strip()[:400]}"
+                )
 
         now = utc_now_iso()
         proj.wp_build_manifest["vps_staging_cleaned_at"] = now

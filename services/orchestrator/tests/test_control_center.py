@@ -99,7 +99,7 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
     client = TestClient(create_app(store=store, maintenance_probe=fake_probe, qa_probe=fake_qa_probe))
 
     # --- UX 1, 2, 3, 4, Bug 7 & v0.19.0 Overhaul: Control Center HTML assertions ---
-    assert client.get("/health").json()["version"] == "0.20.0"
+    assert client.get("/health").json()["version"] == "0.20.1"
     html = client.get("/").text
     assert 'id="ob-impl-type"' in html
     assert 'id="stg-impl-type"' in html

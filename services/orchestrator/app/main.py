@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.20.0"
+APP_VERSION = "0.20.1"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -74,6 +74,7 @@ from .wp_vps_service import (
     VpsConfigError,
     VpsConnectionError,
     VpsGuardError,
+    HttpsAgentVpsClient,
     WordPressVpsService,
     WpVpsCleanupRequest,
     WpVpsProvisionRequest,
@@ -153,6 +154,7 @@ def create_app(
     oidc_verifier: Callable[..., dict[str, Any]] | None = None,
     vps_config: VpsConfig | None = None,
     vps_runner: VpsCommandRunner | None = None,
+    vps_agent_client: HttpsAgentVpsClient | None = None,
 ) -> FastAPI:
     if store is None:
         backend = os.getenv("TKV_STORE_BACKEND", "").lower()
@@ -186,6 +188,7 @@ def create_app(
         secrets_svc=handover_secrets,
         config=vps_config,
         runner=vps_runner,
+        agent_client=vps_agent_client,
     )
 
     app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": APP_VERSION}

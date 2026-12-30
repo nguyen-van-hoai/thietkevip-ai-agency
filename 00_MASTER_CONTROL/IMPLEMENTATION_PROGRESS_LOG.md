@@ -49,3 +49,13 @@
   - **SSH Key không mật khẩu + Secret Manager + Cloud Run:** Sinh cặp khóa `ed25519` (`bc2eeaa43941bf17`), ghim dấu vân tay máy chủ (`SHA-256: 5a0f5f87...`), lưu vào `tkv-vps-ssh-key`, cấp quyền `roles/secretmanager.secretAccessor` tối thiểu cho `sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com` và triển khai sống bản `tkv-orchestrator-00050-85g` (`v0.20.0`, xác nhận `/health` 200 và `/vps/status` khóa `401` khi chưa đăng nhập).
   - **`app/wp_vps_service.py` + `app/wp_adapter.py` + `app/main.py` + UI (`index.html`, `crm.js`):** Hoàn tất 4 API & nút 1-bấm trên CRM (`🖥️ Sức khỏe VPS Staging`, `🚀 Tự dựng WordPress trên VPS`, `🗄️ Xuất DB từ VPS`, `🧹 Dọn Staging VPS`), khóa cứng tiền tố cô lập `stg-*.thietkevip.com` & DB `stg_*`, chốt tự dừng khi đĩa `< 1 GB` / Inodes `< 15.000` / RAM `< 250 MB`.
 - **Kiểm thử tự động:** `75/75 pytest` + `10/10 audit-engine` + `ALL_FRONTEND_CHECKS_OK` (`0` bí mật trong repo).
+
+---
+
+## Bản phát hành `v0.20.1` (2026-12-30 · Khắc phục tường lửa GeoIP SSH 22 bằng Signed HTTPS VPS Agent cổng 443)
+
+- **Nguyên nhân đã chẩn đoán:** Nhà mạng Cloud VPS tại Việt Nam bật tường lửa GeoIP chặn cổng SSH `22` từ IP nước ngoài (gói tin từ Cloud Run Singapore `asia-southeast1` bị chặn trước khi tới VPS → `timed out` 15s), trong khi cổng HTTPS `443` mở toàn cầu. Đồng thời phát hiện đồng hồ hệ điều hành CentOS 7 trên VPS bị lệch 5h48m so với đồng hồ phần cứng RTC (đã đồng bộ lại bằng `hwclock --hctosys --utc` về đúng UTC chuẩn).
+- **Giải pháp triển khai:**
+  - Cài daemon `tkv-vps-agent.service` ([tkv_vps_agent.py](file:///d:/Internal%20Project/thietkevip.com/THIETKEVIP-AI-AGENCY/services/orchestrator/scripts/tkv_vps_agent.py)) chỉ nghe cục bộ `127.0.0.1:9443`, đi qua OpenLiteSpeed HTTPS `https://vps-agent.thietkevip.com` (chứng chỉ Let's Encrypt chuẩn).
+  - Xác thực mọi yêu cầu bằng **chữ ký số Ed25519 + dấu thời gian (60s) + chống phát lại nonce** sử dụng lại đúng khóa bí mật `tkv-vps-ssh-key` đã lưu trên Secret Manager (`0 ₫` chi phí thêm), kèm cơ chế tự đồng bộ bù lệch đồng hồ `X-TKV-Server-Time`. Không có endpoint chạy shell tùy ý — chỉ mở đúng 4 tác vụ cố định khóa cứng tiền tố `stg-*.thietkevip.com` & DB `stg_*`.
+  - Bổ sung `HttpsAgentVpsClient` vào `app/wp_vps_service.py` (ưu tiên `TKV_VPS_AGENT_URL`, giữ `ParamikoVpsRunner` làm dự phòng), `76/76 pytest` PASS.

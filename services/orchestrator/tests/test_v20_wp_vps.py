@@ -313,3 +313,123 @@ def test_vps_endpoints_locked_behind_founder_auth_and_deny_scheduler_oidc():
     hdrs = {"Authorization": "Bearer any-scheduler-token"}
     assert client.get("/vps/status", headers=hdrs).status_code == 401
     assert client.post("/workflows/wf08/wp-provision/PRJ-1", headers=hdrs, json={}).status_code == 401
+
+
+def test_signed_https_vps_agent_ed25519_verification_replay_and_e2e():
+    import importlib.util
+    from pathlib import Path
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from app.wp_vps_service import HttpsAgentVpsClient, sign_agent_request
+
+    # Load actual VPS Agent module to verify exact cryptographic compatibility!
+    agent_path = Path(__file__).resolve().parents[1] / "scripts" / "tkv_vps_agent.py"
+    spec = importlib.util.spec_from_file_location("tkv_vps_agent", agent_path)
+    agent_mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(agent_mod)
+
+    priv = Ed25519PrivateKey.generate()
+    priv_pem = priv.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.OpenSSH,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode("ascii")
+    agent_mod._PUBKEY = priv.public_key()
+    agent_mod._SEEN_NONCES.clear()
+
+    # 1. Valid Ed25519 signature passes agent verification; replay & tampered body are rejected!
+    body = b'{"staging_domain":"stg-demo.thietkevip.com"}'
+    hdrs = sign_agent_request("POST", "/v1/export-db", body, priv_pem)
+    ok, reason = agent_mod.verify_signed_request("POST", "/v1/export-db", hdrs, body)
+    assert ok is True, reason
+
+    # Same nonce replayed -> MUST fail
+    ok_rep, reason_rep = agent_mod.verify_signed_request("POST", "/v1/export-db", hdrs, body)
+    assert ok_rep is False and "Replay" in reason_rep
+
+    # Tampered body with fresh nonce -> MUST fail
+    hdrs2 = sign_agent_request("POST", "/v1/export-db", body, priv_pem)
+    ok_tamp, reason_tamp = agent_mod.verify_signed_request("POST", "/v1/export-db", hdrs2, body + b" ")
+    assert ok_tamp is False and "signature" in reason_tamp.lower()
+
+    # 2. Full orchestrator flow via HttpsAgentVpsClient
+    seen_calls: list[tuple[str, str]] = []
+
+    def fake_https_transport(method: str, url: str, headers: dict[str, str], req_body: bytes, timeout: int):
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1]
+        v_ok, v_reason = agent_mod.verify_signed_request(method, path, headers, req_body)
+        assert v_ok is True, f"Agent rejected signature: {v_reason}"
+        seen_calls.append((method, path))
+        if path == "/v1/health":
+            return 200, {
+                "configured": True,
+                "reachable": True,
+                "transport": "signed_https_agent",
+                "disk_total_mb": 19456,
+                "disk_used_mb": 14000,
+                "disk_avail_mb": 4096,
+                "disk_use_pct": 78,
+                "inodes_total": 1200000,
+                "inodes_used": 342000,
+                "inodes_free": 875000,
+                "inodes_use_pct": 29,
+                "ram_total_mb": 1536,
+                "ram_avail_mb": 620,
+                "php_version": "8.3.36",
+                "db_engine": "mariadb",
+                "db_version": "10.5.16",
+                "wp_cli_version": "2.12.0",
+                "cyberpanel_version": "2.3 (build 1)",
+                "total_websites_count": 18,
+                "managed_staging_sites": [],
+                "safe_to_provision": True,
+                "blockers": [],
+                "warnings": [],
+            }
+        if path == "/v1/provision":
+            data = json.loads(req_body.decode("utf-8"))
+            assert data["staging_domain"] == "stg-agentdemo.thietkevip.com"
+            assert "front-page.php" in data["theme_files"]
+            return 200, {"ok": True, "staging_domain": data["staging_domain"]}
+        if path == "/v1/export-db":
+            return 200, {"ok": True, "sql_content": SAMPLE_WP_SQL}
+        if path == "/v1/cleanup":
+            return 200, {"ok": True}
+        return 404, {"error": "not found"}
+
+    cfg = VpsConfig(
+        host="45.251.114.211",
+        agent_url="https://vps-agent.thietkevip.com",
+        ssh_key_pem=priv_pem,
+        staging_domain_suffix="thietkevip.com",
+        staging_prefix="stg-",
+    )
+    agent_client = HttpsAgentVpsClient(cfg, transport_fn=fake_https_transport)
+    client = TestClient(create_app(
+        store=StateStore(),
+        qa_probe=_fake_probe_ok,
+        vps_config=cfg,
+        vps_agent_client=agent_client,
+    ))
+
+    st = client.get("/vps/status")
+    assert st.status_code == 200
+    assert st.json()["transport"] == "signed_https_agent"
+    assert st.json()["safe_to_provision"] is True
+
+    pid = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-AGENT-1",
+        "customer_name": "Công ty TNHH Agent Demo",
+        "domain": "agentdemo.vn",
+        "implementation_type": "wordpress",
+    }).json()["project"]["id"]
+    client.post(f"/projects/{pid}/brief-approve", json={"actor": "founder"})
+    client.post(f"/workflows/wf07/ux-ui/{pid}", json={})
+    client.post(f"/projects/{pid}/design-freeze", json={"actor": "founder"})
+
+    assert client.post(f"/workflows/wf08/wp-provision/{pid}", json={}).status_code == 200
+    assert client.post(f"/projects/{pid}/wp-export-db").status_code == 200
+    assert client.post(f"/projects/{pid}/wp-cleanup-staging", json={"confirm_domain": "stg-agentdemo.thietkevip.com"}).status_code == 200
+    assert [p for _, p in seen_calls] == ["/v1/health", "/v1/health", "/v1/provision", "/v1/export-db", "/v1/cleanup"]
+
