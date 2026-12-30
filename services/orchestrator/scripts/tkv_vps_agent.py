@@ -346,7 +346,7 @@ def handle_provision(payload):
             return run_cmd([PHP_BIN, WP_BIN, "--allow-root", "--path=" + pub] + list(extra), timeout=120, check=check)
 
         if not os.path.isfile(os.path.join(pub, "wp-includes", "version.php")):
-            wp_cmd("core", "download", "--locale=vi", "--skip-content", "--force")
+            wp_cmd("core", "download", "--skip-content", "--force")
 
         wp_cmd("config", "create", "--dbname=" + dbn, "--dbuser=" + dbu, "--dbpass=" + dbp, "--dbhost=localhost", "--force")
         os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
@@ -363,6 +363,7 @@ def handle_provision(payload):
                 "--admin_email=" + wp_email,
                 "--skip-email",
             )
+            wp_cmd("language", "core", "install", "vi", "--activate", check=False)
         else:
             wp_cmd("option", "update", "blogname", site_title)
             wp_cmd("user", "update", wp_user, "--user_pass=" + wp_pass, check=False)

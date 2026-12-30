@@ -2532,7 +2532,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const todayItems = [];
       for (const a of (d.ai_operations.pending_approvals || []).slice(0, 3)) {
         const refDom = (() => {
-          const ref = String(a.target_ref || '');
+          const rawRef = String(a.target_ref || '');
+          const ref = rawRef.replace(/^(project|demo|proposal|cr|audit):/i, '');
           const prj = __projectsById.get(ref);
           if (prj) return normDomain(prj.domain);
           const dm = __demosById.get(ref);

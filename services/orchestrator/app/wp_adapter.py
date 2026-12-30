@@ -122,9 +122,10 @@ ADMIN_USER=${{WP_ADMIN_USER:-'quantri_web'}}
 ADMIN_EMAIL=${{WP_ADMIN_EMAIL:-{_safe_sh_arg(admin_email)}}}
 ADMIN_PASS=${{WP_ADMIN_PASS:?Vui long truyen bien moi truong WP_ADMIN_PASS (khong ghi cung trong script)}}
 
-echo "1) Tai & cai dat WordPress Core (vi)..."
-wp core download --locale=vi --skip-content || true
+echo "1) Tai & cai dat WordPress Core (kem goi ngon ngu vi)..."
+wp core download --skip-content || true
 wp core install --url="$STAGING_URL" --title={_safe_sh_arg(clean_name)} --admin_user="$ADMIN_USER" --admin_password="$ADMIN_PASS" --admin_email="$ADMIN_EMAIL" --skip-email
+wp language core install vi --activate || true
 
 echo "2) Cai dat theme nen Astra & kich hoat Child Theme {theme_slug}..."
 wp theme install astra --force

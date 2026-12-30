@@ -958,9 +958,9 @@ if r_sql.returncode != 0:
 def wp_cmd(*extra, check=True):
     return run([php, wp, "--allow-root", f"--path={pub}", *extra], check=check)
 
-# 3. Install WordPress Core (vi)
+# 3. Install WordPress Core (+ Vietnamese language pack)
 if not os.path.isfile(os.path.join(pub, "wp-includes", "version.php")):
-    wp_cmd("core", "download", "--locale=vi", "--skip-content", "--force")
+    wp_cmd("core", "download", "--skip-content", "--force")
 
 wp_cmd("config", "create", f"--dbname={dbn}", f"--dbuser={dbu}", f"--dbpass={dbp}", "--dbhost=localhost", "--force")
 os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
@@ -977,6 +977,7 @@ if not installed:
         f"--admin_email={cfg['wp_admin_email']}",
         "--skip-email",
     )
+    wp_cmd("language", "core", "install", "vi", "--activate", check=False)
 else:
     wp_cmd("option", "update", "blogname", cfg["site_title"])
     wp_cmd("user", "update", cfg["wp_admin_user"], f"--user_pass={cfg['wp_admin_pass']}", check=False)
