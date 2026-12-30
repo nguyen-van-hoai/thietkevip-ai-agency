@@ -28,7 +28,9 @@
   - **Tái cấu trúc Frontend & CI/CD:** Tách `app/static/index.html` (4.415 dòng) thành `index.html` (1.271 dòng HTML thuần) + `crm.css` (449 dòng) + `crm.js` (2.693 dòng) phục vụ qua `/static/*` (khóa sau xác thực Giám đốc); thêm `.github/workflows/ci.yml` tự động chạy toàn bộ test mỗi lần push/PR.
 - **Điểm chưa xác minh / Phụ thuộc bên ngoài còn thiếu:**
   1. **WordPress Staging Server thật (PHP + MySQL + SSH/WP-CLI):** Chưa có VPS/hosting ngoài được cấp quyền, nên kiểm thử khôi phục DB WordPress trực tiếp trên server ngoài chưa chạy được (manifest khai báo trung thực `"database_included": false` khi chưa đính kèm SQL dump thật).
-  2. **Lịch Cloud Scheduler GCP tự động:** Đã xác minh API `cloudscheduler.googleapis.com` đang bật sẵn trên project `thietkevip` (hạn mức miễn phí 3 job/tháng), nhưng chưa tự tạo job lịch trên GCP — chờ Giám đốc xác nhận để gắn lịch quét hàng ngày (VD: 07:30 sáng giờ VN) gọi `POST /workflows/wf10/scheduled-sweep` và `POST /ops/cleanup-expired`.
+  2. **Lịch Cloud Scheduler GCP tự động (ĐÃ KÍCH HOẠT `v0.19.1`):** Đã bật xác thực Google OIDC tối thiểu quyền (`sa-tkv-orchestrator@thietkevip.iam.gserviceaccount.com`, chỉ gọi được đúng 2 endpoint ops) và cấu hình 2 job miễn phí (2/3 hạn mức Free Tier `0 ₫/tháng`) tại `asia-southeast1` múi giờ `Asia/Ho_Chi_Minh`:
+     - `tkv-wf10-daily` (`07:30` hàng ngày) → `POST /workflows/wf10/scheduled-sweep`
+     - `tkv-ops-cleanup-daily` (`07:45` hàng ngày) → `POST /ops/cleanup-expired`
   3. **Cloud Tasks / Worker tách riêng & GCS Bucket:** Giữ nguyên kiến trúc đơn dịch vụ Cloud Run gọn nhẹ giai đoạn đầu; chỉ mở rộng khi có >15 khách hàng hoạt động đồng thời và có phê duyệt hạ tầng từ Giám đốc.
 - **Bước tiếp theo đề xuất:**
   1. Giám đốc xác nhận bật lịch **Cloud Scheduler miễn phí (2 job/ngày)** để hệ thống tự quét bảo trì GĐ3 & tự dọn dữ liệu hết hạn mỗi sáng.
