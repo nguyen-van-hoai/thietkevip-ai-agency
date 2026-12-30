@@ -196,3 +196,91 @@ def run_expired_data_cleanup(*, store: StateStore, actor: str = "scheduler") -> 
         "demos_expired": demos_expired,
         "executed_at": now_iso,
     }
+
+
+def run_purge_simulations(*, store: StateStore, actor: str = "founder") -> dict[str, Any]:
+    """Delete ONLY simulation (`is_simulation=True`) projects & their linked test artifacts.
+
+    Real commercial projects, leads, proposals, demo packs, and `thietkevip.com` maintenance
+    records are strictly preserved untouched.
+    """
+    now_iso = utc_now_iso()
+    sim_projects = [p for p in store.all_projects() if bool(p.is_simulation)]
+    sim_proj_ids = {p.id for p in sim_projects}
+    sim_cust_ids = {p.customer_id for p in sim_projects if p.customer_id}
+    sim_apr_ids = {p.prod_deploy_approval_id for p in sim_projects if p.prod_deploy_approval_id}
+    sim_task_ids = {p.prod_deploy_task_id for p in sim_projects if p.prod_deploy_task_id}
+
+    # Simulation Change Requests
+    sim_crs = [
+        cr for cr in store.all_change_requests()
+        if bool(getattr(cr, "is_simulation", False)) or cr.project_id in sim_proj_ids
+    ]
+    sim_cr_ids = {cr.id for cr in sim_crs}
+    for cr in sim_crs:
+        if getattr(cr, "approval_id", None):
+            sim_apr_ids.add(cr.approval_id)
+        if getattr(cr, "task_id", None):
+            sim_task_ids.add(cr.task_id)
+
+    deleted = {
+        "projects": 0,
+        "customers": 0,
+        "change_requests": 0,
+        "maintenance_checks": 0,
+        "handover_secrets": 0,
+        "approvals": 0,
+        "tasks": 0,
+    }
+
+    for pid in sim_proj_ids:
+        if store.delete_project(pid):
+            deleted["projects"] += 1
+
+    for c in store.all_customers():
+        if c.id in sim_cust_ids or str(c.id).startswith("CUST-SIM-"):
+            if store.delete_customer(c.id):
+                deleted["customers"] += 1
+
+    for cr_id in sim_cr_ids:
+        if store.delete_change_request(cr_id):
+            deleted["change_requests"] += 1
+
+    for m in store.all_maintenance_checks():
+        if m.project_id in sim_proj_ids:
+            if store.delete_maintenance_check(m.id):
+                deleted["maintenance_checks"] += 1
+
+    for s in store.all_handover_secrets_summary():
+        sid = str(s.get("id") or "")
+        if not sid:
+            continue
+        if bool(s.get("is_simulation")) or str(s.get("project_id") or "") in sim_proj_ids:
+            if store.delete_handover_secret(sid):
+                deleted["handover_secrets"] += 1
+
+    for apr in store.all_approvals():
+        tref = str(apr.target_ref or "")
+        if apr.approval_id in sim_apr_ids or tref in sim_proj_ids or tref in sim_cr_ids:
+            if store.delete_approval(apr.approval_id):
+                deleted["approvals"] += 1
+
+    for tid in sim_task_ids:
+        if store.delete_task(tid):
+            deleted["tasks"] += 1
+
+    total_removed = sum(deleted.values())
+    store.append_event({
+        "timestamp": now_iso,
+        "type": "ops.purge_simulations",
+        "severity": "info",
+        "actor": actor,
+        "target_ref": "system:purge_simulations",
+        "details": f"total={total_removed}, projects={deleted['projects']}, crs={deleted['change_requests']}, secrets={deleted['handover_secrets']}",
+    })
+    return {
+        "deleted": deleted,
+        "total_deleted": total_removed,
+        "purged_project_ids": sorted(sim_proj_ids),
+        "executed_at": now_iso,
+    }

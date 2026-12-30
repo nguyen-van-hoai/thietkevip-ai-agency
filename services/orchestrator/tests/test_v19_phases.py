@@ -259,8 +259,8 @@ def test_modular_static_assets_locked_behind_app_auth():
     }).status_code == 200
     idx = client.get("/")
     assert idx.status_code == 200
-    assert '/static/crm.css?v=0.20.0' in idx.text
-    assert '/static/crm.js?v=0.20.0' in idx.text
+    assert '/static/crm.css?v=0.21.0' in idx.text
+    assert '/static/crm.js?v=0.21.0' in idx.text
     assert client.get("/static/crm.css").status_code == 200
     js = client.get("/static/crm.js")
     assert js.status_code == 200

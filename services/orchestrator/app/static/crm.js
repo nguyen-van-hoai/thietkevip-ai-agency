@@ -958,7 +958,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         $('stg-demo-picker-wrap').style.display = 'none';
         $('stg-url-wrap').style.display = 'block';
         $('stg-probe-box').className = 'probe-box';
-        validateStagingUrl();
+        if ($('stg-vps-err')) $('stg-vps-err').classList.remove('show');
+        validateStagingUrl(true);
         refreshStagingVpsHealth();
       }
     }
@@ -982,6 +983,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('stg-notes').value = mf.notes || '';
       $('stg-probe-box').className = 'probe-box';
       $('stg-probe-box').innerHTML = '';
+      if ($('stg-vps-err')) { $('stg-vps-err').textContent = ''; $('stg-vps-err').classList.remove('show'); }
       onStagingImplTypeChange();
       $('staging-modal').classList.add('open');
     }
@@ -1005,6 +1007,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const warnsHtml = (d.warnings || []).length
         ? `<div style="margin-top:6px;color:#b45309">⚠️ ${d.warnings.map((w) => esc(w)).join(' · ')}</div>`
         : '';
+      const dbAuthTag = d.db_root_ok === false ? ' · ❌ Lỗi xác thực DB' : (d.db_root_ok === true ? ' · ✓ DB sẵn sàng' : '');
       return `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <span class="pill ${ok ? 'pill-ok' : 'pill-err'}">${ok ? '✅ Sẵn sàng dựng WordPress' : '⛔ Chặn an toàn tài nguyên'}</span>
@@ -1013,12 +1016,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:8px">
           <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
-            <div style="font-size:11px;color:var(--muted)">Ổ cứng trống</div>
-            <strong style="color:${d.disk_avail_mb < 1024 ? '#b91c1c' : '#0f172a'}">${diskGb} GB / ${diskTotGb} GB (${d.disk_use_pct || 0}%)</strong>
+            <div style="font-size:11px;color:var(--muted)">Ổ cứng còn trống</div>
+            <strong style="color:${d.disk_avail_mb < 1024 ? '#b91c1c' : '#0f172a'}">${diskGb} GB / ${diskTotGb} GB (đã dùng ${d.disk_use_pct || 0}%)</strong>
           </div>
           <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
-            <div style="font-size:11px;color:var(--muted)">Inodes (số tệp trống)</div>
-            <strong style="color:${d.inodes_free < 15000 ? '#b91c1c' : '#0f172a'}">${inodesFree} (${d.inodes_use_pct || 0}%)</strong>
+            <div style="font-size:11px;color:var(--muted)">Inodes còn trống</div>
+            <strong style="color:${d.inodes_free < 15000 ? '#b91c1c' : '#0f172a'}">${inodesFree} (đã dùng ${d.inodes_use_pct || 0}%)</strong>
           </div>
           <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
             <div style="font-size:11px;color:var(--muted)">RAM khả dụng</div>
@@ -1026,7 +1029,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           </div>
           <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 9px">
             <div style="font-size:11px;color:var(--muted)">Cơ sở dữ liệu &amp; Web</div>
-            <strong>${esc((d.db_engine || 'mariadb').toUpperCase())} ${esc(d.db_version || '')} · ${d.total_websites_count || 0} web</strong>
+            <strong>${esc((d.db_engine || 'mariadb').toUpperCase())} ${esc(d.db_version || '')} · ${d.total_websites_count || 0} web${esc(dbAuthTag)}</strong>
           </div>
         </div>
         ${stgListHtml}
@@ -1063,9 +1066,11 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const slug = ($('stg-vps-slug').value || '').trim().toLowerCase();
       const notes = ($('stg-notes').value || '').trim();
       const btn = $('btn-vps-provision');
+      const vpsErr = $('stg-vps-err');
+      if (vpsErr) { vpsErr.textContent = ''; vpsErr.classList.remove('show'); }
       btn.disabled = true;
       btn.textContent = '⏳ Đang dựng WordPress (30–90s)…';
-      startBusy('⏳ Đang dựng WordPress Staging trên VPS CyberPanel (tạo subdomain + SSL + WP-CLI + Child Theme)…');
+      startBusy('Đang dựng WordPress Staging trên VPS CyberPanel (tạo subdomain + SSL + WP-CLI + Child Theme)…');
       try {
         const res = await apiPost(`/workflows/wf08/wp-provision/${encodeURIComponent(projectId)}`, {
           subdomain_slug: slug,
@@ -1081,7 +1086,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         }
       } catch (err) {
         closeBusy();
-        showToast(`Chưa thể tự dựng WordPress trên VPS: ${err.message}`, 'error');
+        const msg = `Chưa thể tự dựng WordPress trên VPS: ${err.message}`;
+        if (vpsErr) { vpsErr.textContent = msg; vpsErr.classList.add('show'); }
+        showToast(msg, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = '🚀 Tự dựng WordPress trên VPS';
@@ -1089,7 +1096,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
     }
 
     async function exportWpDbFromVps(projectId) {
-      startBusy('⏳ Đang xuất cơ sở dữ liệu WordPress thật qua SSH/WP-CLI (quét an toàn bí mật)…');
+      startBusy('Đang xuất cơ sở dữ liệu WordPress thật qua VPS Agent (quét an toàn bí mật)…');
       try {
         const res = await apiPost(`/projects/${encodeURIComponent(projectId)}/wp-export-db`, {});
         const v = res.sql_verification || {};
@@ -1106,14 +1113,14 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
     async function cleanupWpStagingOnVps(projectId, stagingDomain) {
       const typed = window.prompt(
-        `Xác nhận xóa bản chạy thử tạm trên VPS để giải phóng dung lượng.\nChỉ xóa được subdomain bắt đầu bằng "stg-" (an toàn cho 17 web thật).\n\nNhập chính xác tên miền để xác nhận: ${stagingDomain}`,
+        `Xác nhận xóa bản chạy thử tạm trên VPS để giải phóng dung lượng.\nChỉ xóa được subdomain bắt đầu bằng "stg-" (an toàn tuyệt đối cho các website đang hoạt động trên VPS).\n\nNhập chính xác tên miền để xác nhận: ${stagingDomain}`,
         ''
       );
       if (typed === null) return;
       if (typed.trim().toLowerCase() !== stagingDomain.toLowerCase()) {
         return showToast('Tên miền xác nhận không khớp — đã hủy thao tác xóa.', 'error');
       }
-      startBusy(`⏳ Đang dọn gọn bản staging ${stagingDomain} và database tạm trên VPS…`);
+      startBusy(`Đang dọn gọn bản staging ${stagingDomain} và database tạm trên VPS…`);
       try {
         await apiPost(`/projects/${encodeURIComponent(projectId)}/wp-cleanup-staging`, {
           confirm_domain: typed.trim().toLowerCase(),
@@ -1127,17 +1134,17 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         showToast(`Lỗi dọn bản Staging trên VPS: ${err.message}`, 'error');
       }
     }
-    function validateStagingUrl() {
+    function validateStagingUrl(silent = false) {
       const isCustom = $('stg-impl-type').value === 'custom_web';
       const src = $('stg-custom-source').value;
       const err = $('stg-err');
       let msg = '';
+      const val = ($('stg-url').value || '').trim();
       if (isCustom && src === 'demo') {
         if (!$('stg-demo-select').value) {
           msg = 'Chưa có Bản xem thử GĐ1 cho tên miền này — vui lòng chuyển sang "Link chạy thử ngoài".';
         }
       } else {
-        const val = ($('stg-url').value || '').trim();
         const prodDom = $('stg-prod-domain').value;
         if (!/^https?:\/\/.+\..+/i.test(val)) {
           msg = 'Vui lòng nhập đường dẫn bản chạy thử thật bắt đầu bằng https:// (VD: https://staging.tenmien.vn)';
@@ -1145,8 +1152,9 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           msg = `Không được dùng trực tiếp website chính thức (${prodDom}) làm bản chạy thử! Hãy dùng địa chỉ riêng (staging/preview).`;
         }
       }
-      err.textContent = msg;
-      err.classList.toggle('show', Boolean(msg));
+      const suppressEmpty = silent && !val && !(isCustom && src === 'demo');
+      err.textContent = suppressEmpty ? '' : msg;
+      err.classList.toggle('show', Boolean(msg) && !suppressEmpty);
       $('btn-submit-staging').disabled = Boolean(msg);
       return !msg;
     }
@@ -1156,9 +1164,11 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const blockers = defs.filter((d) => d.severity === 'critical' || d.severity === 'high');
       const warns = defs.filter((d) => d.severity === 'medium' || d.severity === 'low');
       if (res.passed) {
-        const meta = sum.probe_mode === 'crm_internal_html'
-          ? 'Bản chạy thử nội bộ trên CRM · HTTP 200'
-          : `HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms · HTTPS ${sum.ssl_valid ? '✓' : '—'}`;
+        const meta = sum.probe_mode === 'skipped_simulation'
+          ? 'Chế độ MÔ PHỎNG · Đã chọn bỏ qua quét mạng ngoài'
+          : (sum.probe_mode === 'crm_internal_html'
+            ? 'Bản chạy thử nội bộ trên CRM · HTTP 200'
+            : `HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms · HTTPS ${sum.ssl_valid ? '✓' : '—'}`);
         const warnHtml = warns.length
           ? `<div style="margin-top:5px;color:#b45309"><strong>Lưu ý nhỏ:</strong> ${warns.map((w) => esc(w.title)).join(' · ')}</div>`
           : '';
@@ -1420,7 +1430,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
 
       const lqa = p.latest_qa;
       const qaHtml = lqa
-        ? `<div class="probe-box show ${lqa.release_recommendation === 'pass' ? 'ok' : 'fail'}">${renderProbeSummaryHtml({ passed: lqa.release_recommendation === 'pass', checks_passed: lqa.checks_passed, defects: lqa.defects, summary: lqa.probe_summary }, `Kiểm duyệt vòng ${p.qa_rounds}`)}</div>`
+        ? `<div class="probe-box show ${lqa.release_recommendation === 'pass' ? 'ok' : 'fail'}">${renderProbeSummaryHtml({ passed: lqa.release_recommendation === 'pass', checks_passed: lqa.checks_passed, defects: lqa.defects, summary: { ...(lqa.probe_summary || {}), probe_mode: lqa.probe_mode || (lqa.probe_summary && lqa.probe_summary.probe_mode) } }, `Kiểm duyệt vòng ${p.qa_rounds}`)}</div>`
         : '<div class="empty">Chưa chạy vòng kiểm duyệt chất lượng nào.</div>';
 
       const pays = p.payments || [];
@@ -1716,7 +1726,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('sc-project-id').value = p.id;
       $('sc-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
       $('sc-url').value = aa.admin_login_url || (!isCustom ? `${prodUrl.replace(/\/$/, '')}/wp-admin` : '');
-      $('sc-user').value = aa.admin_username || aa.admin_email || '';
+      $('sc-user').value = aa.admin_username || aa.admin_email || (!isCustom ? 'quantri_tkv' : '');
       $('sc-pass').value = '';
       $('sc-ttl').value = '24';
       $('sc-hosting').value = '';
@@ -1924,7 +1934,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       } catch (err) {
         $('ho-probe-box').className = 'probe-box show fail';
         $('ho-probe-box').textContent = err.message;
-        showToast(`Chưa thể bàn giao: ${err.message}`, 'error');
+        const cleanMsg = String(err.message || '').startsWith('Chưa thể bàn giao') ? err.message : `Chưa thể bàn giao: ${err.message}`;
+        showToast(cleanMsg, 'error');
       }
       finally { btn.disabled = false; btn.textContent = '🚀 Xác nhận bàn giao & Vào GĐ3'; }
     }
@@ -2032,7 +2043,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       showToast(`Đang quét sống ${url}…`, 'ok');
       try {
         const d = await apiPost('/workflows/wf10/maintenance-check', { project_id: projectId, url });
-        showToast(`${url}: HTTP ${d.http_status} · ${d.latency_ms}ms · SSL còn ${d.ssl_days_remaining ?? '—'} ngày (${statusLabel(d.status)})`, d.status === 'ok' ? 'ok' : 'error');
+        const httpTxt = d.http_status != null ? `HTTP ${d.http_status}` : 'Không kết nối được / Lỗi DNS';
+        showToast(`${url}: ${httpTxt} · ${d.latency_ms ?? '—'}ms · SSL còn ${d.ssl_days_remaining ?? '—'} ngày (${statusLabel(d.status)})`, d.status === 'ok' ? 'ok' : 'error');
         await loadDashboard();
       } catch (err) { showToast(`Lỗi quét bảo trì: ${err.message}`, 'error'); }
     }
@@ -2060,6 +2072,23 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         showToast(`Đã dọn xong: xóa mã hóa ${res.secrets_scrubbed} link mật khẩu hết hạn · đóng ${res.demos_expired} bản mẫu quá hạn 30 ngày.`, 'ok');
         await loadDashboard();
       } catch (err) { showToast(`Lỗi dọn dữ liệu: ${err.message}`, 'error'); }
+    }
+    function runOpsPurgeSimulations() {
+      openDecisionModal({
+        title: '🧪 Dọn sạch toàn bộ dữ liệu MÔ PHỎNG',
+        desc: 'Hệ thống sẽ chỉ xóa các dự án, yêu cầu GĐ4, link bí mật và lượt quét mang cờ MÔ PHỎNG (is_simulation = true). Mọi khách hàng, dự án thương mại THỰC TẾ và dữ liệu thietkevip.com được giữ nguyên 100%.',
+        confirmLabel: '🧹 Xác nhận dọn dữ liệu MÔ PHỎNG',
+        confirmClass: 'btn-reject',
+        showNote: false,
+        onConfirm: async () => {
+          try {
+            const res = await apiPost('/ops/purge-simulations', {});
+            const d = res.deleted || {};
+            showToast(`Đã dọn sạch ${res.total_deleted || 0} bản ghi mô phỏng (${d.projects || 0} dự án, ${d.change_requests || 0} CR, ${d.handover_secrets || 0} link bí mật).`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(`Lỗi dọn dữ liệu mô phỏng: ${err.message}`, 'error'); }
+        },
+      });
     }
     function updateCRQuotePreview() {
       const box = $('cr-quote-preview');
@@ -2133,7 +2162,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           verify_url: $('crc-url').value.trim(),
           skip_live_probe: skipProbe,
         });
-        showToast(`Hoàn tất ${crId} — đã quét sống ổn định & quay về GĐ3 Bảo trì!`, 'ok');
+        showToast(
+          skipProbe
+            ? `Hoàn tất ${crId} (Mô phỏng — bỏ qua quét mạng) & quay về GĐ3 Bảo trì!`
+            : `Hoàn tất ${crId} — đã quét sống ổn định & quay về GĐ3 Bảo trì!`,
+          'ok'
+        );
         closeModal('cr-complete-modal');
         await loadDashboard();
       } catch (err) {
@@ -2388,9 +2422,16 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
       const uniqueMaint = [...latestByDom.values()];
       const okMaint = uniqueMaint.filter((m) => m.status === 'ok').length;
+      const badMaint = uniqueMaint.length - okMaint;
       const minSsl = uniqueMaint.map((m) => m.ssl_days_remaining).filter((x) => typeof x === 'number');
       $('kpi-maint').textContent = `${okMaint}/${uniqueMaint.length}`;
-      $('kpi-maint-sub').textContent = minSsl.length ? `Ổn định · SSL ngắn nhất: ${Math.min(...minSsl)} ngày` : 'Chưa có lượt quét';
+      if (!uniqueMaint.length) {
+        $('kpi-maint-sub').textContent = 'Chưa có lượt quét';
+      } else if (badMaint > 0) {
+        $('kpi-maint-sub').innerHTML = `<span style="color:#b45309;font-weight:700">⚠️ Có sự cố (${badMaint} web cần kiểm tra)</span>${minSsl.length ? ` · SSL: ${Math.min(...minSsl)}n` : ''}`;
+      } else {
+        $('kpi-maint-sub').textContent = minSsl.length ? `Ổn định · SSL ngắn nhất: ${Math.min(...minSsl)} ngày` : 'Ổn định';
+      }
 
       const openCrs = crs.filter((c) => !['done', 'cancelled', 'rejected'].includes(c.status)).length;
       $('kpi-revenue').textContent = fmtVnd(d.business.revenue_vnd || 0);
@@ -2490,9 +2531,21 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       // --- TODAY'S ACTION QUEUE (Prioritized for Solo Founder) ---
       const todayItems = [];
       for (const a of (d.ai_operations.pending_approvals || []).slice(0, 3)) {
+        const refDom = (() => {
+          const ref = String(a.target_ref || '');
+          const prj = __projectsById.get(ref);
+          if (prj) return normDomain(prj.domain);
+          const dm = __demosById.get(ref);
+          if (dm) return normDomain(dm.domain);
+          const cr = __crsById.get(ref);
+          if (cr) return normDomain(cr.domain);
+          const pr = (d.business.proposals || []).find((x) => x.id === ref);
+          if (pr) return normDomain(pr.domain);
+          return '';
+        })();
         todayItems.push({
           cls: 'urgent',
-          text: `⚡ Chờ duyệt: ${actionLabel(a.action_type)}`,
+          text: `⚡ Chờ duyệt: ${actionLabel(a.action_type)}${refDom ? ` · ${refDom}` : ''}`,
           btn: `<button class="btn-approve btn-sm" onclick="focusApprovalInbox('${esc(a.approval_id)}')">Duyệt ngay</button>`,
         });
       }

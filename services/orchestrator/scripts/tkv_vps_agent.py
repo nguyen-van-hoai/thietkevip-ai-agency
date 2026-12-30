@@ -132,7 +132,23 @@ def validate_db_name(db_name):
     return dbn
 
 
-def run_cmd(args, timeout=90, input_text=None, check=True):
+MYSQL_PASS_FILE = os.environ.get("TKV_MYSQL_PASS_FILE", "/etc/cyberpanel/mysqlPassword")
+
+
+def mysql_env():
+    env = dict(os.environ)
+    if os.path.isfile(MYSQL_PASS_FILE):
+        try:
+            with open(MYSQL_PASS_FILE, "r") as fh:
+                pw = fh.read().strip()
+            if pw:
+                env["MYSQL_PWD"] = pw
+        except OSError:
+            pass
+    return env
+
+
+def run_cmd(args, timeout=90, input_text=None, check=True, env=None):
     r = subprocess.run(
         args,
         input=input_text,
@@ -140,6 +156,7 @@ def run_cmd(args, timeout=90, input_text=None, check=True):
         stderr=subprocess.PIPE,
         universal_newlines=True,
         timeout=timeout,
+        env=env,
     )
     if check and r.returncode != 0:
         msg = (r.stderr or r.stdout or "").strip()[:400]
@@ -181,6 +198,8 @@ def collect_health():
     db_m = re.search(r"(\d+\.\d+\.\d+)-?MariaDB|Ver\s+(\d+\.\d+\.\d+)", db_line, re.I)
     db_ver = (db_m.group(1) or db_m.group(2)) if db_m else "unknown"
     db_engine = "mariadb" if "mariadb" in db_line.lower() else "mysql"
+    db_ping = run_cmd(["mysql", "-u", "root", "-e", "SELECT 1;"], timeout=10, check=False, env=mysql_env())
+    db_root_ok = (db_ping.returncode == 0)
 
     wp_line = run_cmd([PHP_BIN, WP_BIN, "--version", "--allow-root"], timeout=10, check=False).stdout.strip()
     wp_m = re.search(r"WP-CLI\s+(\d+\.\d+\.\d+)", wp_line)
@@ -236,6 +255,8 @@ def collect_health():
         blockers.append("RAM khả dụng trên VPS thấp ({0} MB — cần tối thiểu {1} MB).".format(ram_avail, MIN_AVAIL_RAM_MB))
     if wp_ver in ("not_found", ""):
         blockers.append("Chưa tìm thấy WP-CLI (/usr/bin/wp) trên VPS.")
+    if not db_root_ok:
+        blockers.append("Chưa xác thực được MariaDB root trên VPS (kiểm tra /etc/cyberpanel/mysqlPassword).")
 
     return {
         "configured": True,
@@ -254,6 +275,7 @@ def collect_health():
         "php_version": php_ver,
         "db_engine": db_engine,
         "db_version": db_ver,
+        "db_root_ok": db_root_ok,
         "wp_cli_version": wp_ver,
         "cyberpanel_version": cp_ver,
         "total_websites_count": total_sites,
@@ -292,6 +314,7 @@ def handle_provision(payload):
         raise RuntimeError("RESOURCE_GUARD: " + " | ".join(health.get("blockers") or ["VPS resources too low"]))
 
     pub = "/home/{0}/public_html".format(dom)
+    created_new_site = False
     if not os.path.isdir(pub):
         run_cmd([
             "cyberpanel", "createWebsite",
@@ -304,102 +327,115 @@ def handle_provision(payload):
             "--dkim", "0",
             "--openBasedir", "1",
         ], timeout=120)
+        created_new_site = True
         idx_html = os.path.join(pub, "index.html")
         if os.path.exists(idx_html):
             os.remove(idx_html)
 
-    sql_init = (
-        "CREATE DATABASE IF NOT EXISTS `{0}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n"
-        "CREATE USER IF NOT EXISTS '{1}'@'localhost' IDENTIFIED BY '{2}';\n"
-        "ALTER USER '{1}'@'localhost' IDENTIFIED BY '{2}';\n"
-        "GRANT ALL PRIVILEGES ON `{0}`.* TO '{1}'@'localhost';\n"
-        "FLUSH PRIVILEGES;\n"
-    ).format(dbn, dbu, dbp)
-    run_cmd(["mysql", "-u", "root"], timeout=30, input_text=sql_init)
+    try:
+        sql_init = (
+            "CREATE DATABASE IF NOT EXISTS `{0}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\n"
+            "CREATE USER IF NOT EXISTS '{1}'@'localhost' IDENTIFIED BY '{2}';\n"
+            "ALTER USER '{1}'@'localhost' IDENTIFIED BY '{2}';\n"
+            "GRANT ALL PRIVILEGES ON `{0}`.* TO '{1}'@'localhost';\n"
+            "FLUSH PRIVILEGES;\n"
+        ).format(dbn, dbu, dbp)
+        run_cmd(["mysql", "-u", "root"], timeout=30, input_text=sql_init, env=mysql_env())
 
-    def wp_cmd(*extra, check=True):
-        return run_cmd([PHP_BIN, WP_BIN, "--allow-root", "--path=" + pub] + list(extra), timeout=120, check=check)
+        def wp_cmd(*extra, check=True):
+            return run_cmd([PHP_BIN, WP_BIN, "--allow-root", "--path=" + pub] + list(extra), timeout=120, check=check)
 
-    if not os.path.isfile(os.path.join(pub, "wp-includes", "version.php")):
-        wp_cmd("core", "download", "--locale=vi", "--skip-content", "--force")
+        if not os.path.isfile(os.path.join(pub, "wp-includes", "version.php")):
+            wp_cmd("core", "download", "--locale=vi", "--skip-content", "--force")
 
-    wp_cmd("config", "create", "--dbname=" + dbn, "--dbuser=" + dbu, "--dbpass=" + dbp, "--dbhost=localhost", "--force")
-    os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
-    wp_cmd("config", "set", "DISALLOW_FILE_EDIT", "true", "--raw")
+        wp_cmd("config", "create", "--dbname=" + dbn, "--dbuser=" + dbu, "--dbpass=" + dbp, "--dbhost=localhost", "--force")
+        os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
+        wp_cmd("config", "set", "DISALLOW_FILE_EDIT", "true", "--raw")
 
-    installed = wp_cmd("core", "is-installed", check=False).returncode == 0
-    if not installed:
-        wp_cmd(
-            "core", "install",
-            "--url=" + staging_url,
-            "--title=" + site_title,
-            "--admin_user=" + wp_user,
-            "--admin_password=" + wp_pass,
-            "--admin_email=" + wp_email,
-            "--skip-email",
-        )
-    else:
-        wp_cmd("option", "update", "blogname", site_title)
-        wp_cmd("user", "update", wp_user, "--user_pass=" + wp_pass, check=False)
-
-    wp_cmd("theme", "install", "astra", "--force")
-    for pl in plugins:
-        wp_cmd("plugin", "install", pl, "--activate", check=False)
-
-    pages = payload.get("pages") or []
-    home_id = ""
-    for p in pages[:8]:
-        title = str((p or {}).get("title") or "Trang")[:80]
-        slug = re.sub(r"[^a-z0-9-]+", "-", str((p or {}).get("slug") or "").strip("/").lower()).strip("-") or "trang-chu"
-        existing = wp_cmd("post", "list", "--post_type=page", "--name=" + slug, "--field=ID", check=False).stdout.strip()
-        if existing:
-            pid = existing.splitlines()[0].strip()
+        installed = wp_cmd("core", "is-installed", check=False).returncode == 0
+        if not installed:
+            wp_cmd(
+                "core", "install",
+                "--url=" + staging_url,
+                "--title=" + site_title,
+                "--admin_user=" + wp_user,
+                "--admin_password=" + wp_pass,
+                "--admin_email=" + wp_email,
+                "--skip-email",
+            )
         else:
-            pid = wp_cmd(
-                "post", "create",
-                "--post_type=page",
-                "--post_status=publish",
-                "--post_title=" + title,
-                "--post_name=" + slug,
-                "--porcelain",
-            ).stdout.strip()
-        if slug in ("trang-chu", "home") and not home_id:
-            home_id = pid
+            wp_cmd("option", "update", "blogname", site_title)
+            wp_cmd("user", "update", wp_user, "--user_pass=" + wp_pass, check=False)
 
-    if home_id.isdigit():
-        wp_cmd("option", "update", "show_on_front", "page")
-        wp_cmd("option", "update", "page_on_front", home_id)
+        wp_cmd("theme", "install", "astra", "--force")
+        for pl in plugins:
+            wp_cmd("plugin", "install", pl, "--activate", check=False)
 
-    wp_cmd("option", "update", "blog_public", "0")
-    wp_cmd("rewrite", "structure", "/%postname%/", "--hard")
+        pages = payload.get("pages") or []
+        home_id = ""
+        for p in pages[:8]:
+            title = str((p or {}).get("title") or "Trang")[:80]
+            slug = re.sub(r"[^a-z0-9-]+", "-", str((p or {}).get("slug") or "").strip("/").lower()).strip("-") or "trang-chu"
+            existing = wp_cmd("post", "list", "--post_type=page", "--name=" + slug, "--field=ID", check=False).stdout.strip()
+            if existing:
+                pid = existing.splitlines()[0].strip()
+            else:
+                pid = wp_cmd(
+                    "post", "create",
+                    "--post_type=page",
+                    "--post_status=publish",
+                    "--post_title=" + title,
+                    "--post_name=" + slug,
+                    "--porcelain",
+                ).stdout.strip()
+            if slug in ("trang-chu", "home") and not home_id:
+                home_id = pid
 
-    # Write Child Theme files strictly inside theme directory
-    theme_dir = os.path.join(pub, "wp-content", "themes", theme_slug)
-    os.makedirs(theme_dir, exist_ok=True)
-    theme_files = payload.get("theme_files") or {}
-    for fname, content_b64 in theme_files.items():
-        clean_name = posixpath.basename(str(fname))
-        if not re.match(r"^[A-Za-z0-9._-]{1,64}$", clean_name):
-            raise ValueError("Invalid theme file name: " + str(fname))
-        dest = os.path.join(theme_dir, clean_name)
-        raw = base64.b64decode(content_b64.encode("ascii"))
-        with open(dest, "wb") as fh:
-            fh.write(raw)
-        os.chmod(dest, 0o644)
+        if home_id.isdigit():
+            wp_cmd("option", "update", "show_on_front", "page")
+            wp_cmd("option", "update", "page_on_front", home_id)
 
-    st = os.stat(pub)
-    for root_d, dirs, files in os.walk(pub):
-        os.chown(root_d, st.st_uid, st.st_gid)
-        for fn in files:
-            fp = os.path.join(root_d, fn)
-            try:
-                os.chown(fp, st.st_uid, st.st_gid)
-            except OSError:
-                pass
-    os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
+        wp_cmd("option", "update", "blog_public", "0")
+        wp_cmd("rewrite", "structure", "/%postname%/", "--hard")
 
-    wp_cmd("theme", "activate", theme_slug)
-    wp_cmd("cache", "flush", check=False)
+        # Write Child Theme files strictly inside theme directory
+        theme_dir = os.path.join(pub, "wp-content", "themes", theme_slug)
+        os.makedirs(theme_dir, exist_ok=True)
+        theme_files = payload.get("theme_files") or {}
+        for fname, content_b64 in theme_files.items():
+            clean_name = posixpath.basename(str(fname))
+            if not re.match(r"^[A-Za-z0-9._-]{1,64}$", clean_name):
+                raise ValueError("Invalid theme file name: " + str(fname))
+            dest = os.path.join(theme_dir, clean_name)
+            raw = base64.b64decode(content_b64.encode("ascii"))
+            with open(dest, "wb") as fh:
+                fh.write(raw)
+            os.chmod(dest, 0o644)
+
+        st = os.stat(pub)
+        for root_d, dirs, files in os.walk(pub):
+            os.chown(root_d, st.st_uid, st.st_gid)
+            for fn in files:
+                fp = os.path.join(root_d, fn)
+                try:
+                    os.chown(fp, st.st_uid, st.st_gid)
+                except OSError:
+                    pass
+        os.chmod(os.path.join(pub, "wp-config.php"), 0o640)
+
+        wp_cmd("theme", "activate", theme_slug)
+        wp_cmd("cache", "flush", check=False)
+    except Exception:
+        if created_new_site:
+            # Roll back empty vhost & isolated stg_* DB so failed provision never leaves a 404 orphan!
+            run_cmd(["cyberpanel", "deleteWebsite", "--domainName", dom], timeout=90, check=False)
+            sql_rb = (
+                "DROP DATABASE IF EXISTS `{0}`;\n"
+                "DROP USER IF EXISTS '{1}'@'localhost';\n"
+                "FLUSH PRIVILEGES;\n"
+            ).format(dbn, dbu)
+            run_cmd(["mysql", "-u", "root"], timeout=30, input_text=sql_rb, check=False, env=mysql_env())
+        raise
 
     return {
         "ok": True,
@@ -431,7 +467,7 @@ def handle_cleanup(payload):
         "DROP USER IF EXISTS '{0}'@'localhost';\n"
         "FLUSH PRIVILEGES;\n"
     ).format(dbn)
-    run_cmd(["mysql", "-u", "root"], timeout=30, input_text=sql_drop)
+    run_cmd(["mysql", "-u", "root"], timeout=30, input_text=sql_drop, env=mysql_env())
     return {"ok": True, "deleted_domain": dom, "dropped_db": dbn}
 
 

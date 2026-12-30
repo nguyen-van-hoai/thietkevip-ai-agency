@@ -59,3 +59,17 @@
   - Cài daemon `tkv-vps-agent.service` ([tkv_vps_agent.py](file:///d:/Internal%20Project/thietkevip.com/THIETKEVIP-AI-AGENCY/services/orchestrator/scripts/tkv_vps_agent.py)) chỉ nghe cục bộ `127.0.0.1:9443`, đi qua OpenLiteSpeed HTTPS `https://vps-agent.thietkevip.com` (chứng chỉ Let's Encrypt chuẩn).
   - Xác thực mọi yêu cầu bằng **chữ ký số Ed25519 + dấu thời gian (60s) + chống phát lại nonce** sử dụng lại đúng khóa bí mật `tkv-vps-ssh-key` đã lưu trên Secret Manager (`0 ₫` chi phí thêm), kèm cơ chế tự đồng bộ bù lệch đồng hồ `X-TKV-Server-Time`. Không có endpoint chạy shell tùy ý — chỉ mở đúng 4 tác vụ cố định khóa cứng tiền tố `stg-*.thietkevip.com` & DB `stg_*`.
   - Bổ sung `HttpsAgentVpsClient` vào `app/wp_vps_service.py` (ưu tiên `TKV_VPS_AGENT_URL`, giữ `ParamikoVpsRunner` làm dự phòng), `76/76 pytest` PASS.
+
+---
+
+## Bản phát hành `v0.21.0` (2026-12-30 · Xử lý trọn gói toàn bộ P0 + P1 từ kiểm thử Admin Full Flow)
+
+- **P0 — Khắc phục triệt để VPS Agent MariaDB Auth & UX lỗi:**
+  - `scripts/tkv_vps_agent.py` (đã triển khai sống lên `45.251.114.211`): đọc `/etc/cyberpanel/mysqlPassword` truyền qua `MYSQL_PWD` (không lộ lên argv/log), kiểm tra kết nối MariaDB `SELECT 1` ngay trong `/v1/health` (`db_root_ok`), và tự động hoàn tác (xóa vhost + DB rỗng) nếu quá trình dựng WordPress lỗi giữa chừng.
+  - Chuyển `#toast` lên góc **trên-phải** (`top: 66px`) tránh che nút bấm cuối Modal; bổ sung khung báo lỗi đỏ `#stg-vps-err` ngay trong Modal Bước 4.
+- **P1 — Hoàn thiện Tài liệu gửi khách, Nhãn vận hành & Công cụ Giám đốc:**
+  - Sửa bộ chuyển đổi Markdown (`crm_doc_viewer.py`): xử lý `**...**` trước auto-link URL (hết lộ `**`), tự biến đường dẫn `/projects/.../docs/...` thành link bấm mở được.
+  - Chuẩn hóa `/docs/ux-ui` & `/docs/handover`: thêm banner `MÔ PHỎNG` cho `/docs/ux-ui`, viết hoa chuẩn mục 03–04, bỏ thuật ngữ kỹ thuật CSS (`local WOFF2, font-display: swap`).
+  - Sửa 7 nhãn UX (`Chưa thể bàn giao`, `"HTTP null"` → `"Không kết nối được / Lỗi DNS"`, KPI GĐ3 báo cam khi có sự cố, QA/CR trung thực khi bỏ qua quét mô phỏng, làm rõ `"Ổ cứng còn trống ... (đã dùng X%)"`, bỏ số cứng `"17 web"`, không hiện lỗi đỏ URL trước khi nhập, điền sẵn `quantri_tkv` trong Modal tạo link bí mật, hiển thị tên miền trong thẻ *"Việc cần xử lý hôm nay"*).
+  - Thêm nút **`➕ Tạo dự án`** ngay đầu cột GĐ2 và công cụ **`🧪 Dọn sạch dữ liệu MÔ PHỎNG`** (`POST /ops/purge-simulations`, chỉ xóa bản ghi `is_simulation=true`, giữ nguyên 100% dữ liệu thật).
+- **Kiểm thử tự động:** `77/77 pytest` + `10/10 audit-engine` + `ALL_CHECKS_AND_SECRET_SCAN_OK`.

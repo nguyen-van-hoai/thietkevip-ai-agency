@@ -407,7 +407,7 @@
 
     /* Toast & Modals */
     #toast {
-      position: fixed; bottom: 20px; right: 20px; background: var(--navy); color: #fff;
+      position: fixed; top: 66px; right: 20px; background: var(--navy); color: #fff;
       padding: 11px 15px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,.22);
       display: none; z-index: 1200; max-width: 460px; font-size: 13px;
     }

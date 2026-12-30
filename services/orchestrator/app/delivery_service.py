@@ -1219,18 +1219,18 @@ class DeliveryService:
         findings = audit.get("findings", []) if audit else []
 
         sitemap = [
-            "Trang chủ (Hero định vị B2B + Năng lực + Sản phẩm chủ lực + Form báo giá nhanh)",
+            "Trang chủ (Giới thiệu năng lực 5 giây + Sản phẩm chủ lực + Ô gửi báo giá nhanh)",
             "Giới thiệu năng lực & Nhà xưởng",
-            "Danh mục Sản phẩm / Dịch vụ (bộ lọc theo ứng dụng)",
-            "Chi tiết Sản phẩm / Dịch vụ (thông số kỹ thuật + CTA yêu cầu báo giá)",
-            "Dự án đã triển khai / Case Study",
-            "FAQ & Quy trình làm việc",
-            "Liên hệ & Yêu cầu báo giá (Form + Hotline + Zalo)",
+            "Danh mục Sản phẩm / Dịch vụ (Bộ lọc phân loại rõ ràng theo ứng dụng)",
+            "Chi tiết Sản phẩm / Dịch vụ (Thông số kỹ thuật rõ ràng + Nút yêu cầu báo giá)",
+            "Dự án & Công trình đã triển khai",
+            "Hỏi đáp & Quy trình làm việc",
+            "Liên hệ & Yêu cầu báo giá (Ô gửi thông tin + Hotline + Zalo)",
         ]
         design_tokens = {
             "colors": {"primary": "#0F3D6E", "accent": "#D97706", "bg": "#FFFFFF", "surface": "#F8FAFC", "text": "#0F172A"},
             "wcag_contrast_target": ">= 4.5:1 (AA)",
-            "typography": {"font_family": "Inter / Be Vietnam Pro (local WOFF2, font-display: swap)", "h1_desktop": "40px", "h1_mobile": "28px", "body": "16px"},
+            "typography": {"font_family": "Be Vietnam Pro / Inter (font tiếng Việt tải cục bộ tốc độ cao)", "h1_desktop": "40px", "h1_mobile": "28px", "body": "16px"},
             "breakpoints": ["375px", "768px", "1280px"],
             "lcp_guardrails": ["Hero WebP <= 120KB", "fetchpriority=high, no lazy-load above fold", "Explicit width/height to enforce CLS <= 0.1"],
         }

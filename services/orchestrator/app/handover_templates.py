@@ -263,6 +263,9 @@ def _sitemap_rows(proj: Any) -> list[list[str]]:
         if "(" in text and text.endswith(")"):
             title, desc = text.split("(", 1)
             title, desc = title.strip(), desc[:-1].strip()
+            desc = desc.replace("CTA yêu cầu báo giá", "nút gửi yêu cầu báo giá")
+            if desc:
+                desc = desc[0].upper() + desc[1:]
         else:
             title, desc = text, "Trình bày gọn đẹp, dễ đọc trên điện thoại"
         rows.append([f"{idx:02d}", title, desc, "✅ Đã hoàn thành"])
@@ -274,10 +277,12 @@ def _design_token_rows(proj: Any) -> list[list[str]]:
     dt = ux.get("design_tokens") or {}
     colors = dt.get("colors") or {"primary": "#0F3D6E", "accent": "#D97706", "bg": "#FFFFFF", "surface": "#F8FAFC", "text": "#0F172A"}
     typo = dt.get("typography") or {"font_family": "Be Vietnam Pro / Inter"}
+    raw_font = str(typo.get("font_family") or "Be Vietnam Pro / Inter")
+    clean_font = raw_font.replace("(local WOFF2, font-display: swap)", "(font tiếng Việt tải cục bộ tốc độ cao)")
     return [
         ["Yếu tố thẩm mỹ", "Bộ quy chuẩn áp dụng", "Lợi ích mang lại"],
         ["🎨 Bảng màu thương hiệu", f"Màu chính {colors.get('primary')} · Nút nhấn {colors.get('accent')} · Nền sáng dễ nhìn", "Chữ sắc nét, không mỏi mắt"],
-        ["🔤 Kiểu chữ", f"{typo.get('font_family')} (cỡ chữ thoáng, rõ ràng)", "Hiển thị dấu tiếng Việt đẹp mắt"],
+        ["🔤 Kiểu chữ", f"{clean_font} · cỡ chữ thoáng, rõ ràng", "Hiển thị dấu tiếng Việt đẹp mắt"],
         ["📱 Mọi thiết bị", "Tự động vừa khít Điện thoại, Máy tính bảng & Máy tính", "Xem mượt, bấm nút dễ, không bị giật"],
     ]
 
@@ -796,12 +801,17 @@ def render_ux_ui_spec_markdown(proj: Any) -> str:
         + [f"| {' | '.join(r)} |" for r in dt_rows[1:]]
     )
     open_qs = "\n".join(f"- {_plain_note(q)}" for q in (ux.get("open_questions") or []) + (ux.get("assumptions") or []))
+    sim_banner = (
+        "> ⚠️ **LƯU Ý MINH BẠCH (HỒ SƠ MÔ PHỎNG):** Tài liệu mẫu minh họa bước chốt giao diện & bố cục nội bộ (`is_simulation = true`), tách biệt với hợp đồng thương mại thực tế.\n\n"
+        if getattr(proj, "is_simulation", False)
+        else ""
+    )
     return f"""# 🎨 BẢN CHỐT GIAO DIỆN & BỐ CỤC WEBSITE – {clean_cust}
 
-**Mã dự án:** `{proj.id}` · **Website:** `https://{proj.domain}` · **Bước 2–3: Duyệt Mẫu trước khi Lập trình**  
+**Mã dự án:** `{proj.id}` · **Website:** https://{proj.domain} · **Bước 2–3: Duyệt Mẫu trước khi Lập trình**  
 **Các điểm yếu cũ đã được khắc phục trong mẫu:** {plain_fixes}
 
-## 👥 1. 3 Nhóm Khách hàng Chính khi vào Website
+{sim_banner}## 👥 1. 3 Nhóm Khách hàng Chính khi vào Website
 Thiết kế tập trung giúp Giám đốc đối tác, Kỹ sư và Phòng mua hàng hiểu rõ năng lực công ty trong 5 giây đầu, xem thông số mượt trên điện thoại và gửi yêu cầu báo giá chỉ với 1 chạm.
 
 ## 🗺️ 2. Sơ đồ 7 Trang Chính & Bảng màu Thương hiệu

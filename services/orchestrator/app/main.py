@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.20.1"
+APP_VERSION = "0.21.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -65,6 +65,7 @@ from .handover_package_service import HandoverPackageService
 from .ops_service import (
     ScheduledSweepRequest,
     run_expired_data_cleanup,
+    run_purge_simulations,
     run_scheduled_maintenance_sweep,
 )
 from .wp_adapter import WpEnvironmentCheckRequest, WpSqlAttachRequest, validate_wp_environment, verify_wp_sql_dump
@@ -1229,6 +1230,10 @@ def create_app(
     @app.post("/ops/cleanup-expired")
     def ops_cleanup_expired() -> dict[str, Any]:
         return run_expired_data_cleanup(store=store, actor="founder")
+
+    @app.post("/ops/purge-simulations")
+    def ops_purge_simulations() -> dict[str, Any]:
+        return run_purge_simulations(store=store, actor="founder")
 
     @app.get("/maintenance")
     def list_maintenance() -> dict[str, Any]:

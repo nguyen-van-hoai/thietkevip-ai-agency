@@ -947,7 +947,11 @@ sql_init = (
     f"GRANT ALL PRIVILEGES ON `{dbn}`.* TO '{dbu}'@'localhost';\n"
     "FLUSH PRIVILEGES;\n"
 )
-r_sql = subprocess.run(["mysql", "-u", "root"], input=sql_init, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+r_env = dict(os.environ)
+if os.path.isfile("/etc/cyberpanel/mysqlPassword"):
+    with open("/etc/cyberpanel/mysqlPassword", "r") as fh:
+        r_env["MYSQL_PWD"] = fh.read().strip()
+r_sql = subprocess.run(["mysql", "-u", "root"], input=sql_init, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=r_env)
 if r_sql.returncode != 0:
     raise RuntimeError(f"MYSQL_INIT_FAILED: {r_sql.stderr.strip()[:300]}")
 
@@ -1237,7 +1241,7 @@ PYEOF"""
             )
             cmd = (
                 f"cyberpanel deleteWebsite --domainName {dom_q} || true; "
-                "mysql -u root && echo WP_VPS_CLEANUP_OK"
+                "MYSQL_PWD=\"$(tr -d '\\r\\n' < /etc/cyberpanel/mysqlPassword 2>/dev/null || true)\" mysql -u root && echo WP_VPS_CLEANUP_OK"
             )
             res = runner.exec_command(cmd, timeout=90, stdin_text=sql_drop)
             if res.exit_code != 0 or "WP_VPS_CLEANUP_OK" not in res.stdout:

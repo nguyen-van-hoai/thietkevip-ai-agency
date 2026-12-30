@@ -12,29 +12,43 @@ from typing import Any
 
 def _inline_md(text: str) -> str:
     s = html_lib.escape(text, quote=True)
-    # Links [label](url)
+    # 1. Markdown links [label](https://... or /projects/...)
     s = re.sub(
-        r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
+        r"\[([^\]]+)\]\(((?:https?://|/projects/)[^)\s]+)\)",
         r'<a href="\2" target="_blank" rel="noopener">\1</a>',
         s,
     )
-    # Auto-link bare https://... URLs while leaving existing <a>...</a> untouched
+    # 2. Bold **...** and inline code `...` BEFORE bare URL autolinking so **https://...** never leaks **
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+
+    # 3. Auto-link bare https://... and relative /projects/{id}/docs/{kind} paths outside existing <a>...</a>
     def _autolink(m: re.Match[str]) -> str:
         if m.group(1):
             return m.group(1)
-        url = m.group(2)
-        trail = ""
-        while url and url[-1] in ".,;:":
-            trail = url[-1] + trail
-            url = url[:-1]
-        return f'<a href="{url}" target="_blank" rel="noopener">{url}</a>{trail}'
+        if m.group(2):
+            url = m.group(2)
+            trail = ""
+            while url and url[-1] in ".,;:":
+                trail = url[-1] + trail
+                url = url[:-1]
+            return f'<a href="{url}" target="_blank" rel="noopener">{url}</a>{trail}'
+        rel_path = m.group(3)
+        labels = {
+            "brief": "Mở Kế hoạch Khởi động ↗",
+            "ux-ui": "Mở Bản chốt Giao diện ↗",
+            "handover": "Mở Hồ sơ Bàn giao ↗",
+        }
+        kind = rel_path.rsplit("/", 1)[-1].lower()
+        lbl = labels.get(kind, rel_path)
+        return f'<a href="{rel_path}" target="_blank" rel="noopener">{lbl}</a>'
 
-    s = re.sub(r"(<a\b[^>]*>.*?</a>)|(https?://[^\s<)]+)", _autolink, s)
-    # Bold **...**
-    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
-    # Inline code `...`
-    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
-    # Italic *...*
+    s = re.sub(
+        r"(<a\b[^>]*>.*?</a>)|(https?://[^\s<)*`]+)|(/projects/[A-Za-z0-9_-]+/docs/[a-z-]+)",
+        _autolink,
+        s,
+    )
+    # 4. Italic *...*
     s = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", s)
     return s
 

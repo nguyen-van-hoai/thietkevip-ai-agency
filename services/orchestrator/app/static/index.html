@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>THIETKEVIP – Trung tâm Điều hành CRM (4 Giai Đoạn)</title>
-  <link rel="stylesheet" href="/static/crm.css?v=0.20.0" />
+  <link rel="stylesheet" href="/static/crm.css?v=0.21.0" />
 </head>
 <body>
   <header>
@@ -25,6 +25,7 @@
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();openVpsStatusModal()">🖥️ Sức khỏe VPS Staging</button>
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();runScheduledMaintenanceSweep()">🔄 Quét bảo trì toàn bộ GĐ3</button>
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();runOpsCleanupExpired()">🧹 Dọn link &amp; bản mẫu hết hạn</button>
+          <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();runOpsPurgeSimulations()">🧪 Dọn sạch dữ liệu MÔ PHỎNG</button>
           <div class="hdr-menu-sep"></div>
           <button type="button" class="hdr-menu-item" onclick="closeHeaderMenus();exportLeadsCsv()">📥 Xuất danh sách Excel (CSV)</button>
         </div>
@@ -191,7 +192,10 @@
       <div class="kcol s2" id="kcol-s2">
         <div class="kcol-hdr">
           <div><h3>2. Triển khai & Bàn giao</h3><small>Yêu cầu → Thiết kế → Chạy thử → Kiểm duyệt → Bàn giao</small></div>
-          <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s2">0</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button type="button" class="btn-ghost btn-sm" style="padding:3px 7px;font-size:11px;border-color:rgba(255,255,255,.35)" onclick="openOnboardModal('', '', '', 'RDS-1', 15000000)" title="Khởi tạo dự án triển khai mới">➕ Tạo dự án</button>
+            <span class="pill" style="background:rgba(255,255,255,.2);color:#fff" id="cnt-s2">0</span>
+          </div>
         </div>
         <div class="kcol-body" id="col-s2-cards"><div class="empty">Đang tải…</div></div>
       </div>
@@ -692,8 +696,9 @@
             </div>
             <button type="button" class="btn-primary btn-sm" id="btn-vps-provision" onclick="provisionWpOnVpsNow()" style="white-space:nowrap;padding:8px 12px">🚀 Tự dựng WordPress trên VPS</button>
           </div>
+          <div class="inline-err" id="stg-vps-err" style="margin-top:7px"></div>
           <div class="kcard-meta" style="margin-top:5px;color:#0369a1">
-            Tự tạo subdomain <code>stg-*</code> + SSL + PHP 8.3 + WP tiếng Việt + Child Theme từ Blueprint &amp; tự tạo Link mật khẩu 1 lần (an toàn, không chạm 17 web hiện có). Hoặc nhập link hosting ngoài ở ô bên dưới:
+            Tự tạo subdomain <code>stg-*</code> + SSL + PHP 8.3 + WP tiếng Việt + Child Theme từ Blueprint &amp; tự tạo Link mật khẩu 1 lần (an toàn, không chạm các website đang hoạt động trên VPS). Hoặc nhập link hosting ngoài ở ô bên dưới:
           </div>
         </div>
 
@@ -1304,6 +1309,6 @@
     </div>
   </div>
 
-  <script src="/static/crm.js?v=0.20.0"></script>
+  <script src="/static/crm.js?v=0.21.0"></script>
 </body>
 </html>

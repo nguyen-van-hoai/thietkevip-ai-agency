@@ -305,6 +305,51 @@ class StateStore:
         self.system_events.append(ev)
         self.save()
 
+    # Safe deletion helpers (used strictly by Founder-triggered simulation purge)
+    def delete_project(self, project_id: str) -> bool:
+        existed = self.projects.pop(project_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_customer(self, customer_id: str) -> bool:
+        existed = self.customers.pop(customer_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_approval(self, approval_id: str) -> bool:
+        existed = self.approvals.pop(approval_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_change_request(self, cr_id: str) -> bool:
+        existed = self.change_requests.pop(cr_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_maintenance_check(self, check_id: str) -> bool:
+        existed = self.maintenance_checks.pop(check_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_handover_secret(self, secret_id: str) -> bool:
+        existed = self.handover_secrets.pop(secret_id, None) is not None
+        if existed:
+            self.save()
+        return existed
+
+    def delete_task(self, task_id: str) -> bool:
+        t = self.tasks.pop(task_id, None)
+        if t is not None:
+            self.idempotency_index.pop(t.idempotency_key, None)
+            self.save()
+            return True
+        return False
+
 
 class FirestoreStore(StateStore):
     """Firestore Native operational store matching 05_DATA_AND_CRM/DATABASE_SCHEMA.md."""
@@ -588,3 +633,52 @@ class FirestoreStore(StateStore):
 
     def append_event(self, ev: dict[str, Any]) -> None:
         self.client.collection("system_events").add(ev)
+
+    def delete_project(self, project_id: str) -> bool:
+        ref = self.client.collection("projects").document(project_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_customer(self, customer_id: str) -> bool:
+        ref = self.client.collection("customers").document(customer_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_approval(self, approval_id: str) -> bool:
+        ref = self.client.collection("approvals").document(approval_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_change_request(self, cr_id: str) -> bool:
+        ref = self.client.collection("change_requests").document(cr_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_maintenance_check(self, check_id: str) -> bool:
+        ref = self.client.collection("maintenance_checks").document(check_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_handover_secret(self, secret_id: str) -> bool:
+        ref = self.client.collection("handover_secrets").document(secret_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False
+
+    def delete_task(self, task_id: str) -> bool:
+        ref = self.client.collection("tasks").document(task_id)
+        if ref.get().exists:
+            ref.delete()
+            return True
+        return False

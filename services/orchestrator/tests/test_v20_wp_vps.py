@@ -433,3 +433,63 @@ def test_signed_https_vps_agent_ed25519_verification_replay_and_e2e():
     assert client.post(f"/projects/{pid}/wp-cleanup-staging", json={"confirm_domain": "stg-agentdemo.thietkevip.com"}).status_code == 200
     assert [p for _, p in seen_calls] == ["/v1/health", "/v1/health", "/v1/provision", "/v1/export-db", "/v1/cleanup"]
 
+
+def test_v21_doc_formatting_and_purge_simulations_preserves_real_data():
+    from app.crm_doc_viewer import _inline_md
+
+    # 1. Bold URLs must NEVER leak literal `**`, and relative /projects/.../docs/... paths become clickable links
+    bold_url_html = _inline_md("Mở trang quản trị **https://demo.vn/wp-admin** ngay.")
+    assert "**" not in bold_url_html
+    assert '<strong><a href="https://demo.vn/wp-admin"' in bold_url_html
+
+    rel_doc_html = _inline_md("Kế hoạch: /projects/PRJ-123/docs/brief · Giao diện: /projects/PRJ-123/docs/ux-ui")
+    assert 'href="/projects/PRJ-123/docs/brief"' in rel_doc_html
+    assert 'href="/projects/PRJ-123/docs/ux-ui"' in rel_doc_html
+
+    # 2. Purge simulations deletes ONLY is_simulation records, preserving real projects & thietkevip.com checks!
+    store = StateStore()
+    client = TestClient(create_app(store=store, maintenance_probe=_fake_probe_ok, qa_probe=_fake_probe_ok))
+
+    real_pid = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-REAL-KEEP",
+        "customer_name": "Công ty Thật B2B",
+        "domain": "realclient.vn",
+        "is_simulation": False,
+    }).json()["project"]["id"]
+    sim_pid = client.post("/workflows/wf05/onboard", json={
+        "contract_id": "HD-SIM-PURGE",
+        "customer_name": "Công ty Mô Phỏng Xóa",
+        "domain": "simpurge.vn",
+        "is_simulation": True,
+    }).json()["project"]["id"]
+
+    # Check UX/UI doc includes MÔ PHỎNG banner & zero CSS jargon (WOFF2 / font-display)
+    client.post(f"/projects/{sim_pid}/brief-approve", json={"actor": "founder"})
+    client.post(f"/workflows/wf07/ux-ui/{sim_pid}", json={})
+    ux_html = client.get(f"/projects/{sim_pid}/docs/ux-ui").text
+    assert "HỒ SƠ MÔ PHỎNG" in ux_html
+    assert "WOFF2" not in ux_html
+    assert "font-display" not in ux_html
+
+    # Seed agency maintenance + simulation maintenance + simulation CR + simulation secret
+    client.post("/workflows/wf10/maintenance-check", json={"project_id": "INTERNAL-TKV", "url": "https://thietkevip.com"})
+    client.post("/workflows/wf10/maintenance-check", json={"project_id": sim_pid, "url": "https://simpurge.vn"})
+    client.post("/stage4/change-requests", json={"project_id": sim_pid, "request_summary": "CR mô phỏng cần xóa", "est_hours": 1})
+    client.post(f"/projects/{sim_pid}/handover-secret", json={"admin_password": "SimSecretPassword123!"})
+
+    res = client.post("/ops/purge-simulations")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["deleted"]["projects"] == 1
+    assert body["deleted"]["change_requests"] == 1
+    assert body["deleted"]["handover_secrets"] == 1
+    assert body["deleted"]["maintenance_checks"] == 1
+    assert sim_pid in body["purged_project_ids"]
+
+    # Real project & agency thietkevip.com check remain 100% intact!
+    assert client.get(f"/projects/{real_pid}").status_code == 200
+    assert client.get(f"/projects/{sim_pid}").status_code == 404
+    maint_items = client.get("/maintenance").json()["checks"]
+    assert len(maint_items) == 1 and maint_items[0]["project_id"] == "INTERNAL-TKV"
+
+
