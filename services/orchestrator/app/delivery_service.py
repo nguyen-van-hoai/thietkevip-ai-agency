@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, Field
 
-from .audit_bridge import AuditInputError, validate_public_url
+from .audit_bridge import AuditInputError, safe_http_get, validate_public_url
 from .crm_models import LeadStatus, normalize_domain
 from .demo_service import PLACEHOLDER, inject_demo_header_guard, render_demo_html
 from .engine import NotFoundError, OrchestratorEngine, PermissionDeniedError, StateConflictError
@@ -196,11 +196,10 @@ def default_qa_probe(
     final_url = clean
     error: str | None = None
     try:
-        resp = httpx.get(
+        resp = safe_http_get(
             clean,
-            follow_redirects=True,
             timeout=15.0,
-            headers={"User-Agent": "ThietKeVIP-QABot/0.15 (+https://thietkevip.com)"},
+            headers={"User-Agent": "ThietKeVIP-QABot/0.18 (+https://thietkevip.com)"},
         )
         http_status = resp.status_code
         final_url = str(resp.url)
@@ -569,6 +568,9 @@ class ProjectRecord(BaseModel):
     package_code: str = "RDS-1"
     implementation_type: ImplementationType = ImplementationType.WORDPRESS
     source_demo_pack_id: str | None = None
+    blueprint_id: str | None = None
+    blueprint_version: int | None = None
+    form_snapshot: dict[str, Any] = Field(default_factory=dict)
     custom_staging_html: str = ""
     tech_stack: str = ""
     repo_url: str = ""
@@ -597,6 +599,7 @@ class ProjectRecord(BaseModel):
     change_requests: list[dict[str, Any]] = Field(default_factory=list)
     payments: list[PaymentRecord] = Field(default_factory=list)
     admin_access: dict[str, Any] = Field(default_factory=dict)
+    handover_packages: list[dict[str, Any]] = Field(default_factory=list)
     created_by: str = "A10"
     created_at: str = Field(default_factory=utc_now_iso)
     updated_at: str = Field(default_factory=utc_now_iso)

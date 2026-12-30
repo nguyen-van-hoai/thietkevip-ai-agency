@@ -36,6 +36,7 @@ class StateStore:
         self.change_requests: dict[str, dict[str, Any]] = {}
         self.security_config: dict[str, dict[str, Any]] = {}
         self.handover_secrets: dict[str, dict[str, Any]] = {}
+        self.blueprints: dict[str, dict[str, Any]] = {}
         self.system_events: list[dict[str, Any]] = []
         if json_path and json_path.exists():
             self._load()
@@ -58,6 +59,7 @@ class StateStore:
         self.change_requests = dict(raw.get("change_requests", {}))
         self.security_config = dict(raw.get("security_config", {}))
         self.handover_secrets = dict(raw.get("handover_secrets", {}))
+        self.blueprints = dict(raw.get("blueprints", {}))
         self.system_events = list(raw.get("system_events", []))
 
     def save(self) -> None:
@@ -80,6 +82,7 @@ class StateStore:
             "change_requests": self.change_requests,
             "security_config": self.security_config,
             "handover_secrets": self.handover_secrets,
+            "blueprints": self.blueprints,
             "system_events": self.system_events[-1000:],
         }
         tmp = self._json_path.with_suffix(".tmp")
@@ -219,6 +222,26 @@ class StateStore:
     def all_demo_packs(self) -> list[dict[str, Any]]:
         return list(self.demo_packs.values())
 
+    def all_demo_packs_summary(self) -> list[dict[str, Any]]:
+        """Lightweight demo-pack listing excluding heavy `html_content` payloads."""
+        out: list[dict[str, Any]] = []
+        for d in self.demo_packs.values():
+            slim = {k: v for k, v in d.items() if k != "html_content"}
+            out.append(slim)
+        return out
+
+    # Website Blueprints (structured design/content bridge between Stage 1 Demo and Stage 2 Build)
+    def get_blueprint(self, blueprint_id: str) -> dict[str, Any] | None:
+        raw = self.blueprints.get(blueprint_id)
+        return dict(raw) if raw is not None else None
+
+    def put_blueprint(self, blueprint_id: str, data: dict[str, Any]) -> None:
+        self.blueprints[blueprint_id] = dict(data)
+        self.save()
+
+    def all_blueprints(self) -> list[dict[str, Any]]:
+        return [dict(v) for v in self.blueprints.values()]
+
     # Stage 4: Change Requests (WF12 closed loop)
     def get_change_request(self, cr_id: str) -> Any | None:
         from .change_request_service import ChangeRequestRecord
@@ -254,6 +277,10 @@ class StateStore:
 
     def list_handover_secrets_for_project(self, project_id: str) -> list[dict[str, Any]]:
         return [dict(v) for v in self.handover_secrets.values() if v.get("project_id") == project_id]
+
+    def all_handover_secrets_summary(self) -> list[dict[str, Any]]:
+        """Batch fetch sanitized handover secret metadata across all projects (avoids N+1 queries)."""
+        return [{k: v for k, v in d.items() if k != "crypto"} for d in self.handover_secrets.values()]
 
     def consume_handover_secret(
         self,
@@ -458,6 +485,29 @@ class FirestoreStore(StateStore):
     def all_demo_packs(self) -> list[dict[str, Any]]:
         return [s.to_dict() for s in self.client.collection("demo_packs").limit(200).stream() if s.to_dict()]
 
+    def all_demo_packs_summary(self) -> list[dict[str, Any]]:
+        """Project only lightweight metadata fields in Firestore so heavy `html_content` is never transferred."""
+        fields = [
+            "id", "version", "parent_pack_id", "design_mode", "model_used", "content_source",
+            "has_reference_image", "is_google_sites_template", "reference_url",
+            "source_images_count", "layout_style", "color_override", "revision_feedback",
+            "revision_note", "domain", "niche", "demo_url", "preview_path", "report_doc_url",
+            "email_draft_id", "email_markdown", "approval_id", "status", "expires_at",
+            "created_at", "blueprint_id", "content.brand_name", "profile.site_name", "comparison",
+        ]
+        snaps = self.client.collection("demo_packs").select(fields).limit(200).stream()
+        return [s.to_dict() for s in snaps if s.to_dict()]
+
+    def get_blueprint(self, blueprint_id: str) -> dict[str, Any] | None:
+        snap = self.client.collection("website_blueprints").document(blueprint_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def put_blueprint(self, blueprint_id: str, data: dict[str, Any]) -> None:
+        self.client.collection("website_blueprints").document(blueprint_id).set(dict(data))
+
+    def all_blueprints(self) -> list[dict[str, Any]]:
+        return [s.to_dict() for s in self.client.collection("website_blueprints").limit(200).stream() if s.to_dict()]
+
     def get_change_request(self, cr_id: str) -> Any | None:
         from .change_request_service import ChangeRequestRecord
 
@@ -495,6 +545,17 @@ class FirestoreStore(StateStore):
             .limit(30)
             .stream()
         )
+        return [s.to_dict() for s in snaps if s.to_dict()]
+
+    def all_handover_secrets_summary(self) -> list[dict[str, Any]]:
+        """Single batch Firestore projection (zero crypto bytes transferred, eliminates N+1)."""
+        fields = [
+            "id", "project_id", "domain", "customer_name", "implementation_type",
+            "status", "ttl_hours", "created_at", "expires_at", "consumed_at",
+            "revoked_at", "has_admin_password", "has_hosting_credentials",
+            "has_domain_credentials", "is_simulation",
+        ]
+        snaps = self.client.collection("handover_secrets").select(fields).limit(300).stream()
         return [s.to_dict() for s in snaps if s.to_dict()]
 
     def consume_handover_secret(

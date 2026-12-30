@@ -12,6 +12,7 @@ from .crm_models import (
     ContactRecord,
     DiscoverWebsiteLeadRequest,
     LeadClass,
+    LeadDismissRequest,
     LeadIngestRequest,
     LeadNiche,
     LeadRecord,
@@ -212,6 +213,7 @@ class SalesEngineService:
             tax_code=company.tax_code if company else None,
         )
         lead.score = breakdown.total
+        lead.website_quality_score = breakdown.website_quality_score
         lead.score_breakdown = breakdown
         lead.lead_class = lead_class
         if lead.status == LeadStatus.NEW:
@@ -342,6 +344,39 @@ class SalesEngineService:
             "actor": req.actor,
             "target_ref": lead.id,
             "details": f"{lead.domain}: {', '.join(changed) or 'no_change'}",
+        })
+        return lead
+
+    def dismiss_lead(self, lead_id: str, req: LeadDismissRequest) -> LeadRecord:
+        """Dismiss an opportunity cleanly with recorded reason and optional revisit date."""
+        lead = self.store.get_lead(lead_id)
+        if lead is None:
+            raise NotFoundError(f"Lead {lead_id} not found")
+        now = utc_now_iso()
+        lead.status = LeadStatus.DISQUALIFIED
+        lead.dismiss_reason = req.reason.strip()
+        if req.revisit_date.strip():
+            lead.follow_up_date = req.revisit_date.strip()
+            lead.next_action = f"Đã bỏ qua ({lead.dismiss_reason}) — hẹn xem lại {lead.follow_up_date}"
+        else:
+            lead.next_action = f"Đã bỏ qua: {lead.dismiss_reason}"
+        entry = {
+            "timestamp": now,
+            "actor": req.actor,
+            "channel": "note",
+            "note": f"[Bỏ qua cơ hội] {lead.dismiss_reason}" + (f" · Xem lại: {lead.follow_up_date}" if lead.follow_up_date else ""),
+        }
+        lead.activity_log = ([entry] + list(lead.activity_log or []))[:50]
+        lead.updated_at = now
+        lead.version += 1
+        self.store.put_lead(lead)
+        self.store.append_event({
+            "timestamp": now,
+            "type": "lead.dismissed",
+            "severity": "info",
+            "actor": req.actor,
+            "target_ref": lead.id,
+            "details": f"{lead.domain}: reason={lead.dismiss_reason}, revisit={lead.follow_up_date or 'none'}",
         })
         return lead
 

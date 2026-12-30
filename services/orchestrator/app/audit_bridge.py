@@ -12,7 +12,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -32,11 +32,16 @@ def validate_public_url(url: str) -> str:
     host = parsed.hostname.lower()
     if host in ("localhost", "localhost.localdomain") or host.endswith(".local") or host.endswith(".internal"):
         raise AuditInputError(f"Blocked internal/local host: {host}")
+    ip: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
     try:
         ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+
+    if ip is not None:
         if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
             raise AuditInputError(f"Blocked non-public IP address: {host}")
-    except ValueError:
+    else:
         # Hostname, not literal IP; reject if it resolves to private/loopback when DNS is available
         try:
             for info in socket.getaddrinfo(host, None):
@@ -46,6 +51,33 @@ def validate_public_url(url: str) -> str:
         except socket.gaierror:
             pass
     return parsed.geturl()
+
+
+def safe_http_get(
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: float = 20.0,
+    max_redirects: int = 5,
+) -> httpx.Response:
+    """SSRF-safe HTTP GET validating the initial URL AND every redirect hop against private/internal IPs."""
+    current = validate_public_url(url)
+    for _ in range(max_redirects + 1):
+        resp = httpx.get(
+            current,
+            headers=headers,
+            timeout=timeout,
+            follow_redirects=False,
+        )
+        if resp.status_code in (301, 302, 303, 307, 308):
+            location = (resp.headers.get("location") or "").strip()
+            if not location:
+                return resp
+            next_url = urljoin(current, location)
+            current = validate_public_url(next_url)
+            continue
+        return resp
+    raise AuditInputError(f"Too many HTTP redirects (> {max_redirects}) from {url}")
 
 
 def run_node_audit(
@@ -100,7 +132,7 @@ def _robots_allows(url: str, timeout: float = 5.0) -> tuple[bool, str]:
     origin = f"{parsed.scheme}://{parsed.netloc}"
     path = parsed.path or "/"
     try:
-        r = httpx.get(f"{origin}/robots.txt", headers={"user-agent": _AUDIT_UA}, timeout=timeout, follow_redirects=True)
+        r = safe_http_get(f"{origin}/robots.txt", headers={"user-agent": _AUDIT_UA}, timeout=timeout)
         if r.status_code >= 400:
             return True, f"robots.txt HTTP {r.status_code}"
         applies = False
@@ -167,7 +199,7 @@ def run_python_audit(url: str, strategy: str = "mobile") -> dict[str, Any]:
         raise AuditExecutionError(f"Blocked by robots.txt: {robots_note}")
 
     try:
-        resp = httpx.get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=20.0, follow_redirects=True)
+        resp = safe_http_get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=20.0)
     except Exception as exc:
         raise AuditExecutionError(f"Fetch failed: {exc}") from exc
 

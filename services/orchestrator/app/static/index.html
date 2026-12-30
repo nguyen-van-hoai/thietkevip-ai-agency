@@ -137,6 +137,27 @@
       font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow);
     }
     .approval-compact-bar.show { display: flex; }
+    .today-queue {
+      display: none; background: #fff; border: 1px solid #bfdbfe; border-left: 4px solid var(--c1);
+      border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .today-queue.show { display: block; }
+    .today-queue-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; font-weight: 800; color: var(--navy); }
+    .today-list { display: flex; gap: 8px; flex-wrap: wrap; }
+    .today-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 9px;
+      padding: 6px 9px; font-size: 12px; flex: 1 1 250px;
+    }
+    .today-chip.urgent { background: #fffbeb; border-color: #fcd34d; }
+    .today-chip.danger { background: #fef2f2; border-color: #fecaca; }
+    .form-grp { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .form-grp.auto { background: #f0fdf4; border-color: #bbf7d0; }
+    .form-grp.confirm { background: #eff6ff; border-color: #bfdbfe; }
+    .form-grp.input { background: #fffbeb; border-color: #fde68a; }
+    .form-grp-title { font-size: 12px; font-weight: 800; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }
+    .auto-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .auto-chip { background: #fff; border: 1px solid #bbf7d0; border-radius: 7px; padding: 4px 8px; font-size: 11.5px; color: #166534; }
 
     /* Mobile 4-Stage Sticky Switcher */
     .mobile-stage-tabs {
@@ -499,6 +520,15 @@
     <div class="approval-compact-bar" id="approval-compact-bar">
       <span>✅ <strong>Hộp thư Phê duyệt (G1–G4):</strong> Đã xử lý hết (0 yêu cầu đang chờ) · Hệ thống chỉ gửi email/xuất bản khi Giám đốc duyệt.</span>
       <button type="button" class="btn-subtle btn-sm" onclick="toggleApprovalPanel(true)">📜 Xem lịch sử duyệt (<span id="compact-decided-count">0</span>)</button>
+    </div>
+
+    <!-- Today's Prioritized Action Queue (auto-hides when 0 actions needed) -->
+    <div class="today-queue" id="today-queue">
+      <div class="today-queue-hdr">
+        <span>⚡ Việc cần Giám đốc xử lý hôm nay</span>
+        <span class="pill pill-info" id="today-queue-cnt">0 việc</span>
+      </div>
+      <div class="today-list" id="today-queue-list"></div>
     </div>
 
     <!-- Approval Inbox (Auto-expanded when pending > 0) -->
@@ -912,12 +942,17 @@
           </div>
         </div>
         <div>
+          <label>📊 Phân tích điểm cơ hội &amp; chất lượng website</label>
+          <div id="ld-score-reasons" style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--text)"></div>
+        </div>
+        <div>
           <label>Lịch sử chăm sóc gần đây</label>
           <div class="timeline" id="ld-timeline"><div class="empty">Chưa có nhật ký chăm sóc.</div></div>
         </div>
       </div>
       <div class="modal-ftr">
         <button class="btn-purple btn-sm" style="margin-right:auto" onclick="openOnboardFromLeadModal()">🚀 Chốt HĐ → Dự án GĐ2</button>
+        <button class="btn-subtle btn-sm" style="color:var(--danger)" onclick="dismissLeadFromModal()">🚫 Bỏ qua cơ hội</button>
         <button class="btn-subtle" onclick="closeModal('lead-modal')">Đóng</button>
         <button class="btn-primary" id="btn-save-lead" onclick="saveLeadEdit()">💾 Lưu hồ sơ Lead</button>
       </div>
@@ -1509,6 +1544,121 @@
     </div>
   </div>
 
+  <!-- MODAL 15: Smart 3-Group Implementation Form (Demo -> WebsiteBlueprint -> Stage 2 Project) -->
+  <div class="modal-backdrop" id="impl-form-modal" onclick="if(event.target===this)closeModal('impl-form-modal')">
+    <div class="modal" style="max-width:650px">
+      <div class="modal-hdr">
+        <h3>🚀 Duyệt Demo &amp; Chốt Form Triển khai Website</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('impl-form-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="if-pack-id" />
+        <div class="kcard-meta" id="if-header" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+
+        <div>
+          <label>1. Chọn loại triển khai website *</label>
+          <div class="src-switch" style="margin-top:4px">
+            <button type="button" class="src-opt active" id="if-type-custom-btn" onclick="selectImplFormType('custom_web')">
+              ⚡ Website tự phát triển
+              <small>HTML tĩnh tốc độ cao · Tải bộ ZIP chuẩn · Hosting ~0 ₫</small>
+            </button>
+            <button type="button" class="src-opt" id="if-type-wp-btn" onclick="selectImplFormType('wordpress')">
+              🧩 Website WordPress
+              <small>Khách tự đăng bài /wp-admin · Kèm Child Theme chuẩn</small>
+            </button>
+          </div>
+          <input type="hidden" id="if-impl-type" value="custom_web" />
+        </div>
+
+        <div id="if-placeholder-warn" style="display:none;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:8px;padding:8px 10px;font-size:12px"></div>
+
+        <!-- Group 1: Auto-filled from Demo + Blueprint -->
+        <div class="form-grp auto">
+          <div class="form-grp-title"><span>✅ Nhóm 1 · Đã tự điền từ Bản xem thử &amp; Blueprint</span><span class="pill pill-ok">Tự động</span></div>
+          <div class="auto-chips" id="if-auto-chips"></div>
+        </div>
+
+        <!-- Group 2: Needs Quick Confirmation -->
+        <div class="form-grp confirm">
+          <div class="form-grp-title"><span>🔍 Nhóm 2 · Cần Giám đốc xác nhận nhanh</span><span class="pill pill-info">Kiểm tra lại</span></div>
+          <div class="modal-grid">
+            <div>
+              <label for="if-customer">Tên doanh nghiệp *</label>
+              <input id="if-customer" type="text" />
+            </div>
+            <div>
+              <label for="if-domain">Website chính thức *</label>
+              <input id="if-domain" type="text" />
+            </div>
+          </div>
+          <div class="modal-grid">
+            <div>
+              <label for="if-phone">Hotline kinh doanh</label>
+              <input id="if-phone" type="text" placeholder="VD: 0908 253 547" />
+            </div>
+            <div>
+              <label for="if-email">Email nhận form báo giá / Quản trị</label>
+              <input id="if-email" type="email" placeholder="VD: kinhdoanh@congty.vn" />
+            </div>
+          </div>
+          <div class="modal-grid">
+            <div>
+              <label for="if-address">Địa chỉ trụ sở / nhà xưởng</label>
+              <input id="if-address" type="text" placeholder="VD: KCN Sóng Thần, Bình Dương" />
+            </div>
+            <div>
+              <label for="if-mgmt-mode">Hình thức quản trị sau bàn giao</label>
+              <select id="if-mgmt-mode">
+                <option value="agency_care_managed">🛡️ THIETKEVIP cập nhật theo gói Bảo trì</option>
+                <option value="self_managed_custom">🔑 Khách tự quản trị Hosting / Mã nguồn</option>
+                <option value="self_managed_wp">🧩 Khách tự quản trị WordPress (/wp-admin)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 3: Needs Input -->
+        <div class="form-grp input">
+          <div class="form-grp-title"><span>✏️ Nhóm 3 · Cần bổ sung trước khi tạo dự án</span><span class="pill pill-warn">Bắt buộc mã HĐ</span></div>
+          <div class="modal-grid">
+            <div>
+              <label for="if-contract">Mã hợp đồng / phiếu triển khai *</label>
+              <input id="if-contract" type="text" />
+            </div>
+            <div>
+              <label for="if-price">Giá trị hợp đồng (VNĐ)</label>
+              <input id="if-price" type="number" step="500000" min="0" value="15000000" />
+            </div>
+          </div>
+          <div class="modal-grid">
+            <div>
+              <label for="if-hosting">Nhà cung cấp Hosting / Hạ tầng</label>
+              <input id="if-hosting" type="text" placeholder="VD: Firebase Hosting / AZDIGI" />
+            </div>
+            <div>
+              <label for="if-registrar">Nhà cung cấp Tên miền (Domain)</label>
+              <input id="if-registrar" type="text" placeholder="VD: Mắt Bão / Tenten / Cloudflare" />
+            </div>
+          </div>
+          <div>
+            <label for="if-notes">Ghi chú phạm vi bổ sung (tùy chọn)</label>
+            <input id="if-notes" type="text" placeholder="VD: Bàn giao kèm hướng dẫn đăng sản phẩm mới" />
+          </div>
+        </div>
+
+        <label class="check-row" for="if-sim">
+          <input id="if-sim" type="checkbox" />
+          <span>Đánh dấu là dự án <strong>MÔ PHỎNG</strong> (không cộng vào doanh thu thật)</span>
+        </label>
+        <div class="inline-err" id="if-err"></div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle" onclick="closeModal('impl-form-modal')">Hủy</button>
+        <button class="btn-approve" id="btn-submit-if" onclick="submitImplFormModal()">✓ Duyệt Demo, Khóa Blueprint &amp; Tạo Dự án GĐ2</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 7: Clean Reusable Decision / Approval Modal (replaces raw prompt) -->
   <div class="modal-backdrop" id="decision-modal" onclick="if(event.target===this)closeModal('decision-modal')">
     <div class="modal" style="max-width:500px">
@@ -1791,6 +1941,10 @@
       'handover_secret.created': 'Tạo link mật khẩu tự hủy 1 lần',
       'handover_secret.revealed': 'Khách đã mở & tự hủy link mật khẩu',
       'handover_secret.revoked': 'Thu hồi link mật khẩu bàn giao',
+      'blueprint.locked_and_configured': 'Khóa Blueprint & khởi tạo triển khai',
+      'handover_package.created': 'Đóng gói Bộ bàn giao (.zip)',
+      'handover_package.downloaded': 'Tải xuống Bộ bàn giao (.zip)',
+      'lead.dismissed': 'Bỏ qua cơ hội Lead',
       'maintenance.checked': 'Quét giám sát bảo trì',
       'stage4.cr_created': 'Tạo yêu cầu nâng cấp GĐ4',
       'stage4.cr_started': 'Bắt đầu triển khai nâng cấp',
@@ -2154,7 +2308,12 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const l = __leadsById.get(leadId);
       if (!l) return;
       $('ld-id').value = l.id;
-      $('ld-header-info').textContent = `${l.company_name} (${l.domain}) · Điểm: ${l.score ?? '—'} · Hạng ${l.lead_class || '—'}`;
+      const qualTxt = l.website_quality_score != null ? ` · Chất lượng web: ${l.website_quality_score}/100` : '';
+      $('ld-header-info').textContent = `${l.company_name} (${l.domain}) · Cơ hội: ${l.score ?? '—'}đ (${l.lead_class || '—'})${qualTxt}`;
+      const reasons = (l.score_breakdown && l.score_breakdown.opportunity_reasons) || [];
+      $('ld-score-reasons').innerHTML = reasons.length
+        ? `<ul style="margin:0;padding-left:18px">${reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`
+        : '<span style="color:var(--muted)">Chưa có phân tích chi tiết (bấm Tạo Demo hoặc Chấm điểm để cập nhật).</span>';
       $('ld-status').value = l.status || 'new';
       $('ld-followup').value = l.follow_up_date || '';
       $('ld-person').value = l.contact_person || '';
@@ -2265,6 +2424,141 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const l = __leadsById.get($('ld-id').value);
       closeModal('lead-modal');
       if (l) openOnboardModal(l.company_name, l.domain, '', 'RDS-1', l.estimated_value_vnd || 15000000);
+    }
+    function dismissLeadFromModal() {
+      const leadId = $('ld-id').value;
+      const l = __leadsById.get(leadId);
+      if (!l) return;
+      closeModal('lead-modal');
+      openDecisionModal({
+        title: `🚫 Bỏ qua cơ hội — ${l.domain}`,
+        desc: `Ghi lý do bỏ qua doanh nghiệp ${l.company_name} (vẫn giữ lịch sử để tránh quét trùng về sau).`,
+        confirmLabel: '🚫 Xác nhận bỏ qua',
+        confirmClass: 'btn-reject',
+        showNote: true,
+        defaultNote: 'Website hiện tại đã ổn hoặc chưa phù hợp ngân sách',
+        onConfirm: async (note) => {
+          const reason = (note || '').trim() || 'Không phù hợp hiện tại';
+          try {
+            await apiPost(`/leads/${encodeURIComponent(leadId)}/dismiss`, { reason, actor: 'founder' });
+            showToast(`Đã bỏ qua cơ hội ${l.domain} (đã lưu lý do).`, 'ok');
+            await loadDashboard();
+          } catch (err) { showToast(`Lỗi bỏ qua cơ hội: ${err.message}`, 'error'); }
+        },
+      });
+    }
+
+    // --- Modal 15: Smart 3-Group Implementation Form (Demo -> Blueprint -> Stage 2) ---
+    async function openImplFormModal(packId) {
+      const d = __demosById.get(packId);
+      if (!d) return;
+      $('if-pack-id').value = packId;
+      $('if-impl-type').value = 'custom_web';
+      $('if-sim').checked = looksLikeSimulation(d.company_name || '');
+      $('if-err').classList.remove('show');
+      $('impl-form-modal').classList.add('open');
+      await selectImplFormType('custom_web');
+    }
+    async function selectImplFormType(implType) {
+      $('if-impl-type').value = implType;
+      $('if-type-custom-btn').classList.toggle('active', implType === 'custom_web');
+      $('if-type-wp-btn').classList.toggle('active', implType === 'wordpress');
+      const packId = $('if-pack-id').value;
+      if (!packId) return;
+      $('if-auto-chips').innerHTML = '<span class="auto-chip">⏳ Đang tải thông tin tự điền…</span>';
+      try {
+        const form = await apiRequest('GET', `/stage1/demo-packs/${encodeURIComponent(packId)}/implementation-form?implementation_type=${encodeURIComponent(implType)}`);
+        const bp = form.blueprint || {};
+        const comp = bp.company || {};
+        const groups = form.groups || {};
+        const getVal = (arr, k) => {
+          const hit = (arr || []).find((x) => x.key === k);
+          return hit ? (hit.value ?? '') : '';
+        };
+        $('if-header').textContent = `${comp.name || bp.domain} (${bp.domain}) · Bản xem thử v${form.demo_version} · Blueprint ${bp.id || ''}`;
+        $('if-auto-chips').innerHTML = (groups.auto_filled || []).map((it) => {
+          const valDisp = it.key === 'price_vnd' ? fmtVnd(it.value) : String(it.value || '—');
+          return `<span class="auto-chip"><strong>${esc(it.label)}:</strong> ${esc(valDisp)}</span>`;
+        }).join('');
+        $('if-customer').value = comp.name || '';
+        $('if-domain').value = bp.domain || '';
+        $('if-phone').value = comp.phone || '';
+        $('if-email').value = comp.email || '';
+        $('if-address').value = comp.address || '';
+        $('if-mgmt-mode').value = getVal(groups.needs_confirmation, 'management_mode') || (implType === 'custom_web' ? 'agency_care_managed' : 'self_managed_wp');
+        $('if-contract').value = getVal(groups.needs_input, 'contract_id') || '';
+        $('if-price').value = Number(getVal(groups.auto_filled, 'price_vnd') || 15000000);
+        $('if-hosting').value = getVal(groups.needs_input, 'hosting_provider') || '';
+        $('if-registrar').value = getVal(groups.needs_input, 'domain_registrar') || '';
+        const phCnt = Number(form.placeholder_count || 0);
+        const warn = $('if-placeholder-warn');
+        if (phCnt > 0) {
+          warn.innerHTML = `⚠️ Bản xem thử hiện còn <strong>${phCnt} vị trí chữ giữ chỗ</strong> <code>[Cần khách cung cấp]</code>. Dự án thực tế sẽ cần điền thông tin thật ở Bước 4 trước khi Kiểm duyệt sống.`;
+          warn.style.display = 'block';
+        } else {
+          warn.style.display = 'none';
+        }
+      } catch (err) {
+        $('if-err').textContent = err.message;
+        $('if-err').classList.add('show');
+      }
+    }
+    async function submitImplFormModal() {
+      const packId = $('if-pack-id').value;
+      const contract_id = $('if-contract').value.trim();
+      const customer_name = $('if-customer').value.trim();
+      const domain = normDomain($('if-domain').value.trim());
+      const errBox = $('if-err');
+      if (!contract_id || !customer_name || !domain) {
+        errBox.textContent = 'Vui lòng nhập đầy đủ Tên doanh nghiệp, Website và Mã hợp đồng.';
+        errBox.classList.add('show');
+        return;
+      }
+      errBox.classList.remove('show');
+      const btn = $('btn-submit-if');
+      btn.disabled = true; btn.textContent = '⏳ Đang khóa Blueprint & tạo dự án…';
+      try {
+        const res = await apiPost(`/stage1/demo-packs/${encodeURIComponent(packId)}/approve-and-configure`, {
+          implementation_type: $('if-impl-type').value,
+          contract_id,
+          customer_name,
+          domain,
+          package_code: 'RDS-1',
+          price_vnd: Number($('if-price').value || 15000000),
+          contact_phone: $('if-phone').value.trim(),
+          contact_email: $('if-email').value.trim(),
+          company_address: $('if-address').value.trim(),
+          form_recipient_email: $('if-email').value.trim(),
+          hosting_provider: $('if-hosting').value.trim(),
+          domain_registrar: $('if-registrar').value.trim(),
+          admin_email: $('if-email').value.trim(),
+          management_mode: $('if-mgmt-mode').value,
+          notes: $('if-notes').value.trim(),
+          is_simulation: $('if-sim').checked,
+        });
+        closeModal('impl-form-modal');
+        showToast(res.deduplicated ? `Đã mở lại dự án ${res.project.id} (chống trùng tự động)!` : `Đã khóa Blueprint ${res.blueprint.id} & khởi tạo dự án ${res.project.id}!`, 'ok');
+        await loadDashboard();
+        openProjectDrawer(res.project.id);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.add('show');
+        showToast(`Chưa thể tạo dự án: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '✓ Duyệt Demo, Khóa Blueprint & Tạo Dự án GĐ2';
+      }
+    }
+
+    async function createHandoverPackage(projectId) {
+      showToast('⏳ Đang đóng gói & kiểm tra toàn vẹn Bộ bàn giao (.zip)…', 'ok');
+      try {
+        const res = await apiPost(`/projects/${encodeURIComponent(projectId)}/handover-package`, {});
+        const pkg = res.package || {};
+        showToast(`Đã đóng gói ${pkg.filename} (${pkg.files_count} tệp · SHA-256 & Quét bí mật ĐẠT)!`, 'ok');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Chưa thể đóng gói: ${err.message}`, 'error');
+      }
     }
     function onPackageChange() {
       const prices = { 'RDS-1': 15000000, 'RDS-2': 28000000, 'AUD-1': 1500000, 'AUD-2': 3000000 };
@@ -2752,6 +3046,22 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         ${secsHtml}
       `;
 
+      const pkgs = p.handover_packages || [];
+      const canPackage = Boolean(p.qa_passed && p.production_approved);
+      const pkgsListHtml = pkgs.length ? [...pkgs].reverse().map((pk) => {
+        const kb = Math.max(1, Math.round((pk.size_bytes || 0) / 1024));
+        const dbNote = pk.database_required && !pk.database_included
+          ? ' · ⚠️ Chưa kèm DB WordPress (cần export từ hosting WP)'
+          : (!pk.database_required ? ' · Không cần SQL' : '');
+        return `<div class="pay-row paid" style="margin-top:6px">
+          <div>
+            <strong>📦 ${esc(pk.filename)}</strong> <span class="pill pill-ok">✓ Đã kiểm tra SHA-256 &amp; Bí mật</span>
+            <div class="kcard-meta">${pk.files_count} tệp · ${kb} KB · Đã tải ${pk.download_count || 0} lần${esc(dbNote)}</div>
+          </div>
+          <a href="/projects/${encodeURIComponent(p.id)}/handover-package/${encodeURIComponent(pk.id)}/download" class="btn-approve btn-sm" style="text-decoration:none;padding:6px 10px;border-radius:7px;font-weight:700">⬇️ Tải .zip</a>
+        </div>`;
+      }).join('') : `<div class="kcard-meta">${canPackage ? 'Sẵn sàng đóng gói Bộ bàn giao Website (.zip) gồm mã nguồn, tài liệu &amp; checksum SHA-256.' : 'Cần đạt Kiểm duyệt sống (Bước 5) và Giám đốc duyệt xuất bản (Bước 6) trước khi đóng gói.'}</div>`;
+
       $('drw-body').innerHTML = `
         <div class="drawer-sec">
           <h4><span>🗺 Lộ trình triển khai 7 bước</span><span class="pill pill-info">${p.milestones_done}/${p.milestones_total} mốc</span></h4>
@@ -2761,6 +3071,10 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           <h4><span>📂 Tài liệu & Công cụ dự án</span>${p.staging_ready && !p.qa_passed ? `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi bản chạy thử</button>` : ''}</h4>
           <div class="kcard-links" style="margin-top:0">${docsLinks || '<span class="empty">Chưa có tài liệu</span>'}</div>
           ${customTools}
+        </div>
+        <div class="drawer-sec">
+          <h4><span>📦 Bộ Bàn Giao Website (.zip)</span>${canPackage ? `<button class="btn-primary btn-sm" onclick="createHandoverPackage('${esc(p.id)}')">📦 Đóng gói bản mới</button>` : ''}</h4>
+          ${pkgsListHtml}
         </div>
         <div class="drawer-sec">
           <h4><span>🔑 Thông tin Quản trị &amp; Mật khẩu Tự hủy</span></h4>
@@ -3691,6 +4005,51 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
         ? `Đang lọc: "${q || 'tất cả'}" · Phạm vi: ${__scopeFilter === 'real' ? 'Chỉ dữ liệu thật' : (__scopeFilter === 'sim' ? 'Chỉ mô phỏng' : 'Tất cả')}`
         : 'Mỗi doanh nghiệp được gom gọn thành 1 thẻ có bộ chuyển phiên bản';
 
+      // --- TODAY'S ACTION QUEUE (Prioritized for Solo Founder) ---
+      const todayItems = [];
+      for (const a of (d.ai_operations.pending_approvals || []).slice(0, 3)) {
+        todayItems.push({
+          cls: 'urgent',
+          text: `⚡ Chờ duyệt: ${actionLabel(a.action_type)}`,
+          btn: `<button class="btn-approve btn-sm" onclick="focusApprovalInbox('${esc(a.approval_id)}')">Duyệt ngay</button>`,
+        });
+      }
+      for (const l of leads) {
+        if (l.follow_up_date && l.follow_up_date <= today && !['won', 'lost', 'disqualified'].includes(l.status)) {
+          todayItems.push({
+            cls: 'urgent',
+            text: `📞 Đến hạn chăm sóc: ${l.domain} (${l.follow_up_date})`,
+            btn: `<button class="btn-primary btn-sm" onclick="openLeadModal('${esc(l.id)}')">Chăm sóc</button>`,
+          });
+        }
+      }
+      for (const p of projects) {
+        if (p.stage === 'maintenance' || p.stage === 'closed') continue;
+        if (p.latest_qa && p.latest_qa.release_recommendation === 'fail' && !p.qa_passed) {
+          todayItems.push({
+            cls: 'danger',
+            text: `❌ QA cần xử lý: ${normDomain(p.domain)}`,
+            btn: `<button class="btn-purple btn-sm" onclick="openQaModal('${esc(p.id)}')">Xem &amp; sửa</button>`,
+          });
+        } else if (p.qa_passed && p.production_approved) {
+          todayItems.push({
+            cls: '',
+            text: `📦 Sẵn sàng đóng gói & bàn giao: ${normDomain(p.domain)}`,
+            btn: `<button class="btn-approve btn-sm" onclick="openProjectDrawer('${esc(p.id)}')">Mở dự án</button>`,
+          });
+        }
+      }
+      const tqBox = $('today-queue');
+      if (todayItems.length) {
+        $('today-queue-cnt').textContent = `${todayItems.length} việc`;
+        $('today-queue-list').innerHTML = todayItems.slice(0, 6).map((it) => `
+          <div class="today-chip ${it.cls}"><span>${esc(it.text)}</span>${it.btn}</div>
+        `).join('');
+        tqBox.classList.add('show');
+      } else {
+        tqBox.classList.remove('show');
+      }
+
       // --- KANBAN COL 1: Grouped Domain Demo Cards + Actionable Lead Cards ---
       const demoGroups = [];
       for (const [domain, versions] of __demosByDomain.entries()) {
@@ -3746,6 +4105,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           <div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${statusPill(x.status)}${chosenBadge}${gsBadge}${aiBadge}${imgBadge}</div>
           <div class="kcard-links">
             ${directApproveBtn}
+            <button class="btn-purple btn-sm" onclick="openImplFormModal('${esc(x.id)}')">🚀 Triển khai GĐ2</button>
             ${x.preview_path ? `<a href="${esc(x.preview_path)}" target="_blank" rel="noopener">👁 Xem trước v${x.version || 1} ↗</a>` : ''}
             ${x.preview_path ? `<button class="btn-subtle btn-sm" onclick="copyGoogleSitesHtml('${esc(x.preview_path)}','v${x.version || 1}')">📋 Copy HTML</button>` : ''}
             <button class="btn-subtle btn-sm" onclick="openOutreachModal('${esc(x.id)}')">✉️ Mẫu Email</button>

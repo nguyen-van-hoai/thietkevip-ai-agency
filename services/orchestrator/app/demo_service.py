@@ -26,7 +26,7 @@ from urllib.parse import quote, urljoin, urlparse, urlunparse
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
-from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, validate_public_url
+from .audit_bridge import AuditExecutionError, _AUDIT_UA, _robots_allows, safe_http_get, validate_public_url
 from .comparison_templates import (
     build_comparison_report_gdocs_batch,
     build_comparison_visual_specs,
@@ -205,12 +205,12 @@ def extract_site_profile(
             "accept-language": "vi-VN,vi;q=0.9,en;q=0.8",
         }
         try:
-            resp = httpx.get(clean_url, headers=req_headers, timeout=timeout, follow_redirects=True)
+            resp = safe_http_get(clean_url, headers=req_headers, timeout=timeout)
         except Exception as exc:
             if clean_url.startswith("https://") and not isinstance(exc, httpx.TimeoutException):
                 try:
                     alt_url = validate_public_url("http://" + clean_url[len("https://"):])
-                    resp = httpx.get(alt_url, headers=req_headers, timeout=timeout, follow_redirects=True)
+                    resp = safe_http_get(alt_url, headers=req_headers, timeout=timeout)
                 except Exception:
                     raise AuditExecutionError(f"Fetch failed: {exc}") from exc
             else:
@@ -573,7 +573,7 @@ def inspect_reference_url(ref_url: str, fetcher: Callable[[str], tuple[str, str]
     try:
         clean_url = validate_public_url(url)
         if fetcher is None:
-            resp = httpx.get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=25.0, follow_redirects=True)
+            resp = safe_http_get(clean_url, headers={"user-agent": _AUDIT_UA}, timeout=25.0)
             final_url = validate_public_url(str(resp.url))
             raw_html = resp.text
         else:

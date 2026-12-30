@@ -149,21 +149,58 @@ class HandoverSecretService:
         self._pepper = raw_pepper.encode("utf-8")
         self._failed_attempts: dict[str, deque[float]] = defaultdict(deque)
 
+    def _ip_bucket_key(self, client_ip: str) -> str:
+        return hashlib.sha256(f"secret_reveal:{client_ip}".encode("utf-8")).hexdigest()[:16]
+
+    def _load_persisted_failures(self, client_ip: str, now: float) -> list[float]:
+        doc = self.store.get_security_config("rate_limits_secret_reveal") or {}
+        raw = doc.get(self._ip_bucket_key(client_ip))
+        if not isinstance(raw, list):
+            return []
+        return [float(ts) for ts in raw if isinstance(ts, (int, float)) and (now - float(ts)) <= REVEAL_RATE_LIMIT_WINDOW_SECONDS]
+
+    def _save_persisted_failures(self, client_ip: str, timestamps: list[float], now: float) -> None:
+        doc = dict(self.store.get_security_config("rate_limits_secret_reveal") or {})
+        cleaned: dict[str, list[float]] = {}
+        for k, vals in doc.items():
+            if not isinstance(vals, list):
+                continue
+            fresh = [float(t) for t in vals if isinstance(t, (int, float)) and (now - float(t)) <= REVEAL_RATE_LIMIT_WINDOW_SECONDS]
+            if fresh:
+                cleaned[k] = fresh[-20:]
+        bk = self._ip_bucket_key(client_ip)
+        if timestamps:
+            cleaned[bk] = timestamps[-20:]
+        else:
+            cleaned.pop(bk, None)
+        self.store.put_security_config("rate_limits_secret_reveal", cleaned)
+
     def _check_rate_limit(self, client_ip: str) -> tuple[bool, int]:
         now = time.time()
         q = self._failed_attempts[client_ip]
         while q and (now - q[0]) > REVEAL_RATE_LIMIT_WINDOW_SECONDS:
             q.popleft()
-        if len(q) >= REVEAL_RATE_LIMIT_MAX_FAILS:
-            retry = max(1, int(REVEAL_RATE_LIMIT_WINDOW_SECONDS - (now - q[0])))
+        persisted = self._load_persisted_failures(client_ip, now)
+        merged = sorted(set([*q, *persisted]))
+        merged = [t for t in merged if (now - t) <= REVEAL_RATE_LIMIT_WINDOW_SECONDS]
+        if len(merged) >= REVEAL_RATE_LIMIT_MAX_FAILS:
+            retry = max(1, int(REVEAL_RATE_LIMIT_WINDOW_SECONDS - (now - merged[0])))
             return False, retry
         return True, 0
 
     def _record_failure(self, client_ip: str) -> None:
-        self._failed_attempts[client_ip].append(time.time())
+        now = time.time()
+        self._failed_attempts[client_ip].append(now)
+        persisted = self._load_persisted_failures(client_ip, now)
+        persisted.append(now)
+        self._save_persisted_failures(client_ip, persisted, now)
 
     def _clear_failures(self, client_ip: str) -> None:
+        had_mem = client_ip in self._failed_attempts
         self._failed_attempts.pop(client_ip, None)
+        now = time.time()
+        if had_mem or self._load_persisted_failures(client_ip, now):
+            self._save_persisted_failures(client_ip, [], now)
 
     def _effective_status(self, doc: dict[str, Any]) -> str:
         status = str(doc.get("status") or "active")
@@ -263,6 +300,17 @@ class HandoverSecretService:
         docs = self.store.list_handover_secrets_for_project(project_id)
         metas = [self._sanitize_meta(d) for d in docs]
         return sorted(metas, key=lambda x: str(x.get("created_at") or ""), reverse=True)
+
+    def group_all_by_project(self) -> dict[str, list[dict[str, Any]]]:
+        """Batch group all handover secret summaries by project_id in 1 store read (no N+1)."""
+        grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for doc in self.store.all_handover_secrets_summary():
+            pid = str(doc.get("project_id") or "")
+            if pid:
+                grouped[pid].append(self._sanitize_meta(doc))
+        for pid in grouped:
+            grouped[pid].sort(key=lambda x: str(x.get("created_at") or ""), reverse=True)
+        return dict(grouped)
 
     def get_public_status(self, secret_id: str) -> dict[str, Any]:
         doc = self.store.get_handover_secret(secret_id)

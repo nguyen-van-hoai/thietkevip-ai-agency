@@ -154,21 +154,59 @@ class FounderAuthManager:
     def is_allowed_email(self, email: str) -> bool:
         return (email or "").strip().lower() in self.allowed_emails
 
+    def _ip_bucket_key(self, client_ip: str) -> str:
+        return hashlib.sha256(f"login:{client_ip}".encode("utf-8")).hexdigest()[:16]
+
+    def _load_persisted_failures(self, client_ip: str, now: float) -> list[float]:
+        doc = self.store.get_security_config("rate_limits_login") or {}
+        raw = doc.get(self._ip_bucket_key(client_ip))
+        if not isinstance(raw, list):
+            return []
+        return [float(ts) for ts in raw if isinstance(ts, (int, float)) and (now - float(ts)) <= RATE_LIMIT_WINDOW_SECONDS]
+
+    def _save_persisted_failures(self, client_ip: str, timestamps: list[float], now: float) -> None:
+        doc = dict(self.store.get_security_config("rate_limits_login") or {})
+        # Prune stale keys opportunistically so doc stays tiny (< 5 KB)
+        cleaned: dict[str, list[float]] = {}
+        for k, vals in doc.items():
+            if not isinstance(vals, list):
+                continue
+            fresh = [float(t) for t in vals if isinstance(t, (int, float)) and (now - float(t)) <= RATE_LIMIT_WINDOW_SECONDS]
+            if fresh:
+                cleaned[k] = fresh[-20:]
+        bk = self._ip_bucket_key(client_ip)
+        if timestamps:
+            cleaned[bk] = timestamps[-20:]
+        else:
+            cleaned.pop(bk, None)
+        self.store.put_security_config("rate_limits_login", cleaned)
+
     def check_rate_limit(self, client_ip: str) -> tuple[bool, int]:
         now = time.time()
         q = self._failed_attempts[client_ip]
         while q and (now - q[0]) > RATE_LIMIT_WINDOW_SECONDS:
             q.popleft()
-        if len(q) >= RATE_LIMIT_MAX_FAILS:
-            retry_after = max(1, int(RATE_LIMIT_WINDOW_SECONDS - (now - q[0])))
+        persisted = self._load_persisted_failures(client_ip, now)
+        merged = sorted(set([*q, *persisted]))
+        merged = [t for t in merged if (now - t) <= RATE_LIMIT_WINDOW_SECONDS]
+        if len(merged) >= RATE_LIMIT_MAX_FAILS:
+            retry_after = max(1, int(RATE_LIMIT_WINDOW_SECONDS - (now - merged[0])))
             return False, retry_after
         return True, 0
 
     def record_login_failure(self, client_ip: str) -> None:
-        self._failed_attempts[client_ip].append(time.time())
+        now = time.time()
+        self._failed_attempts[client_ip].append(now)
+        persisted = self._load_persisted_failures(client_ip, now)
+        persisted.append(now)
+        self._save_persisted_failures(client_ip, persisted, now)
 
     def clear_login_failures(self, client_ip: str) -> None:
+        had_mem = client_ip in self._failed_attempts
         self._failed_attempts.pop(client_ip, None)
+        now = time.time()
+        if had_mem or self._load_persisted_failures(client_ip, now):
+            self._save_persisted_failures(client_ip, [], now)
 
     def setup_initial_password(self, email: str, password: str, confirm_password: str) -> dict[str, Any]:
         if self.is_password_configured():

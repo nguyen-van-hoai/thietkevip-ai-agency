@@ -234,7 +234,16 @@ class ScoreBreakdown(BaseModel):
     contact_availability: int = Field(ge=0, le=15)
     project_readiness: int = Field(ge=0, le=10)
     total: int = Field(ge=0, le=100)
+    website_quality_score: int | None = Field(default=None, ge=0, le=100)
+    opportunity_reasons: list[str] = Field(default_factory=list)
+    scoring_version: str = "wf02-v2"
     signal_note: str = "Internal prioritization signal only — not verified budget or buying intent (MP WF02)."
+
+
+class LeadDismissRequest(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+    revisit_date: str = Field(default="", max_length=20)
+    actor: str = Field(default="founder", min_length=2, max_length=40)
 
 
 class LeadRecord(BaseModel):
@@ -246,9 +255,11 @@ class LeadRecord(BaseModel):
     province: str = "VN"
     primary_contact: str = ""
     score: int | None = None
+    website_quality_score: int | None = None
     score_breakdown: ScoreBreakdown | None = None
     lead_class: LeadClass | None = None
     status: LeadStatus = LeadStatus.NEW
+    dismiss_reason: str = ""
     latest_audit_id: str | None = None
     latest_audit_url: str = ""
     source_url: str

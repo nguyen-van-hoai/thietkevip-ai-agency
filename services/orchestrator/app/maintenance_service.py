@@ -16,7 +16,7 @@ from urllib.parse import urlparse, urlunparse
 import httpx
 from pydantic import BaseModel, Field
 
-from .audit_bridge import validate_public_url
+from .audit_bridge import safe_http_get, validate_public_url
 from .models import utc_now_iso
 from .store import StateStore
 
@@ -73,11 +73,10 @@ def default_live_probe(url: str) -> dict[str, Any]:
     form_ok: bool | None = None
     error: str | None = None
     try:
-        r = httpx.get(
+        r = safe_http_get(
             clean,
-            follow_redirects=True,
             timeout=20.0,
-            headers={"User-Agent": "ThietKeVIP-MaintBot/0.1 (+https://thietkevip.com)"},
+            headers={"User-Agent": "ThietKeVIP-MaintBot/0.18 (+https://thietkevip.com)"},
         )
         http_status = r.status_code
         form_ok = bool(re.search(r"<form\b", r.text, flags=re.IGNORECASE))

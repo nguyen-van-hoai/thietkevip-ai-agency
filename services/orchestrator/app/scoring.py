@@ -65,6 +65,31 @@ def compute_lead_score(
     )
 
     total = business_fit + website_opportunity + commercial_potential + contact_availability + project_readiness
+
+    # Separate measured website technical quality (0-100, higher = healthier site; None if not yet audited)
+    website_quality_score: int | None = None
+    if signals.audit_opportunity_score is not None:
+        # audit_opportunity_score (0..30) measures technical defects; invert cleanly to 0..100 health index
+        website_quality_score = max(0, min(100, round(100 - (signals.audit_opportunity_score / 30.0) * 100)))
+
+    reasons: list[str] = []
+    if niche.value in APPROVED_PRIORITY_NICHES:
+        reasons.append(f"Thuộc ngành ưu tiên cao ({niche.value}, +{niche_pts}đ)")
+    elif niche.value in ADJACENT_B2B_NICHES:
+        reasons.append(f"Ngành B2B mở rộng ({niche.value}, +{niche_pts}đ)")
+    if signals.audit_opportunity_score is not None and signals.audit_opportunity_score > 0:
+        reasons.append(f"Website hiện tại còn nhiều điểm cần cải thiện (Chất lượng đo: {website_quality_score}/100 · Cơ hội +{website_opportunity}đ)")
+    elif signals.audit_opportunity_score is None:
+        reasons.append("Chưa quét kỹ thuật website — chạy Phân tích để xác định điểm chất lượng thật")
+    if commercial_potential > 0:
+        reasons.append(f"Có tiềm năng B2B rõ nét (danh mục/nhà xưởng, +{commercial_potential}đ)")
+    if contact_availability > 0:
+        reasons.append(f"Có kênh liên hệ doanh nghiệp công khai (+{contact_availability}đ)")
+    else:
+        reasons.append("Chưa tìm thấy email/hotline doanh nghiệp công khai")
+    if signals.stale_site_or_copyright:
+        reasons.append("Giao diện/bản quyền website đã cũ (+5đ)")
+
     breakdown = ScoreBreakdown(
         business_fit=business_fit,
         website_opportunity=website_opportunity,
@@ -72,5 +97,7 @@ def compute_lead_score(
         contact_availability=contact_availability,
         project_readiness=project_readiness,
         total=total,
+        website_quality_score=website_quality_score,
+        opportunity_reasons=reasons,
     )
     return breakdown, classify_score(total)

@@ -9,10 +9,11 @@ from typing import Any, Callable
 from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
-APP_VERSION = "0.17.0"
+APP_VERSION = "0.18.0"
 
 from .adk_agents import DEFAULT_ADK_MODEL, is_adk_llm_enabled, run_adk_reasoning
 from .auth import (
@@ -31,11 +32,17 @@ from .crm_doc_viewer import render_crm_document_html
 from .crm_models import (
     DiscoverWebsiteLeadRequest,
     LeadClass,
+    LeadDismissRequest,
     LeadIngestRequest,
     LeadNiche,
     LeadStatus,
     LeadUpdateRequest,
     QualifyLeadRequest,
+)
+from .blueprint_service import (
+    ApproveAndConfigureRequest,
+    approve_demo_and_configure_project,
+    build_implementation_form,
 )
 from .delivery_service import (
     AdminAccessUpdateRequest,
@@ -43,6 +50,7 @@ from .delivery_service import (
     ChangeRequestInput,
     DeliveryService,
     HandoverRequest,
+    ImplementationType,
     OnboardRequest,
     PaymentAddRequest,
     PaymentUpdateRequest,
@@ -52,6 +60,7 @@ from .delivery_service import (
     StagingProbeRequest,
     UXUIProduceRequest,
 )
+from .handover_package_service import HandoverPackageService
 from .handover_secret_service import (
     HandoverSecretCreateRequest,
     HandoverSecretRevealRequest,
@@ -149,11 +158,13 @@ def create_app(
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine, qa_probe=qa_probe)
     handover_secrets = HandoverSecretService(store=store, server_pepper=auth._signing_secret)
+    handover_packages = HandoverPackageService(store=store, delivery=delivery)
 
     app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": APP_VERSION}
     if auth.enabled:
         app_kwargs.update({"docs_url": None, "redoc_url": None, "openapi_url": None})
     app = FastAPI(**app_kwargs)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.state.auth = auth
     app.state.engine = engine
     app.state.sales = sales
@@ -163,6 +174,7 @@ def create_app(
     app.state.demos = demos
     app.state.change_requests = change_requests
     app.state.handover_secrets = handover_secrets
+    app.state.handover_packages = handover_packages
     adk_exec = adk_runner or run_adk_reasoning
 
     static_dir = Path(__file__).resolve().parent / "static"
@@ -234,7 +246,7 @@ def create_app(
                 session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
                 api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
                 if not session and not api_key_ok:
-                    if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or path.endswith("/export-html") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
+                    if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or path.endswith("/export-html") or path.endswith("/download") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
                         return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
                     return JSONResponse(
                         {"detail": "Vui lòng đăng nhập tài khoản Giám đốc THIETKEVIP để tiếp tục."},
@@ -571,6 +583,13 @@ def create_app(
         except (AuditExecutionError, TimeoutError) as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
 
+    @app.post("/leads/{lead_id}/dismiss")
+    def dismiss_lead(lead_id: str, req: LeadDismissRequest) -> dict[str, Any]:
+        try:
+            return sales.dismiss_lead(lead_id, req).model_dump()
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
     @app.post("/workflows/wf01/discover")
     def wf01_discover(req: DiscoverWebsiteLeadRequest) -> dict[str, Any]:
         try:
@@ -713,6 +732,35 @@ def create_app(
             raise HTTPException(status_code=403, detail=str(e)) from e
         except StateConflictError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.get("/stage1/demo-packs/{pack_id}/implementation-form")
+    def stage1_get_implementation_form(
+        pack_id: str,
+        implementation_type: ImplementationType = Query(default=ImplementationType.CUSTOM_WEB),
+    ) -> dict[str, Any]:
+        try:
+            return build_implementation_form(store, pack_id=pack_id, implementation_type=implementation_type)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/stage1/demo-packs/{pack_id}/approve-and-configure")
+    def stage1_approve_and_configure(pack_id: str, req: ApproveAndConfigureRequest) -> dict[str, Any]:
+        try:
+            return approve_demo_and_configure_project(
+                pack_id,
+                req,
+                store=store,
+                demos=demos,
+                delivery=delivery,
+            )
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
     # --- Phase 4–5: WF05 Onboarding, WF06 PM, WF07 UX/UI, WF08 WP Staging, WF09 QA, WF10 Maintenance ---
     @app.post("/workflows/wf05/onboard")
@@ -915,6 +963,39 @@ def create_app(
             return delivery.update_admin_access(project_id, req).model_dump()
         except NotFoundError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
+
+    @app.post("/projects/{project_id}/handover-package")
+    def create_project_handover_package(project_id: str) -> dict[str, Any]:
+        try:
+            return handover_packages.create_package(project_id, actor="founder")
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except PermissionDeniedError as e:
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+
+    @app.get("/projects/{project_id}/handover-package/{package_id}/download")
+    def download_project_handover_package(project_id: str, package_id: str) -> Response:
+        try:
+            filename, zip_bytes, pkg_meta = handover_packages.build_download_bytes(
+                project_id,
+                package_id,
+                actor="founder",
+            )
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        except StateConflictError as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Package-SHA256": str(pkg_meta.get("sha256") or ""),
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.post("/projects/{project_id}/handover-secret")
     def create_project_handover_secret(project_id: str, req: HandoverSecretCreateRequest) -> dict[str, Any]:
@@ -1163,6 +1244,10 @@ def create_app(
             key = f"{p.stage.value}{'_sim' if p.is_simulation else ''}"
             stages_count[key] = stages_count.get(key, 0) + 1
 
+        # Batch-load handover secrets ONCE for all projects (eliminates N+1 Firestore queries)
+        secrets_by_project = handover_secrets.group_all_by_project()
+        demo_packs_summary = store.all_demo_packs_summary()
+
         projects_payload: list[dict[str, Any]] = []
         for p in all_projs:
             eff_prod_approved = bool(
@@ -1186,6 +1271,8 @@ def create_app(
                 "package_code": p.package_code,
                 "implementation_type": p.implementation_type.value,
                 "source_demo_pack_id": p.source_demo_pack_id,
+                "blueprint_id": p.blueprint_id,
+                "blueprint_version": p.blueprint_version,
                 "has_internal_html": has_internal_html,
                 "tech_stack": p.tech_stack,
                 "repo_url": p.repo_url,
@@ -1194,7 +1281,8 @@ def create_app(
                 "outstanding_vnd": outstanding_vnd,
                 "payments": [pay.model_dump() for pay in p.payments],
                 "admin_access": p.admin_access or {},
-                "handover_secrets": handover_secrets.list_for_project(p.id),
+                "handover_secrets": secrets_by_project.get(p.id, []),
+                "handover_packages": p.handover_packages or [],
                 "is_simulation": p.is_simulation,
                 "stage": p.stage.value,
                 "brief_approved": p.brief_approved,
@@ -1248,7 +1336,7 @@ def create_app(
                 "leads_total": len(leads),
                 "leads_by_class": leads_by_class,
                 "leads_qualified_ab": leads_by_class["A"] + leads_by_class["B"],
-                "demo_packs_total": len(store.all_demo_packs()),
+                "demo_packs_total": len(demo_packs_summary),
                 "proposals_total": len(proposals_list),
                 "customers_total": len(live_customers),
                 "active_projects": len(live_projs),
@@ -1263,6 +1351,7 @@ def create_app(
                         "id": d.get("id"),
                         "version": d.get("version", 1),
                         "parent_pack_id": d.get("parent_pack_id"),
+                        "blueprint_id": d.get("blueprint_id"),
                         "design_mode": d.get("design_mode", "template"),
                         "model_used": d.get("model_used") or d.get("content_source") or "",
                         "has_reference_image": bool(d.get("has_reference_image")),
@@ -1294,7 +1383,7 @@ def create_app(
                         "created_at": d.get("created_at"),
                     }
                     for d in sorted(
-                        store.all_demo_packs(),
+                        demo_packs_summary,
                         key=lambda x: (x.get("status") == "approved_to_send", int(x.get("version") or 1), str(x.get("created_at", ""))),
                         reverse=True,
                     )
