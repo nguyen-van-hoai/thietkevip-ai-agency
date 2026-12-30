@@ -73,11 +73,35 @@ def test_cc_03_all_7_bugs_and_5_nontech_ux_regressions():
             "error": None,
         }
 
+    def fake_qa_probe(url: str, **_kwargs):
+        return {
+            "url": url,
+            "probe_mode": "live_http",
+            "http_status": 200,
+            "latency_ms": 170,
+            "ssl_valid": True,
+            "ssl_days_remaining": 150,
+            "html": (
+                "<!doctype html><html lang='vi'><head><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+                "<title>Kiểm thử UX</title></head>"
+                "<body><h1>Kiểm thử Website B2B</h1>"
+                "<p>Nội dung doanh nghiệp đầy đủ cho kiểm duyệt sống tự động trên bản chạy thử.</p>"
+                "<form><input name='email'/></form></body></html>"
+            ),
+            "error": None,
+        }
+
     store = StateStore()
-    client = TestClient(create_app(store=store, maintenance_probe=fake_probe))
+    client = TestClient(create_app(store=store, maintenance_probe=fake_probe, qa_probe=fake_qa_probe))
 
     # --- UX 1, 2, 3, 4 & Bug 7: Control Center HTML assertions ---
     html = client.get("/").text
+    assert 'id="ob-impl-type"' in html
+    assert 'id="stg-impl-type"' in html
+    assert 'id="stg-demo-select"' in html
+    assert 'id="qa-modal"' in html
+    assert 'id="qa-skip-probe"' in html
     assert 'id="staging-modal"' in html
     assert 'id="handover-modal"' in html
     assert 'id="decision-modal"' in html

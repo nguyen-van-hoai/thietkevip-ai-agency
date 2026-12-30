@@ -76,6 +76,20 @@ BRIEF_ANCHOR_GOALS = "Tóm tắt trực quan gói dịch vụ, 4 mục tiêu qua
 BRIEF_ANCHOR_CHECKLIST = "4 nhóm tài liệu Quý công ty cần chuẩn bị trước khi thiết kế và 5 thư mục lưu trữ chung trên Google Drive:"
 
 
+def _is_custom_web(proj: Any) -> bool:
+    raw = getattr(proj, "implementation_type", "wordpress")
+    val = getattr(raw, "value", raw)
+    return str(val or "wordpress").strip().lower() == "custom_web"
+
+
+def _impl_label_vi(proj: Any) -> str:
+    return (
+        "Website tự phát triển (tốc độ cao, bảo mật, phí hosting ~0 ₫)"
+        if _is_custom_web(proj)
+        else "Website WordPress (tự quản trị bài viết & sản phẩm)"
+    )
+
+
 def _clean_name(name: str) -> str:
     return (name or "").replace("[SIMULATION]", "").strip() or "Khách hàng"
 
@@ -235,11 +249,32 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
     )
     manifest = getattr(proj, "wp_build_manifest", None) or {}
     redirects = manifest.get("redirect_301_count", 0)
+    is_custom = _is_custom_web(proj)
+    impl_label = _impl_label_vi(proj)
+    tech_stack = getattr(proj, "tech_stack", "") or manifest.get("tech_stack") or "Website tĩnh tối ưu tốc độ (HTML / Next.js / Firebase)"
+    repo_url = getattr(proj, "repo_url", "") or manifest.get("repo_url") or ""
+
+    if is_custom:
+        platform_bullet = (
+            f"- **⚙️ Nền tảng đã triển khai:** **{impl_label}** ({tech_stack}) · Không dùng plugin bên thứ ba dễ lỗi bảo mật · Ổ khóa xanh HTTPS."
+            + (f" · Kho mã nguồn: {repo_url}" if repo_url else "")
+        )
+        usage_tips = """- ✏️ **Cập nhật nội dung / ảnh nhanh chóng:** Khi cần đổi chữ, giá hoặc thêm ảnh dự án mới, chỉ cần gửi yêu cầu trong gói bảo trì — chỉnh sửa nhỏ (≤ 1,5 giờ) được thực hiện **miễn phí 0 ₫**.
+- ⏱️ **Phản hồi khách nhanh (< 2 giờ):** Kiểm tra email báo giá & Zalo mỗi ngày để tối ưu tỷ lệ chốt đơn.
+- 🔒 **Hạ tầng nhẹ & an toàn cao:** Không có trang quản trị plugin phức tạp nên hạn chế tối đa rủi ro nhiễm mã độc hay vỡ bố cục.
+- 🔄 **Hậu mãi rõ ràng:** Bảo hành miễn phí **90 ngày (0 ₫)** · Bảo trì hàng tháng (theo dõi 24/7, bảo mật, sao lưu) · Nâng cấp linh hoạt (**0 ₫** sửa nhỏ ≤ 1,5h trong gói · **500.000 ₫/giờ** tính năng mới)."""
+    else:
+        platform_bullet = f"- **⚙️ Nền tảng đã cài đặt:** **{impl_label}** · Giao diện riêng dễ cập nhật · Tối ưu tốc độ & chống spam · Chuyển hướng giữ **{redirects}** đường link Google cũ · Ổ khóa xanh bảo mật HTTPS."
+        usage_tips = """- 🖼️ **Đăng ảnh sản phẩm:** Ảnh rõ nét, dung lượng nhẹ (dưới 200KB), luôn ghi tên sản phẩm cho ảnh.
+- 🔤 **Giữ bài viết gọn đẹp:** Mỗi trang chỉ đặt 1 tiêu đề lớn nhất; khi copy chữ từ Word nên dán dạng chữ thường.
+- ⏱️ **Phản hồi khách nhanh (< 2 giờ):** Kiểm tra email báo giá & Zalo mỗi ngày để tối ưu tỷ lệ chốt đơn.
+- 🛡️ **Giữ web luôn ổn định:** Không tự cài tiện ích lạ; muốn thêm tính năng hãy nhắn THIETKEVIP chạy thử trước.
+- 🔄 **Hậu mãi rõ ràng:** Bảo hành miễn phí **90 ngày (0 ₫)** · Bảo trì hàng tháng (theo dõi 24/7, bảo mật, sao lưu) · Nâng cấp linh hoạt (**0 ₫** sửa nhỏ ≤ 1,5h trong gói · **500.000 ₫/giờ** tính năng mới)."""
 
     return f"""# 📋 HỒ SƠ BÀN GIAO WEBSITE & HƯỚNG DẪN SỬ DỤNG
 
 **🏢 Khách hàng:** {clean_cust} · **🌐 Website chính thức:** {production_url}  
-**Mã dự án:** `{proj.id}` · **Hợp đồng:** `{proj.contract_id}` · **{pkg_desc}** ({_fmt_vnd(proj.price_vnd)}) · **Ngày:** {date_str}
+**Mã dự án:** `{proj.id}` · **Hợp đồng:** `{proj.contract_id}` · **{pkg_desc}** ({_fmt_vnd(proj.price_vnd)}) · **Nền tảng:** {impl_label} · **Ngày:** {date_str}
 
 {sim_banner}
 ## 🎯 1. Tổng quan & Các Đường dẫn Quan trọng
@@ -247,11 +282,12 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
 | Hạng mục | Đường dẫn / Thông tin |
 |---|---|
 | 🌐 Website chính thức đang chạy | {production_url} |
+| ⚙️ Loại triển khai | {impl_label} |
 | 🧪 Bản chạy thử (kiểm tra trước) | {proj.staging_url or '—'} |
 | 📁 Thư mục Drive lưu toàn bộ hồ sơ | {proj.drive_folder_url or '—'} |
 | 📝 Kế hoạch Khởi động Dự án | {proj.brief_doc_url or '—'} |
 | 🎨 Bản Chốt Giao diện & Bố cục | {proj.ux_ui_doc_url or '—'} |
-| ✅ Xác nhận Kiểm tra & Duyệt Mở web | Đạt 6/6 tiêu chí (`{qa_id}`) · Đã duyệt (`{apr_id}`) |
+| ✅ Xác nhận Kiểm tra & Duyệt Mở web | Đạt kiểm duyệt chất lượng (`{qa_id}`) · Đã duyệt (`{apr_id}`) |
 
 ## 🎨 2. Sơ đồ Trang, Bảng màu Thương hiệu & Nền tảng Kỹ thuật
 
@@ -260,15 +296,11 @@ def render_handover_markdown(proj: Any, production_url: str, approval: Any | Non
 ### Bộ màu & Kiểu chữ Thương hiệu
 {dt_md}
 
-- **⚙️ Nền tảng đã cài đặt:** Giao diện riêng dễ cập nhật · Tối ưu tốc độ & chống spam · Chuyển hướng giữ **{redirects}** đường link Google cũ · Ổ khóa xanh bảo mật HTTPS.
+{platform_bullet}
 
-## ✅ 3. 4 Mẹo Quản trị Nhanh & Chính sách Bảo hành
+## ✅ 3. Mẹo Vận hành Nhanh & Chính sách Bảo hành
 
-- 🖼️ **Đăng ảnh sản phẩm:** Ảnh rõ nét, dung lượng nhẹ (dưới 200KB), luôn ghi tên sản phẩm cho ảnh.
-- 🔤 **Giữ bài viết gọn đẹp:** Mỗi trang chỉ đặt 1 tiêu đề lớn nhất; khi copy chữ từ Word nên dán dạng chữ thường.
-- ⏱️ **Phản hồi khách nhanh (< 2 giờ):** Kiểm tra email báo giá & Zalo mỗi ngày để tối ưu tỷ lệ chốt đơn.
-- 🛡️ **Giữ web luôn ổn định:** Không tự cài tiện ích lạ; muốn thêm tính năng hãy nhắn THIETKEVIP chạy thử trước.
-- 🔄 **Hậu mãi rõ ràng:** Bảo hành miễn phí **90 ngày (0 ₫)** · Bảo trì hàng tháng (theo dõi 24/7, bảo mật, sao lưu) · Nâng cấp linh hoạt (**0 ₫** sửa nhỏ ≤ 1,5h trong gói · **500.000 ₫/giờ** tính năng mới).
+{usage_tips}
 
 ## 🔐 4. Quyền Sở hữu Tài sản & Chữ ký Nghiệm thu
 
@@ -409,13 +441,24 @@ def build_handover_gdocs_batch(
 
     manifest = getattr(proj, "wp_build_manifest", None) or {}
     redirects = manifest.get("redirect_301_count", 0)
-    tech_rows = [
-        ["Hạng mục nền tảng", "Nội dung đã cài đặt chuẩn", "Lợi ích cho Quý công ty"],
-        ["🎨 Giao diện nền tảng", "Giao diện riêng tối ưu tốc độ & dễ cập nhật", "Cập nhật thoải mái, không lo vỡ bố cục"],
-        ["⚡ Tốc độ & Tiện ích", "Bộ tăng tốc tải trang · Chống spam · Hỗ trợ Google", "Web nhẹ, mở nhanh, hạn chế lỗi vặt"],
-        ["🔗 Giữ nguyên link cũ", f"Chuyển hướng tự động {redirects} đường link cũ", "Không mất khách cũ & giữ uy tín Google"],
-        ["🔒 Bảo mật & Ổn định", "Ổ khóa xanh HTTPS · Khóa chống sửa mã · Cố định khung", "An toàn chống xâm nhập, hết giật màn hình"],
-    ]
+    if _is_custom_web(proj):
+        stack_txt = getattr(proj, "tech_stack", "") or manifest.get("tech_stack") or "Website tĩnh tối ưu tốc độ"
+        repo_txt = getattr(proj, "repo_url", "") or manifest.get("repo_url") or "Lưu trữ trọn bộ trên kho dự án THIETKEVIP"
+        tech_rows = [
+            ["Hạng mục nền tảng", "Nội dung đã triển khai chuẩn", "Lợi ích cho Quý công ty"],
+            ["⚡ Kiến trúc tự phát triển", stack_txt, "Mở trang cực nhanh, chi phí vận hành gần như 0 ₫"],
+            ["🔒 Bảo mật tối đa", "Không cài plugin ngoài · Ổ khóa xanh HTTPS tự động", "Hạn chế tối đa lỗi vặt & rủi ro bảo mật"],
+            ["📦 Mã nguồn & Sao lưu", repo_txt, "Toàn quyền sở hữu mã nguồn, dễ nâng cấp mở rộng"],
+            ["🔄 Chỉnh sửa linh hoạt", "Gửi yêu cầu trực tiếp (miễn phí ≤ 1,5h/lần trong gói bảo trì)", "Không cần tự thao tác kỹ thuật phức tạp"],
+        ]
+    else:
+        tech_rows = [
+            ["Hạng mục nền tảng", "Nội dung đã cài đặt chuẩn", "Lợi ích cho Quý công ty"],
+            ["🎨 Giao diện nền tảng", "Giao diện riêng tối ưu tốc độ & dễ cập nhật", "Cập nhật thoải mái, không lo vỡ bố cục"],
+            ["⚡ Tốc độ & Tiện ích", "Bộ tăng tốc tải trang · Chống spam · Hỗ trợ Google", "Web nhẹ, mở nhanh, hạn chế lỗi vặt"],
+            ["🔗 Giữ nguyên link cũ", f"Chuyển hướng tự động {redirects} đường link cũ", "Không mất khách cũ & giữ uy tín Google"],
+            ["🔒 Bảo mật & Ổn định", "Ổ khóa xanh HTTPS · Khóa chống sửa mã · Cố định khung", "An toàn chống xâm nhập, hết giật màn hình"],
+        ]
 
     ops.extend([
         {"op": "heading", "text": "🎨 2. Bố cục Giao diện, Màu sắc & Nền tảng Đã Cài đặt", "level": "2", "font_family": "Roboto", "font_size": 13.5, "bold": True, "text_color": NAVY, "space_above": 22, "space_below": 3},
@@ -725,16 +768,28 @@ def build_project_brief_visual_specs(proj: Any, output_dir: Path) -> list[dict[s
 def render_project_brief_markdown(proj: Any) -> str:
     clean_cust = _clean_name(proj.customer_name)
     pkg_desc = _PACKAGE_LABELS.get(proj.package_code, proj.package_code)
+    impl_label = _impl_label_vi(proj)
+    is_custom = _is_custom_web(proj)
     date_str = str(getattr(proj, "created_at", "") or getattr(proj, "updated_at", "") or "")[:10] or "2026-12-23"
     sim_banner = (
         "> ⚠️ **HỒ SƠ MÔ PHỎNG:** Tài liệu kiểm thử quy trình khởi động chuẩn nội bộ (`is_simulation = true`), không phải hợp đồng thương mại đã thu tiền.\n"
         if proj.is_simulation
         else "> ✅ **BẮT ĐẦU DỰ ÁN (BƯỚC 1):** Hồ sơ thống nhất mục tiêu, quy trình 7 bước và danh sách tài liệu cần chuẩn bị giữa hai bên.\n"
     )
+    access_bullet = (
+        "- 🔑 Quyền quản lý tên miền (trỏ DNS) *(không cần mua hosting PHP/cPanel; gửi riêng qua kênh bảo mật, không ghi vào tài liệu này)*."
+        if is_custom
+        else "- 🔑 Tài khoản tên miền, gói lưu trữ web (Hosting/cPanel) & danh sách đường link cũ cần giữ *(gửi riêng qua kênh bảo mật, không ghi vào tài liệu này)*."
+    )
+    demo_note = (
+        f"\n- **🎨 Bản xem thử GĐ1 liên kết:** `{proj.source_demo_pack_id}` (dùng làm nền tảng giao diện trực tiếp)."
+        if getattr(proj, "source_demo_pack_id", None)
+        else ""
+    )
     return f"""# 📝 KẾ HOẠCH KHỞI ĐỘNG DỰ ÁN WEBSITE
 
 **🏢 Khách hàng:** {clean_cust} · **🌐 Website:** https://{proj.domain}  
-**Mã dự án:** `{proj.id}` · **Hợp đồng:** `{proj.contract_id}` · **{pkg_desc}** ({_fmt_vnd(proj.price_vnd)}) · **Ngày:** {date_str}
+**Mã dự án:** `{proj.id}` · **Hợp đồng:** `{proj.contract_id}` · **{pkg_desc}** ({_fmt_vnd(proj.price_vnd)}) · **Loại triển khai:** {impl_label} · **Ngày:** {date_str}
 
 {sim_banner}
 ## 🎯 1. 4 Mục tiêu Chính & Quy trình 7 Bước
@@ -742,16 +797,17 @@ def render_project_brief_markdown(proj: Any) -> str:
 - **Xem mượt & tải nhanh trên điện thoại:** Tự vừa khít mọi điện thoại, hết giật màn hình, mở nhanh trên mạng 4G.
 - **Thân thiện với tìm kiếm Google:** Chuẩn hóa tiêu đề chính, ghi đầy đủ tên ảnh sản phẩm và hồ sơ công ty chuẩn Google.
 - **Tăng khách hỏi báo giá:** Biểu mẫu gọn chỉ 3 ô + nút Gọi điện / Zalo 1 chạm hoạt động 24/7.
+- **Loại hình triển khai đã chọn:** {impl_label}{demo_note}
 - **Thư mục Drive lưu hồ sơ:** {proj.drive_folder_url or '—'}
 
 ## 📦 2. 4 Nhóm Tài liệu Quý công ty Cần Chuẩn bị
 - 🎨 File logo rõ nét (nền trong suốt) & màu chủ đạo thương hiệu.
 - 🏭 Danh sách sản phẩm/dịch vụ, thông số chính, ảnh nhà xưởng & công trình thực tế.
 - 📞 Số điện thoại, Zalo, địa chỉ công ty & email tiếp nhận yêu cầu báo giá.
-- 🔑 Tài khoản tên miền & gói lưu trữ web *(gửi riêng qua kênh bảo mật, không ghi vào tài liệu này)*.
+{access_bullet}
 
 ## ✅ 3. Nguyên tắc Phối hợp & Xác nhận Bắt đầu
-- Bao gồm **2 vòng góp ý chỉnh sửa giao diện** trước khi lập trình; bản chạy thử luôn được **kiểm tra độc lập 6 bước** trước khi mở chính thức.
+- Bao gồm **2 vòng góp ý chỉnh sửa giao diện** trước khi lập trình; bản chạy thử luôn được **kiểm tra sống độc lập 6 bước** trước khi mở chính thức.
 - Yêu cầu làm thêm ngoài hợp đồng luôn được báo giá minh bạch trước khi thực hiện.
 """
 

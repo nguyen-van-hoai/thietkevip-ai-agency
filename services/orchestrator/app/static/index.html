@@ -198,6 +198,26 @@
       border-radius: 7px; padding: 7px 10px; font-size: 12px; font-weight: 600;
     }
     .inline-err.show { display: block; }
+    .probe-box {
+      display: none; border-radius: 8px; padding: 9px 11px; font-size: 12px; line-height: 1.48;
+      border: 1px solid var(--border); background: #f8fafc;
+    }
+    .probe-box.show { display: block; }
+    .probe-box.ok { border-color: #86efac; background: #f0fdf4; color: #166534; }
+    .probe-box.fail { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+    .qa-card-box {
+      margin-top: 6px; padding: 7px 9px; border-radius: 7px; font-size: 11.5px; line-height: 1.42;
+      border: 1px solid var(--border); background: #f8fafc;
+    }
+    .qa-card-box.fail { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+    .qa-card-box.ok { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+    .src-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .src-opt {
+      padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border);
+      background: #fff; color: var(--text); text-align: left; font-size: 12px; font-weight: 600;
+    }
+    .src-opt.active { border-color: var(--c2); background: #f5f3ff; color: #5b21b6; }
+    .src-opt small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 2px; }
     .flash-highlight { animation: tkvFlash 1.5s ease-out; }
     @keyframes tkvFlash {
       0% { box-shadow: 0 0 0 4px rgba(37,99,235,.45); }
@@ -811,7 +831,7 @@
           </div>
           <div>
             <label for="ob-domain">Website khách hàng *</label>
-            <input id="ob-domain" type="text" />
+            <input id="ob-domain" type="text" oninput="if($('ob-impl-type').value==='custom_web')populateOnboardDemoSelect(this.value)" />
           </div>
         </div>
         <div class="sim-warn-box" id="ob-sim-banner">🧪 Đã tự động bật chế độ <strong>MÔ PHỎNG</strong> vì tên khách hàng chứa nhãn <code>[MÔ PHỎNG]</code> / <code>[SIMULATION]</code> — dự án này sẽ KHÔNG cộng vào doanh thu thật.</div>
@@ -832,17 +852,31 @@
         </div>
         <div class="modal-grid">
           <div>
+            <label for="ob-impl-type">Loại hình triển khai *</label>
+            <select id="ob-impl-type" onchange="onOnboardImplTypeChange()">
+              <option value="wordpress">🧩 WordPress (Khách tự đăng bài / WP Admin)</option>
+              <option value="custom_web">⚡ Website tự phát triển (HTML / Next.js / Firebase · Hosting ~0 ₫)</option>
+            </select>
+          </div>
+          <div>
             <label for="ob-price">Giá trị hợp đồng chốt (VNĐ) *</label>
             <input id="ob-price" type="number" step="500000" min="0" value="15000000" />
           </div>
+        </div>
+        <div id="ob-demo-pack-wrap" style="display:none;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:9px 10px">
+          <label for="ob-demo-pack" style="color:#5b21b6">✨ Bản xem thử GĐ1 dùng làm nền tảng (tùy chọn)</label>
+          <select id="ob-demo-pack" style="margin-top:4px"></select>
+          <div class="kcard-meta" style="margin-top:4px">Ở Bước 4, anh có thể dùng trực tiếp bản xem thử này làm bản chạy thử sống ngay trên CRM hoặc gắn link triển khai riêng.</div>
+        </div>
+        <div class="modal-grid">
           <div>
             <label for="ob-proposal">Mã Báo giá liên kết (nếu có)</label>
             <input id="ob-proposal" type="text" placeholder="Để trống nếu chốt trực tiếp từ Bản xem thử" />
           </div>
-        </div>
-        <div>
-          <label for="ob-drive-url">Link thư mục Google Drive dự án (tùy chọn)</label>
-          <input id="ob-drive-url" type="url" placeholder="https://drive.google.com/drive/folders/… (để trống nếu chưa tạo)" />
+          <div>
+            <label for="ob-drive-url">Link thư mục Google Drive dự án (tùy chọn)</label>
+            <input id="ob-drive-url" type="url" placeholder="https://drive.google.com/drive/folders/…" />
+          </div>
         </div>
         <label class="check-row" for="ob-sim">
           <input id="ob-sim" type="checkbox" onchange="__onboardSimTouched=true;updateOnboardSimBanner()" />
@@ -887,39 +921,140 @@
     </div>
   </div>
 
-  <!-- MODAL 5: Stage 2 M4 Staging Build (replaces raw window.prompt) -->
+  <!-- MODAL 5: Stage 2 M4 Staging Build (WordPress vs Custom Web + Live Probe) -->
   <div class="modal-backdrop" id="staging-modal" onclick="if(event.target===this)closeModal('staging-modal')">
     <div class="modal">
       <div class="modal-hdr">
-        <h3>🏗 Gắn link Bản chạy thử (Bước 4)</h3>
+        <h3>🏗 Gắn / Dựng Bản chạy thử (Bước 4)</h3>
         <button class="btn-ghost btn-sm" onclick="closeModal('staging-modal')">✕</button>
       </div>
       <div class="modal-body">
         <div class="kcard-meta" id="stg-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
         <input type="hidden" id="stg-project-id" />
         <input type="hidden" id="stg-prod-domain" />
-        <div>
-          <label for="stg-url">Địa chỉ bản chạy thử (không dùng địa chỉ web chính thức) *</label>
-          <input id="stg-url" type="url" oninput="validateStagingUrl()" placeholder="https://staging.tenmien.vn" />
-        </div>
-        <div class="inline-err" id="stg-err"></div>
+        <input type="hidden" id="stg-custom-source" value="demo" />
         <div class="modal-grid">
+          <div>
+            <label for="stg-impl-type">Loại hình triển khai</label>
+            <select id="stg-impl-type" onchange="onStagingImplTypeChange()">
+              <option value="wordpress">🧩 WordPress (Staging WordPress riêng)</option>
+              <option value="custom_web">⚡ Website tự phát triển (Demo CRM / Firebase / Cloud Run)</option>
+            </select>
+          </div>
           <div>
             <label for="stg-ver">Phiên bản dựng</label>
             <input id="stg-ver" type="text" value="v1.0-staging" />
           </div>
-          <div>
-            <label for="stg-notes">Ghi chú kỹ thuật (tùy chọn)</label>
-            <input id="stg-notes" type="text" placeholder="VD: Đã gắn form liên hệ & tối ưu ảnh di động" />
+        </div>
+
+        <!-- Custom Web Source Switcher -->
+        <div id="stg-custom-source-wrap" style="display:none">
+          <label>Chọn nguồn bản chạy thử cho Website tự phát triển</label>
+          <div class="src-switch" style="margin-top:4px">
+            <button type="button" class="src-opt active" id="stg-src-demo-btn" onclick="setCustomStagingSource('demo')">
+              ✨ Bản xem thử GĐ1 trên CRM
+              <small>Chạy thử sống ngay, không cần hosting ngoài</small>
+            </button>
+            <button type="button" class="src-opt" id="stg-src-ext-btn" onclick="setCustomStagingSource('external')">
+              🌐 Link chạy thử ngoài
+              <small>Firebase Preview / Cloud Run / Vercel</small>
+            </button>
           </div>
         </div>
+
+        <!-- Option 1 (Custom Web): Stage 1 Approved Demo Pack Picker -->
+        <div id="stg-demo-picker-wrap" style="display:none;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:10px">
+          <label for="stg-demo-select" style="color:#5b21b6">Chọn phiên bản Bản xem thử GĐ1 làm bản chạy thử sống *</label>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+            <select id="stg-demo-select" onchange="onStagingDemoSelectChange()" style="flex:1"></select>
+            <a id="stg-demo-preview-link" href="#" target="_blank" rel="noopener" class="btn-subtle btn-sm" style="text-decoration:none;white-space:nowrap;padding:7px 10px;border-radius:7px;font-weight:700">👁 Xem thử ↗</a>
+          </div>
+          <div class="kcard-meta" id="stg-demo-hint" style="margin-top:5px;color:#5b21b6"></div>
+        </div>
+
+        <!-- Option 2 (WordPress or Custom Web External URL) -->
+        <div id="stg-url-wrap">
+          <label for="stg-url">Địa chỉ bản chạy thử thật (không dùng trùng web chính thức) *</label>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:3px">
+            <input id="stg-url" type="url" oninput="validateStagingUrl()" placeholder="VD: https://staging.tenmien.vn (link phải đang mở được)" style="flex:1" />
+            <button type="button" class="btn-subtle btn-sm" id="btn-probe-staging" onclick="probeStagingInputNow()" style="white-space:nowrap;padding:8px 11px">🔍 Kiểm tra link sống</button>
+          </div>
+        </div>
+        <div class="inline-err" id="stg-err"></div>
+        <div class="probe-box" id="stg-probe-box"></div>
+
+        <!-- WordPress-specific fields -->
+        <div id="stg-wp-fields" class="modal-grid">
+          <div>
+            <label for="stg-theme">Giao diện (Theme WordPress)</label>
+            <input id="stg-theme" type="text" value="astra-child-tkv" placeholder="VD: astra-child-tkv" />
+          </div>
+          <div>
+            <label for="stg-redirects">Số đường link cũ chuyển hướng (301)</label>
+            <input id="stg-redirects" type="number" min="0" value="12" />
+          </div>
+        </div>
+
+        <!-- Custom Web-specific fields -->
+        <div id="stg-custom-fields" class="modal-grid" style="display:none">
+          <div>
+            <label for="stg-tech-stack">Công nghệ / Hạ tầng triển khai</label>
+            <input id="stg-tech-stack" type="text" placeholder="VD: HTML/Tailwind tĩnh (Firebase Hosting)" />
+          </div>
+          <div>
+            <label for="stg-repo-url">Link kho mã nguồn Git (tùy chọn)</label>
+            <input id="stg-repo-url" type="url" placeholder="https://github.com/…" />
+          </div>
+        </div>
+
+        <div>
+          <label for="stg-notes">Ghi chú kỹ thuật (tùy chọn)</label>
+          <input id="stg-notes" type="text" placeholder="VD: Đã gắn form liên hệ & tối ưu ảnh di động" />
+        </div>
         <div class="kcard-meta" style="background:#f8fafc;padding:8px 10px;border-radius:8px;border:1px solid var(--border)">
-          An toàn vận hành: Mọi thay đổi đều kiểm tra trên <strong>bản chạy thử riêng</strong> trước, tuyệt đối không làm gián đoạn website đang hoạt động của khách.
+          An toàn vận hành: Bước 5 Kiểm duyệt sẽ <strong>tự động truy cập quét sống</strong> đường dẫn này (HTTP 200, HTTPS, di động, tiêu đề &amp; nút liên hệ) — link chưa hoạt động sẽ bị chặn ngay.
         </div>
       </div>
       <div class="modal-ftr">
         <button class="btn-subtle" onclick="closeModal('staging-modal')">Hủy</button>
         <button class="btn-purple" id="btn-submit-staging" onclick="submitStagingModal()">✓ Lưu bản chạy thử (Bước 4)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 9: Stage 2 M5 Independent Live QA Inspection -->
+  <div class="modal-backdrop" id="qa-modal" onclick="if(event.target===this)closeModal('qa-modal')">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-hdr">
+        <h3>🧪 Kiểm duyệt Chất lượng Bản chạy thử (Bước 5)</h3>
+        <button class="btn-ghost btn-sm" onclick="closeModal('qa-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="qa-project-id" />
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="kcard-meta" id="qa-info" style="font-size:13px;color:var(--navy);font-weight:700"></div>
+          <div id="qa-badges" style="display:flex;gap:5px;flex-wrap:wrap"></div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-size:12px">
+          <div style="font-weight:700;color:var(--navy);margin-bottom:4px">Đường dẫn sẽ kiểm tra sống:</div>
+          <a id="qa-staging-link" href="#" target="_blank" rel="noopener" class="mono" style="word-break:break-all;font-weight:700"></a>
+          <div style="margin-top:7px;color:var(--muted)">
+            Hệ thống tự động kiểm tra <strong>6 tiêu chí thực tế</strong>: ① Kết nối sống HTTP 200 · ② Bảo mật HTTPS/SSL · ③ Tốc độ phản hồi · ④ Hiển thị di động · ⑤ Tiêu đề &amp; H1 chuẩn Google · ⑥ Biểu mẫu / nút liên hệ.
+          </div>
+        </div>
+        <div id="qa-real-lock" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600">
+          🔒 Dự án THỰC TẾ: Bắt buộc quét sống đường dẫn bản chạy thử — không thể bỏ qua kiểm tra mạng.
+        </div>
+        <label class="check-row" for="qa-skip-probe" id="qa-skip-wrap" style="display:none;background:#f5f3ff;border-color:#ddd6fe">
+          <input id="qa-skip-probe" type="checkbox" />
+          <span><strong>Bỏ qua quét mạng thật</strong> (chỉ dành cho dự án <strong>MÔ PHỎNG</strong> khi chưa dựng máy chủ chạy thử ngoài)</span>
+        </label>
+        <div class="probe-box" id="qa-result-box"></div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn-subtle btn-sm" id="btn-qa-change-url" style="margin-right:auto;display:none" onclick="switchQaToEditStaging()">🔧 Đổi link chạy thử</button>
+        <button class="btn-subtle" onclick="closeModal('qa-modal')">Đóng</button>
+        <button class="btn-purple" id="btn-run-qa" onclick="submitQaModal()">🧪 Bắt đầu kiểm duyệt sống</button>
       </div>
     </div>
   </div>
@@ -1138,7 +1273,8 @@
       send_sales_proposal: 'Gửi Báo giá đề xuất (G2)',
       contract_sign: 'Ký hợp đồng (G2)',
       prod_deploy: 'Phát hành website chính thức (G3)',
-      wordpress_production_deploy: 'Đưa website lên hoạt động chính thức (G3)',
+      wordpress_production_deploy: 'Đưa website WordPress lên chạy chính thức (G3)',
+      custom_web_production_deploy: 'Đưa website tự phát triển lên chạy chính thức (G3)',
       change_request_quote: 'Báo giá yêu cầu nâng cấp (G4)',
       stage4_change_request: 'Triển khai yêu cầu nâng cấp (G4)',
       scope_change: 'Thay đổi phạm vi dự án',
@@ -1185,8 +1321,10 @@
     function humanizeTargetRef(refVal) {
       const r = String(refVal || '').trim();
       if (!r) return '—';
-      if (/^https?:\/\//.test(r) || r.startsWith('/stage1/')) {
-        const label = r.startsWith('/stage1/') ? '👁 Xem trang mẫu' : r.replace(/^https?:\/\//, '');
+      if (/^https?:\/\//.test(r) || r.startsWith('/stage1/') || (r.startsWith('/projects/') && r.endsWith('/staging-preview'))) {
+        const label = r.startsWith('/stage1/')
+          ? '👁 Xem trang mẫu'
+          : (r.endsWith('/staging-preview') ? '🌐 Mở bản chạy thử trên CRM' : r.replace(/^https?:\/\//, ''));
         return `<a href="${esc(r)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
       }
       const crMatch = r.match(/^firestore:\/\/change_requests\/(CR-[\w-]+)/i);
@@ -1571,12 +1709,36 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
       updateOnboardSimBanner();
     }
+    function populateOnboardDemoSelect(domain, preselectId) {
+      const dom = normDomain(domain || '');
+      const versions = __demosByDomain.get(dom) || [];
+      const sel = $('ob-demo-pack');
+      if (!versions.length) {
+        sel.innerHTML = '<option value="">(Chưa có Bản xem thử GĐ1 — sẽ gắn link ở Bước 4)</option>';
+        return;
+      }
+      const approved = versions.find((v) => v.status === 'approved_to_send') || versions[0];
+      const targetId = preselectId || (approved ? approved.id : '');
+      sel.innerHTML = [
+        '<option value="">(Chưa chọn — sẽ chọn ở Bước 4)</option>',
+        ...versions.map((v) => {
+          const tag = v.status === 'approved_to_send' ? '★ Đã duyệt' : statusLabel(v.status);
+          return `<option value="${esc(v.id)}" ${v.id === targetId ? 'selected' : ''}>v${v.version || 1} · ${esc(tag)} (${esc(v.id)})</option>`;
+        }),
+      ].join('');
+    }
+    function onOnboardImplTypeChange() {
+      const isCustom = $('ob-impl-type').value === 'custom_web';
+      $('ob-demo-pack-wrap').style.display = isCustom ? 'block' : 'none';
+      if (isCustom) populateOnboardDemoSelect($('ob-domain').value);
+    }
     function openOnboardModal(customerName, domain, proposalId, pkg, price) {
       __onboardSimTouched = false;
       $('ob-customer').value = customerName || '';
       $('ob-domain').value = normDomain(domain || '');
       $('ob-proposal').value = proposalId || '';
       $('ob-package').value = pkg || 'RDS-1';
+      $('ob-impl-type').value = 'wordpress';
       $('ob-price').value = price || 15000000;
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       $('ob-contract').value = `HD-${stamp}-${(normDomain(domain || '') || 'WEB').split('.')[0].toUpperCase().slice(0, 8)}`;
@@ -1588,6 +1750,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       $('ob-provision-ws-lbl').innerHTML = hasWsCli
         ? 'Tự động tạo <strong>Thư mục Google Drive &amp; Kế hoạch Khởi động (Google Docs)</strong> ngay khi khởi tạo (mất thêm ~15 giây)'
         : 'Tự động tạo <strong>Kế hoạch Khởi động</strong> ngay trên CRM (xem trực tiếp, in PDF &amp; copy sang Google Docs)';
+      onOnboardImplTypeChange();
       updateOnboardSimBanner();
       $('onboard-modal').classList.add('open');
     }
@@ -1608,6 +1771,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       if (!customer_name || !domain || !contract_id) return showToast('Vui lòng nhập đầy đủ tên khách hàng, website và mã hợp đồng.', 'error');
       const provision = $('ob-provision-ws').checked;
       const drive_folder_url = $('ob-drive-url').value.trim();
+      const implementation_type = $('ob-impl-type').value || 'wordpress';
+      const source_demo_pack_id = implementation_type === 'custom_web' ? ($('ob-demo-pack').value || null) : null;
       const btn = $('btn-submit-onboard');
       btn.disabled = true; btn.textContent = '⏳ Đang khởi tạo…';
       try {
@@ -1617,6 +1782,8 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           customer_name,
           domain,
           package_code: $('ob-package').value,
+          implementation_type,
+          source_demo_pack_id,
           price_vnd: Number($('ob-price').value || 0),
           is_simulation: $('ob-sim').checked,
           provision_workspace: provision,
@@ -1630,51 +1797,263 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       finally { btn.disabled = false; btn.textContent = '🚀 Khởi tạo Dự án GĐ2 (7 mốc)'; }
     }
 
-    // --- Modal 5: Staging Build (M4) ---
+    // --- Modal 5: Staging Build (M4 — WordPress vs Custom Web + Live Probe) ---
+    function populateStagingDemoSelect(domain, preselectId) {
+      const dom = normDomain(domain || '');
+      const versions = __demosByDomain.get(dom) || [];
+      const sel = $('stg-demo-select');
+      if (!versions.length) {
+        sel.innerHTML = '<option value="">(Domain này chưa có Bản xem thử GĐ1 nào)</option>';
+        $('stg-demo-preview-link').style.display = 'none';
+        $('stg-demo-hint').textContent = 'Chưa có Bản xem thử GĐ1 cho tên miền này — hãy chuyển sang "🌐 Link chạy thử ngoài" hoặc tạo Demo ở Cột 1 trước.';
+        return false;
+      }
+      const approved = versions.find((v) => v.status === 'approved_to_send') || versions[0];
+      const chosen = preselectId || (approved ? approved.id : versions[0].id);
+      sel.innerHTML = versions.map((v) => {
+        const tag = v.status === 'approved_to_send' ? '★ Đã duyệt' : statusLabel(v.status);
+        const mode = v.design_mode === 'ai_custom' ? 'Thiết kế AI' : layoutLabel(v.layout_style);
+        return `<option value="${esc(v.id)}" ${v.id === chosen ? 'selected' : ''}>v${v.version || 1} · ${esc(tag)} · ${esc(mode)} (${esc(v.id)})</option>`;
+      }).join('');
+      onStagingDemoSelectChange();
+      return true;
+    }
+    function onStagingDemoSelectChange() {
+      const packId = $('stg-demo-select').value;
+      const d = __demosById.get(packId);
+      const link = $('stg-demo-preview-link');
+      if (d && d.preview_path) {
+        link.href = d.preview_path;
+        link.style.display = 'inline-block';
+        $('stg-demo-hint').textContent = d.status === 'approved_to_send'
+          ? `★ Bản xem thử v${d.version || 1} đã được Giám đốc phê duyệt — sẵn sàng chạy thử sống ngay trên CRM.`
+          : `Bản xem thử v${d.version || 1} (${statusLabel(d.status)}) — sẽ được gắn làm bản chạy thử sống nội bộ trên CRM.`;
+      } else {
+        link.style.display = 'none';
+        $('stg-demo-hint').textContent = '';
+      }
+      validateStagingUrl();
+    }
+    function setCustomStagingSource(src) {
+      $('stg-custom-source').value = src;
+      $('stg-src-demo-btn').classList.toggle('active', src === 'demo');
+      $('stg-src-ext-btn').classList.toggle('active', src === 'external');
+      const isCustom = $('stg-impl-type').value === 'custom_web';
+      $('stg-demo-picker-wrap').style.display = (isCustom && src === 'demo') ? 'block' : 'none';
+      $('stg-url-wrap').style.display = (!isCustom || src === 'external') ? 'block' : 'none';
+      $('stg-probe-box').className = 'probe-box';
+      validateStagingUrl();
+    }
+    function onStagingImplTypeChange() {
+      const isCustom = $('stg-impl-type').value === 'custom_web';
+      $('stg-custom-source-wrap').style.display = isCustom ? 'block' : 'none';
+      $('stg-wp-fields').style.display = isCustom ? 'none' : 'grid';
+      $('stg-custom-fields').style.display = isCustom ? 'grid' : 'none';
+      if (isCustom) {
+        const p = __projectsById.get($('stg-project-id').value);
+        const hasDemos = populateStagingDemoSelect($('stg-prod-domain').value, p ? p.source_demo_pack_id : '');
+        const preferDemo = hasDemos && (!(p && p.staging_url && /^https?:\/\//i.test(p.staging_url)) || Boolean(p && p.source_demo_pack_id));
+        setCustomStagingSource(preferDemo ? 'demo' : 'external');
+      } else {
+        $('stg-demo-picker-wrap').style.display = 'none';
+        $('stg-url-wrap').style.display = 'block';
+        $('stg-probe-box').className = 'probe-box';
+        validateStagingUrl();
+      }
+    }
     function openStagingModal(projectId) {
       const p = __projectsById.get(projectId);
       if (!p) return;
       $('stg-project-id').value = p.id;
       $('stg-prod-domain').value = normDomain(p.domain);
       $('stg-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
-      $('stg-url').value = p.staging_url || `https://staging.${normDomain(p.domain)}`;
-      $('stg-ver').value = 'v1.0-staging';
-      $('stg-notes').value = '';
-      validateStagingUrl();
+      $('stg-impl-type').value = p.implementation_type || 'wordpress';
+      const mf = p.wp_build_manifest || {};
+      $('stg-url').value = (p.staging_url && /^https?:\/\//i.test(p.staging_url)) ? p.staging_url : '';
+      $('stg-ver').value = mf.build_version || 'v1.0-staging';
+      $('stg-theme').value = mf.theme || 'astra-child-tkv';
+      $('stg-redirects').value = mf.redirect_301_count != null ? mf.redirect_301_count : 12;
+      $('stg-tech-stack').value = p.tech_stack || mf.tech_stack || '';
+      $('stg-repo-url').value = p.repo_url || mf.repo_url || '';
+      $('stg-notes').value = mf.notes || '';
+      $('stg-probe-box').className = 'probe-box';
+      $('stg-probe-box').innerHTML = '';
+      onStagingImplTypeChange();
       $('staging-modal').classList.add('open');
-      $('stg-url').focus();
     }
     function validateStagingUrl() {
-      const val = ($('stg-url').value || '').trim();
-      const prodDom = $('stg-prod-domain').value;
+      const isCustom = $('stg-impl-type').value === 'custom_web';
+      const src = $('stg-custom-source').value;
       const err = $('stg-err');
       let msg = '';
-      if (!/^https?:\/\/.+\..+/i.test(val)) {
-        msg = 'Vui lòng nhập địa chỉ hợp lệ bắt đầu bằng https:// (VD: https://staging.tenmien.vn)';
-      } else if (normDomain(val) === prodDom) {
-        msg = `Không được dùng trực tiếp website chính thức (${prodDom}) làm bản chạy thử! Hãy dùng địa chỉ phụ như https://staging.${prodDom}.`;
+      if (isCustom && src === 'demo') {
+        if (!$('stg-demo-select').value) {
+          msg = 'Chưa có Bản xem thử GĐ1 cho tên miền này — vui lòng chuyển sang "Link chạy thử ngoài".';
+        }
+      } else {
+        const val = ($('stg-url').value || '').trim();
+        const prodDom = $('stg-prod-domain').value;
+        if (!/^https?:\/\/.+\..+/i.test(val)) {
+          msg = 'Vui lòng nhập đường dẫn bản chạy thử thật bắt đầu bằng https:// (VD: https://staging.tenmien.vn)';
+        } else if (normDomain(val) === prodDom) {
+          msg = `Không được dùng trực tiếp website chính thức (${prodDom}) làm bản chạy thử! Hãy dùng địa chỉ riêng (staging/preview).`;
+        }
       }
       err.textContent = msg;
       err.classList.toggle('show', Boolean(msg));
       $('btn-submit-staging').disabled = Boolean(msg);
       return !msg;
     }
+    function renderProbeSummaryHtml(res, titlePrefix) {
+      const sum = res.summary || {};
+      const defs = res.defects || [];
+      const blockers = defs.filter((d) => d.severity === 'critical' || d.severity === 'high');
+      const warns = defs.filter((d) => d.severity === 'medium' || d.severity === 'low');
+      if (res.passed) {
+        const meta = sum.probe_mode === 'crm_internal_html'
+          ? 'Bản chạy thử nội bộ trên CRM · HTTP 200'
+          : `HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms · HTTPS ${sum.ssl_valid ? '✓' : '—'}`;
+        const warnHtml = warns.length
+          ? `<div style="margin-top:5px;color:#b45309"><strong>Lưu ý nhỏ:</strong> ${warns.map((w) => esc(w.title)).join(' · ')}</div>`
+          : '';
+        return `<div><strong>✅ ${esc(titlePrefix)}: ĐẠT (${(res.checks_passed || []).length} tiêu chí)</strong></div><div>${esc(meta)}</div>${warnHtml}`;
+      }
+      const listHtml = blockers.map((d) => `<li><strong>${esc(d.title)}</strong></li>`).join('');
+      return `<div><strong>❌ ${esc(titlePrefix)}: KHÔNG ĐẠT (${blockers.length} lỗi chặn)</strong></div><ul style="margin:5px 0 0 18px;padding:0">${listHtml}</ul>`;
+    }
+    async function probeStagingInputNow() {
+      if (!validateStagingUrl()) return;
+      const btn = $('btn-probe-staging');
+      const box = $('stg-probe-box');
+      btn.disabled = true; btn.textContent = '⏳ Đang quét…';
+      box.className = 'probe-box show';
+      box.innerHTML = '⏳ Máy chủ đang mở thử đường dẫn bản chạy thử (tối đa 15 giây)…';
+      try {
+        const res = await apiPost('/workflows/wf08/probe-staging', {
+          staging_url: $('stg-url').value.trim(),
+          implementation_type: $('stg-impl-type').value,
+        });
+        box.className = `probe-box show ${res.passed ? 'ok' : 'fail'}`;
+        box.innerHTML = renderProbeSummaryHtml(res, 'Kết quả quét sống link chạy thử');
+      } catch (err) {
+        box.className = 'probe-box show fail';
+        box.textContent = `Lỗi kiểm tra link: ${err.message}`;
+      } finally {
+        btn.disabled = false; btn.textContent = '🔍 Kiểm tra link sống';
+      }
+    }
     async function submitStagingModal() {
       if (!validateStagingUrl()) return;
       const projectId = $('stg-project-id').value;
+      const implType = $('stg-impl-type').value;
+      const useDemo = implType === 'custom_web' && $('stg-custom-source').value === 'demo';
       const btn = $('btn-submit-staging');
       btn.disabled = true; btn.textContent = '⏳ Đang lưu…';
       try {
-        await apiPost(`/workflows/wf08/staging-build/${encodeURIComponent(projectId)}`, {
-          staging_url: $('stg-url').value.trim(),
+        const payload = {
+          implementation_type: implType,
           build_version: $('stg-ver').value.trim() || 'v1.0-staging',
           notes: $('stg-notes').value.trim(),
-        });
-        showToast('Đã lưu link bản chạy thử (Bước 4) — sẵn sàng chạy Kiểm duyệt chất lượng!', 'ok');
+        };
+        if (useDemo) {
+          payload.source_demo_pack_id = $('stg-demo-select').value;
+          payload.tech_stack = $('stg-tech-stack').value.trim();
+          payload.repo_url = $('stg-repo-url').value.trim();
+        } else {
+          payload.staging_url = $('stg-url').value.trim();
+          if (implType === 'wordpress') {
+            payload.theme = $('stg-theme').value.trim() || 'astra-child-tkv';
+            payload.redirect_301_count = Number($('stg-redirects').value || 0);
+          } else {
+            payload.tech_stack = $('stg-tech-stack').value.trim();
+            payload.repo_url = $('stg-repo-url').value.trim();
+          }
+        }
+        await apiPost(`/workflows/wf08/staging-build/${encodeURIComponent(projectId)}`, payload);
+        showToast('Đã lưu bản chạy thử (Bước 4) — bấm "Kiểm duyệt chất lượng" để quét sống!', 'ok');
         closeModal('staging-modal');
         await loadDashboard();
       } catch (err) { showToast(`Chưa thể lưu bản chạy thử: ${err.message}`, 'error'); }
       finally { btn.disabled = false; btn.textContent = '✓ Lưu bản chạy thử (Bước 4)'; }
+    }
+
+    // --- Modal 9: Independent Live QA (M5) ---
+    function openQaModal(projectId) {
+      const p = __projectsById.get(projectId);
+      if (!p) return;
+      $('qa-project-id').value = p.id;
+      $('qa-info').textContent = `${p.customer_name.replace(/^\[SIMULATION\]\s*/i, '')} (${p.domain})`;
+      const implBadge = (p.implementation_type === 'custom_web')
+        ? '<span class="pill pill-info">⚡ Tự phát triển</span>'
+        : '<span class="pill pill-muted">🧩 WordPress</span>';
+      const simBadge = p.is_simulation
+        ? '<span class="pill pill-purple">MÔ PHỎNG</span>'
+        : '<span class="pill pill-ok">THỰC TẾ</span>';
+      $('qa-badges').innerHTML = implBadge + simBadge;
+      const link = $('qa-staging-link');
+      link.href = p.staging_url || '#';
+      link.textContent = p.staging_url || '(Chưa có đường dẫn)';
+      $('qa-skip-probe').checked = false;
+      $('qa-skip-wrap').style.display = p.is_simulation ? 'flex' : 'none';
+      $('qa-real-lock').style.display = p.is_simulation ? 'none' : 'block';
+      $('btn-qa-change-url').style.display = 'inline-block';
+      const resBox = $('qa-result-box');
+      if (p.latest_qa && p.latest_qa.release_recommendation === 'fail') {
+        resBox.className = 'probe-box show fail';
+        resBox.innerHTML = renderProbeSummaryHtml(
+          { passed: false, checks_passed: p.latest_qa.checks_passed, defects: p.latest_qa.defects, summary: p.latest_qa.probe_summary },
+          'Kết quả lần kiểm duyệt gần nhất'
+        );
+      } else {
+        resBox.className = 'probe-box';
+        resBox.innerHTML = '';
+      }
+      $('qa-modal').classList.add('open');
+    }
+    function switchQaToEditStaging() {
+      const pid = $('qa-project-id').value;
+      closeModal('qa-modal');
+      if (pid) openStagingModal(pid);
+    }
+    async function submitQaModal() {
+      const projectId = $('qa-project-id').value;
+      const p = __projectsById.get(projectId);
+      const skipProbe = Boolean(p && p.is_simulation && $('qa-skip-probe').checked);
+      const btn = $('btn-run-qa');
+      const resBox = $('qa-result-box');
+      btn.disabled = true;
+      btn.textContent = skipProbe ? '⏳ Đang ghi nhận…' : '⏳ Đang quét sống bản chạy thử…';
+      resBox.className = 'probe-box show';
+      resBox.innerHTML = skipProbe
+        ? '⏳ Đang ghi nhận kiểm duyệt chế độ MÔ PHỎNG (bỏ qua quét mạng)…'
+        : '⏳ Máy chủ đang kết nối & kiểm tra sống 6 tiêu chí trên bản chạy thử…';
+      try {
+        const res = await apiPost(`/workflows/wf09/qa/${encodeURIComponent(projectId)}`, {
+          actor: 'A09',
+          skip_live_probe: skipProbe,
+          defects: [],
+        });
+        await loadDashboard();
+        if (res.passed) {
+          showToast('Kiểm duyệt chất lượng ĐẠT — đã gửi phiếu duyệt xuất bản lên Hộp thư Phê duyệt!', 'ok');
+          closeModal('qa-modal');
+        } else {
+          const qr = res.qa_report || {};
+          resBox.className = 'probe-box show fail';
+          resBox.innerHTML = renderProbeSummaryHtml(
+            { passed: false, checks_passed: qr.checks_passed, defects: qr.defects, summary: qr.probe_summary },
+            'Kiểm duyệt bị CHẶN'
+          );
+          showToast('Bản chạy thử KHÔNG ĐẠT kiểm duyệt — vui lòng sửa lỗi hoặc đổi link bản chạy thử!', 'error');
+        }
+      } catch (err) {
+        resBox.className = 'probe-box show fail';
+        resBox.textContent = `Lỗi kiểm duyệt: ${err.message}`;
+        showToast(`Lỗi kiểm duyệt: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🧪 Bắt đầu kiểm duyệt sống';
+      }
     }
 
     // --- Modal 6: Production Handover (M7) ---
@@ -1745,6 +2124,7 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       const p = __projectsById.get(projectId);
       if (!p) return;
       if (step === 'staging') return openStagingModal(projectId);
+      if (step === 'qa') return openQaModal(projectId);
       if (step === 'handover') return openHandoverModal(projectId);
       try {
         if (step === 'brief') {
@@ -1758,10 +2138,6 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
           if (!confirm(`Chốt giao diện thiết kế (Bước 2–3) cho ${p.domain} để chuyển sang dựng bản chạy thử?`)) return;
           await apiPost(`/projects/${encodeURIComponent(projectId)}/design-freeze`, { actor: 'founder', note: 'Chốt giao diện từ CRM' });
           showToast(`Đã chốt giao diện thiết kế cho ${p.domain}.`, 'ok');
-        } else if (step === 'qa') {
-          if (!confirm(`Chạy kiểm duyệt chất lượng độc lập (Bước 5) cho ${p.domain}? Khi đạt sẽ mở phiếu chờ Giám đốc duyệt xuất bản.`)) return;
-          await apiPost(`/workflows/wf09/qa/${encodeURIComponent(projectId)}`, { actor: 'A09', defects: [] });
-          showToast(`Kiểm duyệt chất lượng ĐẠT — đã gửi phiếu duyệt xuất bản lên Hộp thư Phê duyệt!`, 'ok');
         }
         await loadDashboard();
       } catch (err) { showToast(`Chưa thể chuyển bước: ${err.message}`, 'error'); }
@@ -2273,23 +2649,50 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
       }
       $('col-s1-cards').innerHTML = s1Blocks.join('') || '<div class="empty">Không có Demo hoặc Lead phù hợp bộ lọc.</div>';
 
-      // --- KANBAN COL 2: Stage 2 (Projects with Gate-Safe Next-Step Actions) ---
+      // --- KANBAN COL 2: Stage 2 (Projects with Dual-Platform & Live QA Feedback) ---
       $('cnt-s2').textContent = projects.length;
       $('col-s2-cards').innerHTML = projects.length ? projects.map((p) => {
         const pct = p.milestones_total ? Math.round((p.milestones_done / p.milestones_total) * 100) : 0;
         const simTag = p.is_simulation ? '<span class="pill pill-purple">MÔ PHỎNG</span>' : '<span class="pill pill-ok">THỰC TẾ</span>';
+        const isCustom = p.implementation_type === 'custom_web';
+        const implTag = isCustom
+          ? '<span class="pill pill-info">⚡ Tự phát triển</span>'
+          : '<span class="pill pill-muted">🧩 WordPress</span>';
+        const lqa = p.latest_qa || null;
         let nextActionBtn = '';
+        let secondaryBtn = '';
         if (p.stage !== 'maintenance' && p.stage !== 'closed') {
           if (!p.brief_approved) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','brief')">✓ Duyệt Yêu cầu (Bước 1)</button>`;
           else if (p.stage === 'ux') nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','uxui')">🎨 Lập phương án giao diện</button>`;
           else if (!p.design_frozen) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','freeze')">🔒 Chốt giao diện thiết kế</button>`;
-          else if (!p.staging_ready) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','staging')">🏗 Gắn link bản chạy thử</button>`;
-          else if (!p.qa_passed) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','qa')">🧪 Chạy kiểm duyệt chất lượng</button>`;
+          else if (!p.staging_ready) nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','staging')">🏗 ${isCustom ? 'Dựng / Gắn bản chạy thử' : 'Gắn link bản chạy thử'}</button>`;
+          else if (!p.qa_passed) {
+            const qaBtnText = (lqa && lqa.release_recommendation === 'fail') ? '🧪 Kiểm duyệt lại' : '🧪 Chạy kiểm duyệt sống';
+            nextActionBtn = `<button class="btn-purple btn-sm" onclick="advanceProjectStage('${esc(p.id)}','qa')">${qaBtnText}</button>`;
+            secondaryBtn = `<button class="btn-subtle btn-sm" onclick="openStagingModal('${esc(p.id)}')">🔧 Đổi bản chạy thử</button>`;
+          }
           else if (!p.production_approved) nextActionBtn = `<button class="btn-subtle btn-sm" style="border-color:#f59e0b;background:#fffbeb;color:#b45309" onclick="focusApprovalInbox('${esc(p.prod_deploy_approval_id || '')}')">⏳ Chờ Giám đốc duyệt xuất bản ↑</button>`;
           else nextActionBtn = `<button class="btn-approve btn-sm" onclick="advanceProjectStage('${esc(p.id)}','handover')">🚀 Bàn giao & Vào GĐ3</button>`;
         }
+        let qaBoxHtml = '';
+        if (lqa) {
+          if (lqa.release_recommendation === 'fail') {
+            const blockers = (lqa.defects || []).filter((d) => d.severity === 'critical' || d.severity === 'high');
+            const firstErr = blockers.length ? blockers[0].title : 'Bản chạy thử chưa đạt tiêu chuẩn kiểm duyệt';
+            const moreTxt = blockers.length > 1 ? ` (+${blockers.length - 1} lỗi khác)` : '';
+            qaBoxHtml = `<div class="qa-card-box fail"><strong>❌ Kiểm duyệt KHÔNG ĐẠT:</strong> ${esc(firstErr)}${esc(moreTxt)}</div>`;
+          } else if (lqa.release_recommendation === 'pass') {
+            const sum = lqa.probe_summary || {};
+            const modeTxt = lqa.probe_mode === 'skipped_simulation'
+              ? 'Chế độ mô phỏng · bỏ qua quét mạng'
+              : (lqa.probe_mode === 'crm_internal_html'
+                  ? `Quét sống bản chạy thử CRM · HTTP 200 (${(lqa.checks_passed || []).length} tiêu chí)`
+                  : `Quét sống ĐẠT · HTTP ${sum.http_status || 200} · ${sum.latency_ms ?? '—'} ms`);
+            qaBoxHtml = `<div class="qa-card-box ok"><strong>✓ Kiểm duyệt ĐẠT:</strong> ${esc(modeTxt)}</div>`;
+          }
+        }
         return `<div class="kcard" style="border-left:3.5px solid var(--c2)">
-          <div class="kcard-title"><span>${esc(normDomain(p.domain))}</span>${simTag}</div>
+          <div class="kcard-title"><span>${esc(normDomain(p.domain))}</span><span style="display:flex;gap:4px;align-items:center">${implTag}${simTag}</span></div>
           <div class="kcard-meta">${esc(p.customer_name.replace(/^\[SIMULATION\]\s*/i, ''))} · ${esc(p.package_code)} (${fmtVnd(p.price_vnd)})</div>
           <div class="prog"><span style="width:${pct}%"></span></div>
           <div class="kcard-meta"><strong>${p.milestones_done}/${p.milestones_total} mốc</strong> (${pct}%) · Kiểm duyệt ${p.qa_rounds} vòng</div>
@@ -2301,11 +2704,13 @@ THIETKEVIP · https://thietkevip.com · Hotline/Zalo: 0908 253 547
             ${p.qa_passed ? '<span class="pill pill-ok">Kiểm duyệt ✓</span>' : ''}
             ${p.production_approved ? '<span class="pill pill-ok">Duyệt xuất bản ✓</span>' : ''}
           </div>
+          ${qaBoxHtml}
           <div class="kcard-links">
             ${nextActionBtn}
+            ${secondaryBtn}
             ${p.brief_doc_url ? `<a href="${esc(p.brief_doc_url)}" target="_blank" rel="noopener">📋 Kế hoạch ↗</a>` : ''}
             ${p.ux_ui_doc_url ? `<a href="${esc(p.ux_ui_doc_url)}" target="_blank" rel="noopener">🎨 Giao diện ↗</a>` : ''}
-            ${p.staging_url ? `<a href="${esc(p.staging_url)}" target="_blank" rel="noopener">Bản chạy thử ↗</a>` : ''}
+            ${p.staging_url ? `<a href="${esc(p.staging_url)}" target="_blank" rel="noopener">🌐 Bản chạy thử ↗</a>` : ''}
             ${p.drive_folder_url ? `<a href="${esc(p.drive_folder_url)}" target="_blank" rel="noopener">Thư mục Drive ↗</a>` : ''}
             ${p.handover_doc_url ? `<a href="${esc(p.handover_doc_url)}" target="_blank" rel="noopener">📘 Hồ sơ bàn giao ↗</a>` : ''}
             <button class="btn-subtle btn-sm" onclick="openCRFormFor('${esc(p.id)}')">+ Nâng cấp GĐ4</button>

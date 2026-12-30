@@ -43,6 +43,7 @@ from .delivery_service import (
     OnboardRequest,
     QARunRequest,
     StagingBuildRequest,
+    StagingProbeRequest,
     UXUIProduceRequest,
 )
 from .handover_templates import (
@@ -106,6 +107,7 @@ def create_app(
     audit_runner: Callable[..., dict[str, Any]] | None = None,
     workspace_publisher: Callable[..., dict[str, Any]] | None = None,
     maintenance_probe: Callable[..., dict[str, Any]] | None = None,
+    qa_probe: Callable[..., dict[str, Any]] | None = None,
     adk_runner: Callable[..., Any] | None = None,
     auth_mode: str | None = None,
     signing_secret: str | None = None,
@@ -131,12 +133,12 @@ def create_app(
     runner = audit_runner or run_audit_auto
     sales = SalesEngineService(store=store, audit_runner=runner)
     proposals = ProposalService(store=store, orchestrator=engine, workspace_publisher=workspace_publisher)
-    delivery = DeliveryService(store=store, orchestrator=engine)
+    delivery = DeliveryService(store=store, orchestrator=engine, qa_probe=qa_probe)
     maintenance = MaintenanceService(store=store, probe_fn=maintenance_probe)
     demos = DemoService(store=store, orchestrator=engine)
     change_requests = ChangeRequestService(store=store, orchestrator=engine)
 
-    app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": "0.14.0"}
+    app_kwargs: dict[str, Any] = {"title": "THIETKEVIP Orchestrator", "version": "0.15.0"}
     if auth.enabled:
         app_kwargs.update({"docs_url": None, "redoc_url": None, "openapi_url": None})
     app = FastAPI(**app_kwargs)
@@ -212,7 +214,7 @@ def create_app(
                 session = auth.verify_session(request.cookies.get(SESSION_COOKIE_NAME))
                 api_key_ok = auth.verify_api_key(request.headers.get("x-founder-key"))
                 if not session and not api_key_ok:
-                    if method == "GET" and (path.endswith("/preview") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
+                    if method == "GET" and (path.endswith("/preview") or path.endswith("/staging-preview") or "/docs/" in path) and "text/html" in request.headers.get("accept", ""):
                         return RedirectResponse(url=f"/login?next={quote(path, safe='/')}", status_code=302)
                     return JSONResponse(
                         {"detail": "Vui lòng đăng nhập tài khoản Giám đốc THIETKEVIP để tiếp tục."},
@@ -786,12 +788,33 @@ def create_app(
         except StateConflictError as e:
             raise HTTPException(status_code=409, detail=str(e)) from e
 
+    @app.get("/projects/{project_id}/staging-preview", response_class=HTMLResponse)
+    def view_project_staging_preview(project_id: str) -> HTMLResponse:
+        try:
+            html_doc = delivery.render_staging_preview_html(project_id)
+        except NotFoundError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        return HTMLResponse(
+            content=html_doc,
+            headers={
+                "X-Robots-Tag": "noindex, nofollow, noarchive",
+                "Referrer-Policy": "no-referrer",
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.post("/workflows/wf08/probe-staging")
+    def wf08_probe_staging(req: StagingProbeRequest) -> dict[str, Any]:
+        return delivery.probe_staging(req)
+
     @app.post("/workflows/wf08/staging-build/{project_id}")
     def wf08_staging_build(project_id: str, req: StagingBuildRequest) -> dict[str, Any]:
         try:
             return delivery.record_staging_build(project_id, req).model_dump()
         except NotFoundError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
         except PermissionDeniedError as e:
             raise HTTPException(status_code=403, detail=str(e)) from e
         except StateConflictError as e:
@@ -1001,11 +1024,16 @@ def create_app(
                 for m in p.milestones
                 if m.status.value == "done" or (m.code == "M6" and eff_prod_approved)
             )
+            latest_qa_rec = p.qa_reports[-1] if p.qa_reports else None
             projects_payload.append({
                 "id": p.id,
                 "customer_name": p.customer_name,
                 "domain": p.domain,
                 "package_code": p.package_code,
+                "implementation_type": p.implementation_type.value,
+                "source_demo_pack_id": p.source_demo_pack_id,
+                "tech_stack": p.tech_stack,
+                "repo_url": p.repo_url,
                 "price_vnd": p.price_vnd,
                 "is_simulation": p.is_simulation,
                 "stage": p.stage.value,
@@ -1022,12 +1050,24 @@ def create_app(
                 "staging_url": p.staging_url,
                 "handover_doc_url": p.handover_doc_url,
                 "prod_deploy_approval_id": p.prod_deploy_approval_id,
+                "wp_build_manifest": p.wp_build_manifest,
                 "qa_rounds": len(p.qa_reports),
+                "latest_qa": {
+                    "id": latest_qa_rec.id,
+                    "build_version": latest_qa_rec.build_version,
+                    "staging_url": latest_qa_rec.staging_url,
+                    "release_recommendation": latest_qa_rec.release_recommendation,
+                    "probe_mode": latest_qa_rec.probe_mode,
+                    "probe_summary": latest_qa_rec.probe_summary,
+                    "checks_passed": latest_qa_rec.checks_passed,
+                    "defects": [d.model_dump() for d in latest_qa_rec.defects],
+                    "created_at": latest_qa_rec.created_at,
+                } if latest_qa_rec else None,
             })
 
         return {
             "data_type": "live_operational",
-            "version": "0.14.0",
+            "version": "0.15.0",
             "storage_backend": store.backend_name,
             "auth_enabled": auth.enabled,
             "workspace_cli_available": is_workspace_cli_available(),
